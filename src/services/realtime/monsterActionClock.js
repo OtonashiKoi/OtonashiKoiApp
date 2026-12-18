@@ -25,7 +25,7 @@ function beginMonsterAction(room, state, at, enemy) {
   }
   const cooldowns = Object.fromEntries(Object.entries(readyTurns)
     .map(([key, ready]) => [key, Math.max(0, Number(ready) - turn)]));
-  return { turn, enemy, readyTurns, cooldowns, triggerCounts, nextTriggerCounts: { ...triggerCounts }, healed: 0, damage: 0,
+  return { zone: room.zone, turn, enemy, readyTurns, cooldowns, triggerCounts, nextTriggerCounts: { ...triggerCounts }, healed: 0, damage: 0,
     startHp: scaleNormalMonster(state, room.monster, state.damageMap).currentHp };
 }
 
@@ -33,6 +33,7 @@ function beginMonsterAction(room, state, at, enemy) {
 // affect several targets, while its cooldown is started only once afterward.
 function monsterCardOptions(clock, previous) {
   return {
+    normalMapZone: clock.zone,
     tickCardCooldowns: !clock.enemy,
     cardCooldowns: {
       player: { ...(previous?.cardCooldowns?.player || {}) },

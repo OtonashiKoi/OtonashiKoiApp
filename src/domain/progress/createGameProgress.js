@@ -1,11 +1,11 @@
 const { randomUUID } = require("crypto");
 
-function createGameProgress(playerId) {
-  const now = new Date().toISOString();
+const WOODEN_SWORD_ID = "a56bd609-cf0b-4924-b724-891f221fc0b9";
 
-  const woodenSword = {
-    uuid: randomUUID(),
-    itemId: "a56bd609-cf0b-4924-b724-891f221fc0b9",
+function createWoodenSword(uuid = randomUUID(), grantedBy = "createGameProgress") {
+  return {
+    uuid,
+    itemId: WOODEN_SWORD_ID,
     itemName: "木劍",
     itemEffect: { type: "none", value: 0 },
     useEffects: [],
@@ -19,15 +19,19 @@ function createGameProgress(playerId) {
     equipStats: { str: 3 },
     weaponType: "sword_1h",
     isTwoHanded: false,
-    grantedAt: now,
-    grantedBy: "createGameProgress",
+    grantedAt: new Date().toISOString(),
+    grantedBy,
     atkStat: "str",
     tier: "D",
     enhanceLevel: 0
   };
+}
 
+function createGameProgress(playerId, { firstAdventureSwordUuid = null } = {}) {
+  const now = new Date().toISOString();
   return {
     playerId,
+    ...(firstAdventureSwordUuid && { firstAdventure: { stage: "battle", swordUuid: firstAdventureSwordUuid } }),
     level: 1,
     levelStartedAt: now,
     levelUpHistory: [],
@@ -48,7 +52,7 @@ function createGameProgress(playerId) {
       head_mid: null,
       head_low: null,
       armor: null,
-      weapon: woodenSword,
+      weapon: firstAdventureSwordUuid ? null : createWoodenSword(),
       shield: null,
       garment: null,
       shoes: null,
@@ -68,5 +72,5 @@ function createGameProgress(playerId) {
 }
 
 module.exports = {
-  createGameProgress
+  createGameProgress, createWoodenSword, WOODEN_SWORD_ID
 };

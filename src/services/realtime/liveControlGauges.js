@@ -2,6 +2,8 @@
 const stunRules = require('../../shared/dwarfStunGauge');
 const freezeRules = require('../../shared/zoneFreezeGauge');
 const ZONE = 'event_boss_hutao_preview';
+const ZONES = new Set([ZONE, 'event_boss_rabbit_preview', 'metal_throne', 'hellfire_depths', require('../../shared/christmasBosses').MIDNIGHT]);
+const supports = zone => ZONES.has(zone);
 const WINDOW_MS = 20000, IMMUNE_MS = 120000;
 function ensure(state, at, seed = {}) {
   if (state.liveControlGauges) return state.liveControlGauges;
@@ -23,7 +25,7 @@ function active(state, at) {
   }
   return { active: keys.length > 0, style: keys.includes('stun') ? 'stun' : 'freeze', contributors };
 }
-function add(state, actor, result, at) {
+function add(state, actor, result, at, zone = ZONE) {
   const gauges = ensure(state, at), triggered = [];
   const job = actor.options.equipped?.job_eq;
   const amounts = { stun: stunRules.canKnock(job) ? Number(result.combatStats?.attackRounds) || 0 : 0,
@@ -36,7 +38,7 @@ function add(state, actor, result, at) {
     const prior = gauge.contributors[actor.actorId];
     gauge.contributors[actor.actorId] = { displayName: actor.actorName, jobId: String(job.itemId || job.id),
       jobName: key === 'stun' ? '矮人戰士長' : '元素師', amount: (Number(prior?.amount) || 0) + count };
-    const threshold = key === 'stun' ? stunRules.thresholdFor(ZONE) : freezeRules.thresholdFor(ZONE);
+    const threshold = key === 'stun' ? stunRules.thresholdFor(zone) : freezeRules.thresholdFor(zone);
     if (gauge.value >= threshold) {
       Object.assign(gauge, { value: 0, activeUntil: at + WINDOW_MS, immuneUntil: at + WINDOW_MS + IMMUNE_MS,
         windowContributors: structuredClone(gauge.contributors), contributors: {} });
@@ -53,4 +55,4 @@ function credit(state, actorId, damage, at) {
     state.damageMap[id] = { ...prior, name: prior.name || row.displayName, assist: (Number(prior.assist) || 0) + damage * 0.1 * row.amount / total };
   }
 }
-module.exports = { ZONE, WINDOW_MS, IMMUNE_MS, ensure, active, add, credit };
+module.exports = { ZONE, supports, WINDOW_MS, IMMUNE_MS, ensure, active, add, credit };

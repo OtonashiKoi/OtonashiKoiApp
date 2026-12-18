@@ -1,3 +1,4 @@
+const { createProjectRoutes } = require("./adminProjects");
 const path = require("path");
 const { Router } = require("express");
 const multer = require("multer");
@@ -47,6 +48,8 @@ function createAdminConsoleRoutes(serviceContext) {
 
     next();
   });
+
+  router.use("/admin/projects", createProjectRoutes());
 
   router.get("/admin/console/bootstrap", async (_req, res, next) => {
     try {
@@ -216,26 +219,14 @@ function createAdminConsoleRoutes(serviceContext) {
       }
       const currentHp = state.currentHp != null ? state.currentHp : (activeMonster?.calc?.maxHp ?? null);
       const participantCount = Array.isArray(state.participants) ? state.participants.length : 0;
-      // 牙狼：每部位當前弱點(物/法)＋翻面倒數
-      let hellfangPartInfo = null;
       if (zone === "hellfire_depths" && activeMonster?.isBoss) {
-        try {
-          const mzh = require("../../bot/handlers/monsterZoneHandlers");
-          hellfangPartInfo = {};
-          const _now = Date.now();
-          for (const p of mzh.getWorldBossPartKeys ? mzh.getWorldBossPartKeys(zone) : ["head","upper_body","lower_body","tail","legs"]) {
-            hellfangPartInfo[p] = {
-              weakZh: mzh.hellfangPartCurrentWeak(state, p, _now) === "magic" ? "法" : "物",
-              flipRemainMs: mzh.getHellfangFlipRemainingMs(state, p, _now),
-            };
-          }
-        } catch (_) { hellfangPartInfo = null; }
+        const element = require("../../services/realtime/hellfangStages").current(state, activeMonster);
+        activeMonster = { ...activeMonster, element };
       }
       const result = await serviceContext.adminConsoleService.publishMonsterZonePanel(channelId, activeMonster, currentHp, {
         participantCount,
         damageMap: state.damageMap || {},
         worldBossPartsHp: isWorldBossZone(zone) ? (state.worldBossPartsHp || null) : null,
-        hellfangPartInfo,
         cleanChannel: true
       });
       res.json(ok(result, "monster zone panel published"));
@@ -357,6 +348,27 @@ function createAdminConsoleRoutes(serviceContext) {
     }
   });
 
+  router.get("/admin/console/summon-history", async (req, res, next) => {
+    try {
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json(ok(await serviceContext.transactionRepository.summonHistory(req.query)));
+    } catch (error) { next(error); }
+  });
+
+  router.get("/admin/console/diamond-holdings", async (_req, res, next) => {
+    try {
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json(ok(await serviceContext.walletRepository.diamondHoldings()));
+    } catch (error) { next(error); }
+  });
+
+  router.get("/admin/console/diamond-spending", async (req, res, next) => {
+    try {
+      res.setHeader("Cache-Control", "private, no-store");
+      res.json(ok(await serviceContext.transactionRepository.diamondSpending(req.query)));
+    } catch (error) { next(error); }
+  });
+
   router.get("/admin/console/leaderboard", async (req, res, next) => {
     try {
       const limit = req.query.limit ? Number(req.query.limit) : 20;
@@ -448,6 +460,31 @@ function createAdminConsoleRoutes(serviceContext) {
   });
 
   // Item library administration.
+  router.put("/admin/items/:id/collection-article", async (req, res, next) => {
+    try {
+      const { previous, article } = req.body || {};
+      if (typeof article !== "string" || typeof previous !== "string" || article.length > 20000) {
+        return res.status(400).json(fail("INVALID_ARTICLE", "卡背文章最多可填 20,000 字。"));
+      }
+      const content = article.trim();
+      const saved = await serviceContext.itemRepository.setCollectionArticle(req.params.id, previous, content);
+      if (!saved) return res.status(409).json(fail("ARTICLE_CHANGED", "收藏品已變更。請保留草稿，重新載入後比對。"));
+      res.json(ok({ article: content }));
+    } catch (error) { next(error); }
+  });
+
+  router.put("/admin/christmas-postcard", async (req, res, next) => {
+    try {
+      const { previous, message } = req.body || {};
+      if (typeof previous !== "string" || typeof message !== "string" || !message.trim() || message.length > 600) {
+        return res.status(400).json(fail("INVALID_GREETING", "請填寫 1 至 600 字的寄語。"));
+      }
+      const saved = await serviceContext.itemRepository.setPostcardGreeting(previous, message.trim());
+      if (!saved) return res.status(409).json(fail("GREETING_CHANGED", "寄語已更新。請重新載入後再儲存。"));
+      res.json(ok({ message: message.trim() }));
+    } catch (error) { next(error); }
+  });
+
   router.get("/admin/items", async (_req, res, next) => {
     try {
       const items = await serviceContext.itemService.listItems();

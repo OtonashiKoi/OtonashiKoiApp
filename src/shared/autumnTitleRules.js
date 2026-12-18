@@ -7,8 +7,8 @@ const TITLES = [
   { key: "veteran", name: "楓紅百戰", type: "battle_win", target: 3000, questId: "autumn-202610-season-battle_win" },
   { key: "attendance", name: "秋日常在", type: "autumn_checkin_days", target: 15 },
   { key: "forge", name: "紅葉煉成", type: "autumn_unique_a5", target: 3 },
-  { key: "companions", name: "共登秋塔", type: "party_floor_clear", target: 100, questId: "autumn-202610-season-party_floor_clear", unlockLevel: 30 },
-  { key: "summit", name: "高塔摘楓", type: "autumn_challenge_clear", target: 1, unlockLevel: 40 },
+  { key: "companions", name: "楓林常客", type: "autumn_checkin_days", target: 7, questId: "autumn-202610-season-party_floor_clear", unlockLevel: 0 },
+  { key: "summit", name: "秋境歷練", type: "battle_win", target: 1500, unlockLevel: 0 },
   { key: "maple", name: "楓紅漸漸", type: "autumn_title_count", target: 4 },
 ].map(t => ({ ...t, itemId: `title-autumn-202610-${t.key}`, questId: t.questId || `autumn-202610-season-title-${t.key}` }));
 
@@ -23,10 +23,10 @@ function characterState(p, slot = slotOf(p)) {
 }
 function currentFor(title, state) {
   if (title.key === "traveler" || title.key === "veteran") return Number(state.wins || 0);
-  if (title.key === "companions") return Number(state.floors || 0);
+  if (title.key === "companions") return (state.days || []).length;
   if (title.key === "attendance") return (state.days || []).length;
   if (title.key === "forge") return (state.enhancedUuids || []).length;
-  if (title.key === "summit") return (state.challengeRuns || []).length;
+  if (title.key === "summit") return Number(state.wins || 0);
   return TITLES.filter(t => t.key !== "maple" && state.claimed?.[t.key]).length;
 }
 function titleForQuest(q) { return TITLES.find(t => t.questId === q?.id && t.key === q?.autumnTitleKey); }

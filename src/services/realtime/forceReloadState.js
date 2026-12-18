@@ -3,7 +3,8 @@
 const fs = require("fs");
 const path = require("path");
 
-const APP_INDEX = path.resolve(__dirname, "../../web/public/app/index.html");
+const APP_INDEX = path.resolve(__dirname, "../../web/public/.app-current/index.html");
+const FALLBACK_INDEX = path.resolve(__dirname, "../../web/public/app/index.html");
 const STATE_FILE = path.resolve(__dirname, "../../../backups/runtime-force-reload.json");
 const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000;
 const EMPTY_STATE = Object.freeze({ targetBuild: "", reason: "", activeUntil: 0 });
@@ -32,7 +33,7 @@ function persist(value) {
 
 function currentBuild() {
   try {
-    const html = fs.readFileSync(APP_INDEX, "utf8");
+    const html = fs.readFileSync(fs.existsSync(APP_INDEX) ? APP_INDEX : FALLBACK_INDEX, "utf8");
     return html.match(/<script[^>]+type=["']module["'][^>]+src=["']([^"']+)["']/i)?.[1] || "";
   } catch (_) {
     return "";

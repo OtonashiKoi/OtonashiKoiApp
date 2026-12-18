@@ -13,7 +13,7 @@ function createLiveSettlementRepository(collection) {
       return (await (await col()).updateOne({_id:key,status:'pending',revision},{$set:{state:value},$inc:{revision:1}})).matchedCount===1;
     },
     async handoff(key){await (await col()).updateOne({_id:key},{$set:{handoffComplete:true,handoffAt:new Date()}});},
-    async complete(key,rewards){await (await col()).updateOne({_id:key},{$set:{status:'complete',rewards,completedAt:new Date()}});}
+    async complete(key,rewards){await (await col()).updateOne({_id:key,status:'pending'},{$set:{status:'complete',rewards,completedAt:new Date()},$unset:{state:'',rewardProgress:'',catalog:''}});}
   };
 }
 module.exports={createLiveSettlementRepository};

@@ -8,7 +8,7 @@ const { isWebBattleActive } = require("../progress/battleLock");
 const { withPlayerProgressLock } = require("../progress/progressLocks");
 const { GEAR_SLOTS, RARE_EQUIPMENT_MIN_LEVEL, restoreEquipmentForLevel } = require("../../shared/equipmentLevel");
 const {
-  CHARACTER_SLOTS,
+  CHARACTER_SLOTS, LIVE_FISH_SLOT, PLAYABLE_SLOTS,
   resolveMembershipEntitlements,
   requiredTierForCharacterSlot,
   membershipTierLabel,
@@ -34,7 +34,7 @@ function clone(value) {
 
 function activeSlotOf(progress) {
   const slot = Number(progress?.activeCharacterSlot);
-  return CHARACTER_SLOTS.includes(slot) ? slot : 1;
+  return PLAYABLE_SLOTS.includes(slot) ? slot : 1;
 }
 
 function takeCharacterSnapshot(progress) {
@@ -108,6 +108,11 @@ class CharacterService {
         lockReason: locked ? characterSlotLockReason(slot) : null,
       };
     });
+    if (stored[LIVE_FISH_SLOT] || activeSlot === LIVE_FISH_SLOT) {
+      const active = activeSlot === LIVE_FISH_SLOT;
+      slots.push({ ...summarizeCharacter(LIVE_FISH_SLOT, active ? progress : stored[LIVE_FISH_SLOT], active),
+        kind:"liveFish", locked:false });
+    }
     return {
       enabled: true,
       testOnly: false,
@@ -150,8 +155,8 @@ class CharacterService {
 
   async switchCharacter(discordId, requestedSlot) {
     const targetSlot = Number(requestedSlot);
-    if (!CHARACTER_SLOTS.includes(targetSlot)) {
-      throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "人物欄位必須是 1、2 或 3。", 400);
+    if (!PLAYABLE_SLOTS.includes(targetSlot)) {
+      throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "人物欄位不存在。", 400);
     }
     this._assertNotBattling(discordId);
 
@@ -160,9 +165,15 @@ class CharacterService {
       if (!progress) throw new AppError(ERROR_CODES.NOT_FOUND, "找不到玩家角色資料。", 404);
       const currentSlot = activeSlotOf(progress);
       if (currentSlot === targetSlot) return { changed: false };
+      if (["battle", "inventory"].includes(progress.firstAdventure?.stage)) {
+        throw new AppError(ERROR_CODES.PRECONDITION_FAILED, "請先完成新手村教學，再切換人物。", 409);
+      }
 
       const entitlements = await this._membershipEntitlements(discordId, progress);
-      if (targetSlot > entitlements.maxCharacterSlots) {
+      if (targetSlot === LIVE_FISH_SLOT && !progress.characterSlots?.[LIVE_FISH_SLOT]) {
+        throw new AppError(ERROR_CODES.FORBIDDEN, "綁定直播帳號後即可使用直播魚。", 403);
+      }
+      if (targetSlot !== LIVE_FISH_SLOT && targetSlot > entitlements.maxCharacterSlots) {
         throw new AppError(ERROR_CODES.FORBIDDEN, characterSlotLockReason(targetSlot), 403);
       }
 

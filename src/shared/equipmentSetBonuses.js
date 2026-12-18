@@ -34,6 +34,14 @@ function passiveEff(key, value, condition, extraParams) {
 // ── 套裝登錄表 ───────────────────────────────────────────────
 // tiers：count 門檻由小到大；達到即累加（達 5 亦享 3 的加成）。
 const SET_DEFS = {
+  snow_moon: require("./snowMountainMastery").snowMoonSet(passiveEff),
+  christmas_midnight: {
+    name: "聖夜鐘樓", tiers: [
+      { count: 3, desc: "最大生命 +8%", effects: () => [passiveEff("max_hp_multiplier_up", 8)] },
+      { count: 5, desc: "受到傷害 -8%", effects: () => [passiveEff("damage_reduction", 8)] },
+      { count: 7, desc: "對首領傷害 +10%", numeric: { bossDamagePct: 10 } },
+    ],
+  },
   mantou_rabbit: {
     name: "鬱兔套裝・爆走", tiers: [
       { count: 3, desc: "最大生命 +8%", effects: () => [passiveEff("max_hp_multiplier_up", 8)] },
@@ -45,7 +53,7 @@ const SET_DEFS = {
     name: "磁鋼套裝·物",
     tiers: [
       { count: 3, desc: "傷害 +13%", numeric: { damagePct: 13 } },
-      { count: 5, desc: "磁力偏移：8% 機率使物理攻擊傷害歸零；主手裝備同系列 S 武器提高至 12%（僅自身套裝）", effects: (equipped, key) => [passiveEff("magnetic_deflection", getRegionalSetProcChance(equipped, key))] },
+      { count: 5, desc: "磁力偏移：8% 機率使物理攻擊傷害歸零；主手或副手裝備赫鋼 S 武器提高至 15%（不疊加）", effects: (equipped, key) => [passiveEff("magnetic_deflection", getRegionalSetProcChance(equipped, key))] },
       { count: 7, desc: "鐵鳴礦城／鋼冕王座 受傷 -15%", effects: () => [
         passiveEff("physical_damage_reduction", 15, { zone: ["metal_mine", "metal_throne"] }),
         passiveEff("magic_damage_reduction", 15, { zone: ["metal_mine", "metal_throne"] }),
@@ -56,7 +64,7 @@ const SET_DEFS = {
     name: "磁鋼套裝·法",
     tiers: [
       { count: 3, desc: "INT +10、最終傷害 +6%", numeric: { stats: { int: 10 }, finalDamagePct: 6 } },
-      { count: 5, desc: "磁力偏移：8% 機率使物理攻擊傷害歸零；主手裝備同系列 S 武器提高至 12%（僅自身套裝）", effects: (equipped, key) => [passiveEff("magnetic_deflection", getRegionalSetProcChance(equipped, key))] },
+      { count: 5, desc: "磁力偏移：8% 機率使物理攻擊傷害歸零；主手或副手裝備赫鋼 S 武器提高至 15%（不疊加）", effects: (equipped, key) => [passiveEff("magnetic_deflection", getRegionalSetProcChance(equipped, key))] },
       { count: 7, desc: "鐵鳴礦城／鋼冕王座 受傷 -15%", effects: () => [
         passiveEff("physical_damage_reduction", 15, { zone: ["metal_mine", "metal_throne"] }),
         passiveEff("magic_damage_reduction", 15, { zone: ["metal_mine", "metal_throne"] }),
@@ -262,7 +270,7 @@ const SET_DEFS = {
 };
 
 const EMPTY_NUMERIC = Object.freeze({
-  stats: Object.freeze({ str: 0, int: 0, dex: 0 }),
+  stats: Object.freeze({ str: 0, int: 0, dex: 0, vit: 0 }),
   hitPct: 0, dodgePct: 0, critRatePct: 0, critDamagePct: 0,
   damagePct: 0, finalDamagePct: 0, bossDamagePct: 0,
   goldPct: 0, expPct: 0, dropPct: 0,
@@ -279,6 +287,7 @@ function setKeysOf(item) {
   if (!item) return [];
   if (Array.isArray(item.setKeys) && item.setKeys.length) return item.setKeys.map(String);
   if (item.setKey) return [String(item.setKey)];
+  if (["christmas-rose-crown", "christmas-clock-cape"].includes(item.itemId || item.id)) return ["christmas_midnight"];
   // 已取得的 S 裝快照仍是舊版 setKey:null；不需寫動玩家進度即可生效。
   if (String(item.tier || "").toUpperCase() === "S" && HUTAO_S_SET_IDS.has(String(item.itemId || item.id || "")))
     return ["northwind_hutao"];
@@ -308,9 +317,17 @@ function countEquippedSets(equipped = {}) {
 function getRegionalSetProcChance(equipped = {}, key) {
   const counts = countEquippedSets(equipped).counts;
   if ((counts[key] || 0) < 5) return 0;
+  if (["magnetic_p", "magnetic_m"].includes(key)) {
+    const steelSIds = new Set(["metal-s-shield", "metal-s-book", "metal-s-offhand_dagger"]);
+    const isSteelSWeapon = (item, slot) => {
+      const id = String(item?.itemId || item?.itemLibraryId || item?.id || "");
+      if (String(item?.tier || "").toUpperCase() !== "S") return false;
+      return slot === "weapon" ? id.startsWith("metal-s-weapon-") : steelSIds.has(id);
+    };
+    return isSteelSWeapon(equipped?.weapon, "weapon") || isSteelSWeapon(equipped?.shield, "shield") ? 15 : 8;
+  }
   const weapon = equipped?.weapon;
   const upgraded = String(weapon?.tier || "").toUpperCase() === "S" && weapon?.equipSlot !== "shield" && setKeysOf(weapon).includes(key);
-  if (["magnetic_p", "magnetic_m"].includes(key)) return upgraded ? 12 : 8;
   if (["dragonscale_p", "dragonscale_m"].includes(key)) return upgraded ? 45 : 30;
   if (["hellfire_p", "hellfire_m", "mithril_p", "mithril_m"].includes(key)) return upgraded ? 30 : 20;
   return 0;
@@ -338,7 +355,7 @@ function getEquippedSetInfo(equipped = {}) {
 /** combatStats 用：把達成 tier 的 numeric 加成合併成一個 bonuses 物件。 */
 function getSetNumericBonuses(equipped = {}) {
   const b = {
-    stats: { str: 0, int: 0, dex: 0 },
+    stats: { str: 0, int: 0, dex: 0, vit: 0 },
     hitPct: 0, dodgePct: 0, critRatePct: 0, critDamagePct: 0,
     damagePct: 0, finalDamagePct: 0, bossDamagePct: 0,
     goldPct: 0, expPct: 0, dropPct: 0,
@@ -350,7 +367,7 @@ function getSetNumericBonuses(equipped = {}) {
     for (const t of def.tiers) {
       if (count < t.count || !t.numeric) continue;
       for (const [k, v] of Object.entries(t.numeric)) {
-        if (k === "stats") { for (const s of ["str", "int", "dex"]) b.stats[s] += (v[s] || 0); }
+        if (k === "stats") { for (const s of ["str", "int", "dex", "vit"]) b.stats[s] += (v[s] || 0); }
         else if (k in b) b[k] += (v || 0);
       }
     }

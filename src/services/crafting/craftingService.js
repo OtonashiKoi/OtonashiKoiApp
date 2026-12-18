@@ -8,6 +8,7 @@ const { withPlayerProgressLock } = require("../progress/progressLocks");
 
 const MAX_CRAFT_QUANTITY = 99;
 const MAX_CONFLICT_RETRIES = 3;
+const GREAT_SUCCESS_CHANCE_PCT = 10;
 
 function positiveInt(value, fallback = 1) {
   const n = Math.trunc(Number(value));
@@ -196,6 +197,7 @@ class CraftingService {
       testMode: false,
       testerId: String(discordId),
       gold,
+      greatSuccessChancePct: GREAT_SUCCESS_CHANCE_PCT,
       recipes: viewRecipes
     };
   }
@@ -232,15 +234,19 @@ class CraftingService {
         }
       }
 
+      let originalSeason;
+      const anonymousId = requestId ? null : randomUUID();
       for (let attempt = 1; attempt <= MAX_CONFLICT_RETRIES; attempt += 1) {
         const [progress, wallet] = await Promise.all([
           this.progressRepository.findByPlayerId(discordId),
           this.walletRepository.findByPlayerId(discordId)
         ]);
         if (!progress) throw new AppError(ERROR_CODES.ITEM_NOT_FOUND, "找不到玩家背包資料。", 404);
+        if (attempt === 1) originalSeason = progress.seasonKey;
+        if (progress.seasonKey !== originalSeason) throw new AppError("STALE_SEASON_WRITE", "賽季已變更，請重新確認配方。", 409);
         const transactionId = requestId
           ? `craft_${createHash("sha256").update(`${discordId}\0${progress.seasonKey}\0${requestId}`).digest("hex")}`
-          : randomUUID();
+          : anonymousId;
         const previous = await this.craftingRepository.findPlayerTransaction?.(discordId, transactionId);
         if (previous) {
           if (previous.recipeId !== recipe.id || previous.quantity !== qty) {
@@ -273,14 +279,21 @@ class CraftingService {
           consumeItem(inventory, input.itemId, positiveInt(input.quantity) * qty);
         }
 
-        for (const output of recipe.outputs) {
-          addOutput(
-            inventory,
-            itemMap.get(String(output.itemId)),
-            positiveInt(output.quantity) * qty,
-            transactionId
-          );
+        const greatSuccess = await this.craftingRepository.reserveCraftOutcome({
+          playerId: discordId, id: transactionId, seasonKey: originalSeason, recipeId: recipe.id, quantity: qty,
+        }, GREAT_SUCCESS_CHANCE_PCT);
+        const outputs = recipe.outputs.map(line => ({
+          itemId: line.itemId, quantity: positiveInt(line.quantity) * qty * (greatSuccess ? 2 : 1),
+        }));
+        for (const output of outputs) {
+          addOutput(inventory, itemMap.get(String(output.itemId)), output.quantity, transactionId);
         }
+        const transaction = {
+          id: transactionId, seasonKey: originalSeason, recipeId: recipe.id, recipeName: recipe.name || recipe.id,
+          quantity: qty, goldCost, greatSuccess, outputs,
+          inputs: recipe.inputs.map(line => ({ itemId: line.itemId, quantity: positiveInt(line.quantity) * qty })),
+          testOnly: Boolean(recipe.testOnly),
+        };
 
         let result;
         try {
@@ -290,16 +303,7 @@ class CraftingService {
             expectedUpdatedAt: progress.updatedAt,
             nextInventory: inventory,
             goldCost,
-            transaction: {
-              id: transactionId,
-              seasonKey: progress.seasonKey,
-              recipeId: recipe.id,
-              recipeName: recipe.name || recipe.id,
-              quantity: qty,
-              inputs: recipe.inputs.map((line) => ({ itemId: line.itemId, quantity: positiveInt(line.quantity) * qty })),
-              outputs: recipe.outputs.map((line) => ({ itemId: line.itemId, quantity: positiveInt(line.quantity) * qty })),
-              testOnly: Boolean(recipe.testOnly)
-            }
+            transaction
           });
         } catch (error) {
           if (error?.code === "INSUFFICIENT_CRAFTING_GOLD") {
@@ -310,11 +314,7 @@ class CraftingService {
         if (!result?.ok && result?.reason === "progress_conflict") continue;
         if (!result?.ok) throw new Error("CRAFTING_TRANSACTION_FAILED");
 
-        return this._result(discordId, result.transaction || {
-          id: transactionId, recipeId: recipe.id, recipeName: recipe.name || recipe.id,
-          quantity: qty, goldCost,
-          outputs: recipe.outputs.map((line) => ({ itemId: line.itemId, quantity: positiveInt(line.quantity) * qty }))
-        }, itemMap, Boolean(result.replayed));
+        return this._result(discordId, result.transaction || transaction, itemMap, Boolean(result.replayed));
       }
 
       throw new AppError("CRAFTING_CONFLICT", "背包剛剛有其他變動，請再試一次。", 409);
@@ -325,7 +325,7 @@ class CraftingService {
     return {
       transactionId: transaction.id, recipeId: transaction.recipeId,
       recipeName: transaction.recipeName, quantity: transaction.quantity,
-      goldSpent: transaction.goldCost, replayed,
+      goldSpent: transaction.goldCost, greatSuccess: transaction.greatSuccess === true, replayed,
       outputs: transaction.outputs.map((line) => ({ ...line, name: itemMap.get(String(line.itemId))?.name || "成品" })),
       state: await this.getPlayerState(discordId)
     };

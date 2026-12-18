@@ -17,6 +17,7 @@ const ELEMENT_STONE_IDS = new Set([
   "element-stone-water", "element-stone-fire", "element-stone-wood",
   "element-stone-earth", "element-stone-metal", "element-stone-sun", "element-stone-moon"
 ]);
+const { IDS: POTION_IDS } = require("../../shared/seasonPotions");
 const AUCTIONABLE_GEM_IDS = new Set([...ENHANCE_GEM_IDS, ...ELEMENT_STONE_IDS]);
 const FORBIDDEN_EQUIP_SLOTS = new Set(["job_eq", "title_eq"]);
 const FORBIDDEN_ITEM_TYPES = new Set(["job_badge", "title"]);
@@ -59,7 +60,7 @@ function buildAuctionFilterRow(filter = {}) {
         { label: "⚔️ 裝備", value: "equipment" },
         { label: "🎴 卡片", value: "card" },
         { label: "💎 寶石", value: "gem" },
-        { label: "🥚 龍蛋", value: "pet_egg" },
+        { label: "🥚 寵物蛋", value: "pet_egg" },
         { label: "💰 金幣", value: "gold" },
         { label: "💎 鑽石", value: "diamond" },
       ].map((opt) => ({
@@ -103,7 +104,7 @@ function formatEquipStats(stats) {
 function fmtItem(item) {
   const statsText = item?.itemType === "equipment" ? formatEquipStats(item.equipStats) : "";
   const enh = item.enhanceLevel > 0 ? ` +${item.enhanceLevel}` : "";
-  const stack = (item.isGem || item.itemType === "pet_egg") && item.stackCount ? ` ×${item.stackCount}` : "";
+  const stack = (item.isGem || POTION_IDS.has(item.itemId) || item.itemType === "pet_egg") && item.stackCount ? ` ×${item.stackCount}` : "";
   const stats = statsText ? `｜${statsText}` : "";
   const tier = item.tier ? `[${String(item.tier).toUpperCase()}] ` : "";
   return `${tier}${item.itemName}${enh}${stats}${stack}`;
@@ -114,13 +115,12 @@ function isPetEgg(item) {
 }
 
 function isStackableSellItem(item) {
-  return AUCTIONABLE_GEM_IDS.has(item?.itemId) || isPetEgg(item);
+  return AUCTIONABLE_GEM_IDS.has(item?.itemId) || POTION_IDS.has(item?.itemId) || isPetEgg(item);
 }
-
 function isSellableItem(item) {
   if (!item) return false;
   if (FORBIDDEN_ITEM_TYPES.has(item.itemType) || FORBIDDEN_EQUIP_SLOTS.has(item.equipSlot)) return false;
-  return item.itemType === "equipment" || item.itemType === "monster_card" || AUCTIONABLE_GEM_IDS.has(item.itemId) || isPetEgg(item);
+  return item.itemType === "equipment" || item.itemType === "monster_card" || isStackableSellItem(item);
 }
 
 // ─── 拍賣列表面板 ────────────────────────────────────
@@ -186,7 +186,7 @@ function buildSellSelectDescription(item) {
     return `強化石 數量：${item.stackCount || 1}`;
   }
   if (isPetEgg(item)) {
-    return `龍蛋 數量：${item.stackCount || 1}`;
+    return `寵物蛋 數量：${item.stackCount || 1}`;
   }
   return item.itemName?.slice(0, 100) || "";
 }
@@ -816,7 +816,7 @@ async function handleAuctionButton(interaction) {
           new ActionRowBuilder().addComponents(
             new TextInputBuilder()
               .setCustomId("price_input")
-              .setLabel(currency === "gold" ? "金幣定價（5,000 ～ 10,000,000）" : "鑽石定價（1 ～ 200,000）")
+              .setLabel(currency === "gold" ? (POTION_IDS.has(item.itemId) ? "金幣定價（1 ～ 10,000,000）" : "金幣定價（5,000 ～ 10,000,000）") : "鑽石定價（1 ～ 200,000）")
               .setStyle(TextInputStyle.Short)
               .setPlaceholder(currency === "gold" ? "例：50000" : "例：1000")
               .setRequired(true)
@@ -1020,7 +1020,7 @@ async function buildPublicAuctionPanel() {
   const auctionRulesText = [
     "📜 規則：",
     `• ${sellerRuleText}`,
-    "• 可上架：裝備、卡片、強化石、龍蛋",
+    "• 可上架：裝備、卡片、強化石、寵物蛋",
     "• 上架上限：鯉民 3 件 / 鯉長 5 件 / 鯉市長 7 件",
     "• 上架後不可主動撤回，商品到期可領回"
   ].join("\n");

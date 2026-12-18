@@ -1,8 +1,10 @@
 const path = require("node:path");
 const os = require("node:os");
+const { resolveGameNodeRuntime } = require("./scripts/lib/game-node-runtime");
 module.exports = { apps: [{
   name: "equipmentGateway",
   script: "src/api/runtimeGateway.js",
+  interpreter: resolveGameNodeRuntime(),
   cwd: __dirname,
   exec_mode: "fork",
   instances: 1,

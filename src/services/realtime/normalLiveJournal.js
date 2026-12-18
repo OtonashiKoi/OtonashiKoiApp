@@ -1,6 +1,17 @@
 "use strict";
 const {createHash}=require('crypto');
-function encounterKey(zone,seq,state){const count=state?.killCount;const total=count&&typeof count==='object'?Object.values(count).reduce((n,v)=>n+(Number(v)||0),0):Number(count)||0;const attempt=zone==='event_boss_hutao_preview'?Number(state?.normalLiveAttempt)||0:0;return attempt?`${zone}:${Number(seq)}:${total}:${attempt}`:`${zone}:${Number(seq)}:${total}`;}
+function encounterKey(zone, seq, state) {
+  const kills = state?.killCount;
+  const total = kills && typeof kills === 'object'
+    ? Object.values(kills).reduce((sum, value) => sum + (Number(value) || 0), 0)
+    : Number(kills) || 0;
+  const tracksAttempts = ['event_boss_hutao_preview', 'event_boss_rabbit_preview', 'metal_throne', 'hellfire_depths', require('../../shared/christmasBosses').MIDNIGHT].includes(zone);
+  const attempt = tracksAttempts ? Number(state?.normalLiveAttempt) || 0 : 0;
+  const spawn = `${zone}:${Number(seq)}:${total}${attempt ? ':' + attempt : ''}`;
+  // A reset starts its counts over. An existing zone keeps its recorded identifiers
+  // until the next reset so a combat interrupted during a deployment can resume.
+  return state?.seasonKey ? `season:${encodeURIComponent(state.seasonKey)}:${spawn}` : spawn;
+}
 function rewardId(state,pid,kind){return 'normal-live:'+createHash('sha256').update(`${state.normalLive.encounterKey}:${pid}:${kind}`).digest('hex');}
 async function plan(sc,zone,key,pid,kind,make){
   const field=`${pid}_${kind}`;

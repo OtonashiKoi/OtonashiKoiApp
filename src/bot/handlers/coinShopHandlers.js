@@ -46,14 +46,8 @@ async function fetchWallet(interaction) {
 
 /** 取得即時玩家等級與身分組 ID（ephemeral cache 可能為空，補 fetch）*/
 async function fetchMemberTier(interaction) {
-  let roleIds = interaction.member?.roles?.cache?.map((r) => r.id) ?? [];
-  if (roleIds.length === 0 && interaction.guild) {
-    try {
-      const m = await interaction.guild.members.fetch(interaction.user.id);
-      roleIds = m.roles.cache.map((r) => r.id);
-    } catch (_) {}
-  }
-  const tier = await getServiceContext().playerTierService.resolveHighestTier(roleIds).catch(() => null);
+  const roleIds = await require("../../services/shop/membership").currentRoleIds(interaction.user.id);
+  const tier = roleIds && await getServiceContext().playerTierService.resolveHighestTier(roleIds);
   return { tier, roleIds };
 }
 
@@ -73,7 +67,7 @@ async function handleShopOpen(interaction, category = "all", page = 0) {
     });
     return;
   }
-  if (progress && realTier != null) progress.playerTier = realTier;
+  if (progress) progress.playerTier = realTier;
   const identityKeys = await buildClaimIdentityKeys(player, interaction.user.id);
   const claims = serviceContext.shopClaimRepository?.listByIdentityKeys
     ? await serviceContext.shopClaimRepository.listByIdentityKeys(identityKeys).catch(() => [])
@@ -84,7 +78,7 @@ async function handleShopOpen(interaction, category = "all", page = 0) {
   // 3分鐘無操作自動刪除
   setTimeout(() => interaction.deleteReply().catch(() => {}), 3 * 60 * 1000);
   // 非同步將等級同步回 DB
-  serviceContext.shopService.updatePlayerTier(interaction.user.id, roleIds);
+  if (roleIds) serviceContext.shopService.updatePlayerTier(interaction.user.id, roleIds);
 }
 
 async function handleShopCat(interaction, category, page = 0) {
@@ -103,7 +97,7 @@ async function handleShopCat(interaction, category, page = 0) {
     });
     return;
   }
-  if (progress && realTier != null) progress.playerTier = realTier;
+  if (progress) progress.playerTier = realTier;
   const identityKeys = await buildClaimIdentityKeys(player, interaction.user.id);
   const claims = serviceContext.shopClaimRepository?.listByIdentityKeys
     ? await serviceContext.shopClaimRepository.listByIdentityKeys(identityKeys).catch(() => [])
@@ -175,19 +169,11 @@ async function handleShopConfirm(interaction, itemId, quantity = 1) {
       });
       return;
     }
-    // 取得成員身分組 ID 清單（ephemeral 互動 cache 可能為空，補 fetch）
-    let memberRoleIds = interaction.member?.roles?.cache?.map((r) => r.id) ?? [];
-    if (memberRoleIds.length === 0 && interaction.guild) {
-      try {
-        const member = await interaction.guild.members.fetch(interaction.user.id);
-        memberRoleIds = member.roles.cache.map((r) => r.id);
-      } catch (_) {}
-    }
     const { item } = await serviceContext.shopService.purchase(
       interaction.user.id,
       interaction.user.displayName || interaction.user.username,
       itemId,
-      memberRoleIds,
+      require("../../services/shop/membership").currentRoleIds,
       quantity
     );
     const quantityText = quantity > 1 ? `**${quantity}** 個` : "";
@@ -287,7 +273,7 @@ async function handleQuantityConfirm(interaction, customId) {
 async function handleShopCancel(interaction) {
   // 回到商品列表（全部分類）
   const serviceContext = getServiceContext();
-  const [items, progress, player, realTier] = await Promise.all([
+  const [items, progress, player, { tier: realTier }] = await Promise.all([
     serviceContext.shopService.listItems(),
     serviceContext.progressRepository.findByPlayerId(interaction.user.id).catch(() => null),
     serviceContext.playerRepository.findByDiscordId(interaction.user.id).catch(() => null),
@@ -300,7 +286,7 @@ async function handleShopCancel(interaction) {
     });
     return;
   }
-  if (progress && realTier != null) progress.playerTier = realTier;
+  if (progress) progress.playerTier = realTier;
   const identityKeys = await buildClaimIdentityKeys(player, interaction.user.id);
   const claims = serviceContext.shopClaimRepository?.listByIdentityKeys
     ? await serviceContext.shopClaimRepository.listByIdentityKeys(identityKeys).catch(() => [])
@@ -325,7 +311,7 @@ async function handleShopPage(interaction, category, page) {
     });
     return;
   }
-  if (progress && realTier != null) progress.playerTier = realTier;
+  if (progress) progress.playerTier = realTier;
   const identityKeys = await buildClaimIdentityKeys(player, interaction.user.id);
   const claims = serviceContext.shopClaimRepository?.listByIdentityKeys
     ? await serviceContext.shopClaimRepository.listByIdentityKeys(identityKeys).catch(() => [])

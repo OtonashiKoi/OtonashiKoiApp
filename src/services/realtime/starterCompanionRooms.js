@@ -7,13 +7,17 @@ function liveForEncounter(state,zone,seq){
   const key=encounterKey(zone,seq,state);
   if(state.normalLive?.encounterKey===key)return state.normalLive;
   const npcs=Object.fromEntries(Object.entries(state.normalLive?.npcs||{}).map(([id,value])=>[id,{...value,damage:0,enemyTurns:0}]));
-  return {seq,encounterKey:key,actors:{},npcs};
+  const previous=state.normalLive,spawnKey=encounterKey(zone,seq,{...state,normalLiveAttempt:0});
+  const sameSpawn=previous?.encounterKey===spawnKey||previous?.encounterKey?.startsWith(`${spawnKey}:`);
+  return {seq,encounterKey:key,actors:{},npcs,...(sameSpawn&&previous.worldBossStartAnnouncement?{worldBossStartAnnouncement:previous.worldBossStartAnnouncement}:{})};
 }
 async function createLiveRoom(engine,sc,zone,monster,state,monsterStats=monster.calc){
   const epoch=Number(state.normalLiveSpawnAt)||engine.scene.ensure(zone,state,monster)?.spawnAt||engine.now();
-  const enemyTick=calculateBattleTickMs(monsterStats.agi||1);
+  const enemyTick=zone==="hellfire_depths"?require("./hellfangLiveCombat").ATTACK_INTERVAL_MS:calculateBattleTickMs(monsterStats.agi||1);
   const companions=engine.starterNpcs?await loadCompanions(sc,zone):[];
-  const room={sc,zone,monster,seq:Number(monster.seq),epoch,enemyAt:epoch+Math.max(1,Math.floor((engine.now()-epoch)/enemyTick)+1)*enemyTick,enemyTick,enemyTurn:0,members:new Map(),companions,closed:false};
+  const room={sc,zone,monster,seq:Number(monster.seq),epoch,enemyAt:epoch+Math.max(1,Math.floor((engine.now()-epoch)/enemyTick)+1)*enemyTick,enemyTick,enemyTurn:0,members:new Map(),companions,closed:false,
+    steelSealDeadlineAt:zone==="metal_throne"?require("./steelCrownSeal").nextDeadline(state):Infinity};
+  if(zone==="hellfire_depths" || zone===require("../../shared/christmasBosses").MIDNIGHT)room.worldBossConfig=await sc.worldBossServiceFor(zone).getConfig();
   if(require("../../shared/encounterGroup").NORMAL_ZONES.has(zone)&&sc.liveSettlementRepository){
     room.rewardCatalog=require("./normalLiveSettlement").prepareRewardCatalog(sc,monster,zone).then(catalog=>room.rewardCatalogReady=catalog).catch(error=>{console.error("[LiveRewardPrepare]",zone,error.message);return null;});
   }

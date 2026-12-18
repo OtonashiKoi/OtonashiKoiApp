@@ -31,16 +31,17 @@ async function check(serviceContext) {
     if (!db) return { changed: false };
     const count = await countActiveMembers();
     const state = await getState();
-    if (count <= state.high) return { count, changed: false }; // 沒創新高，不動作
+    const newHigh = count > state.high;
+    const reached = Math.max(count, state.high);
 
-    const announce = (msg) => { try { serviceContext?._announceTownChat?.(msg); } catch (_) { /* noop */ } };
+    const announce = async (msg) => { try { return await serviceContext?._announceTownChat?.(msg); } catch (_) { return null; } };
     const result = { count, celebrated: false, unlocked: [] };
 
     // 1) 短期慶祝：跨過新的 everyN 倍數
     const everyN = Math.max(1, Number(cfg.shortBuff?.everyN) || 5);
     const newMultiple = Math.floor(count / everyN) * everyN;
     const sb = cfg.shortBuff || {};
-    if (newMultiple >= everyN && newMultiple > state.lastCelebratedMultiple &&
+    if (newHigh && newMultiple >= everyN && newMultiple > state.lastCelebratedMultiple &&
         (sb.dropPct > 0 || sb.goldPct > 0 || sb.expPct > 0)) {
       const r = await applyBuff({
         label: `${sb.label || "新會員慶祝"}（會員突破 ${newMultiple} 人）`,
@@ -55,13 +56,13 @@ async function check(serviceContext) {
         const mins = Math.max(1, Number(sb.durationMinutes) || 30);
         const hm = (d) => { try { return new Date(d).toLocaleTimeString("zh-TW", { timeZone: "Asia/Taipei", hour12: false, hour: "2-digit", minute: "2-digit" }); } catch (_) { return ""; } };
         const eff = [sb.dropPct > 0 && `掉寶 +${sb.dropPct}%`, sb.goldPct > 0 && `金幣 +${sb.goldPct}%`, sb.expPct > 0 && `經驗 +${sb.expPct}%`].filter(Boolean).join("、");
-        if (cfg.announce) announce(`🎉 綁定會員突破 ${newMultiple} 人！全服 ${eff}，生效時間 ${hm(Date.now())}～${hm(r.buff?.endsAt || (Date.now() + mins * 60_000))}（${mins} 分鐘），感謝大家一起撐場！`);
+        if (cfg.announce) await announce(`🎉 綁定會員突破 ${newMultiple} 人！全服 ${eff}，生效時間 ${hm(Date.now())}～${hm(r.buff?.endsAt || (Date.now() + mins * 60_000))}（${mins} 分鐘），感謝大家一起撐場！`);
       }
     }
 
     // 2) 賽季永久里程碑（疊加式：每階各自永久保留、相加；high-water-mark 一次性）
     for (const m of (cfg.milestones || [])) {
-      if (count < m.count) continue;
+      if (reached < m.count || state.claimedMilestoneIds.includes(m.id)) continue;
       const claim = await db.collection("memberEventsState").updateOne(
         { _id: DOC_ID, claimedMilestoneIds: { $ne: m.id } },
         { $addToSet: { claimedMilestoneIds: m.id } },
@@ -78,13 +79,6 @@ async function check(serviceContext) {
         }).catch(() => {});
       }
       result.unlocked.push({ id: m.id, count: m.count, label: m.label });
-      if (cfg.announce) {
-        const parts = [];
-        if (m.dropPct > 0) parts.push(`掉寶 +${m.dropPct}%`);
-        if (m.goldPct > 0) parts.push(`金幣 +${m.goldPct}%`);
-        if (m.expPct > 0) parts.push(`經驗 +${m.expPct}%`);
-        announce(`🔓 綁定會員達 ${m.count} 人！本季保留 全服 ${parts.join("、")}！`);
-      }
     }
 
     // 3) 更新 high-water-mark + 已慶祝倍數
@@ -93,7 +87,10 @@ async function check(serviceContext) {
       { $max: { high: count, lastCelebratedMultiple: newMultiple }, $set: { updatedAt: new Date().toISOString() }, $setOnInsert: { startedAt: new Date().toISOString() } },
       { upsert: true }
     );
-    return { ...result, changed: true };
+    const announced = cfg.announce
+      ? await require("./memberMilestoneAnnouncements").flush(db, cfg, serviceContext)
+      : [];
+    return { ...result, announced, changed: newHigh || result.unlocked.length > 0 || announced.length > 0 };
   } catch (err) {
     console.warn("[MemberEvents] check 失敗：", err?.message || err);
     return { changed: false, reason: "error" };
@@ -107,7 +104,7 @@ async function resetSeason() {
   const iso = new Date().toISOString();
   await db.collection("memberEventsState").updateOne(
     { _id: DOC_ID },
-    { $set: { high: 0, claimedMilestoneIds: [], lastCelebratedMultiple: 0, startedAt: iso, updatedAt: iso } },
+    { $set: { high: 0, claimedMilestoneIds: [], milestoneAnnouncementReceipts: {}, milestoneAnnouncementLocks: {}, lastCelebratedMultiple: 0, startedAt: iso, updatedAt: iso } },
     { upsert: true }
   );
   return { reset: true };

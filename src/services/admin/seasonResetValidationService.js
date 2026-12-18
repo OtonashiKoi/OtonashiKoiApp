@@ -48,7 +48,11 @@ async function validateSeasonReset({ seasonKey, keepLedger = false }) {
     db.collection("worldBossState").countDocuments({}),
     db.collection("pkArenaState").countDocuments({}),
     db.collection("towerSessions").countDocuments({}),
-    db.collection("passState").countDocuments({ seasonKey: { $ne: key } }),
+    db.collection("passState").countDocuments({ $or: [
+      { seasonKey: { $ne: key } }, { points: { $ne: 0 } }, { unlocked: { $ne: false } },
+      { "claimedFree.0": { $exists: true } }, { "claimedPaid.0": { $exists: true } },
+      { "pendingClaims.0": { $exists: true } }, { "pointReceipts.0": { $exists: true } }, { unlockOperation: { $ne: null } },
+    ] }),
     db.collection("serverBuffs").countDocuments({ endsAt: { $gt: new Date().toISOString() } }),
     db.collection("serverEventConfig").findOne({ _id: "default" }, { projection: { passSeasonKey: 1 } }),
   ]);
@@ -84,7 +88,7 @@ async function validateSeasonReset({ seasonKey, keepLedger = false }) {
   for (const [zone, first] of firstByZone) {
     const state = states.get(String(zone));
     const maxHp = Number(first.calc?.maxHp ?? first.maxHp) || 1;
-    if (!state || Number(state.activeMonsterSeq) !== Number(first.seq) || Number(state.currentHp) !== maxHp) {
+    if (!state || state.seasonKey !== key || Number(state.activeMonsterSeq) !== Number(first.seq) || Number(state.currentHp) !== maxHp) {
       failures.push({ check: "monsterState", zone, expectedSeq: first.seq, expectedHp: maxHp, actual: state || null });
     }
   }

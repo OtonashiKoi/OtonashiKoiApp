@@ -67,7 +67,7 @@ class JobBadgeService {
    *
    * @param {string} discordId
    * @param {string} t2BadgeId 要換發的二轉徽章 id
-   * @param {object} opts { idempotencyKey?:string } 有給就寫進 progress.jobTransfers 做冪等
+   * @param {object} opts { idempotencyKey?:string, expectedCost?:number|null } 有給就寫進 progress.jobTransfers 做冪等
    */
   async transferJob(discordId, t2BadgeId, opts = {}) {
     const jobAdvancement = require("../../shared/jobAdvancement");
@@ -106,12 +106,8 @@ class JobBadgeService {
           `徽章熟練度不足（目前 Lv.${t1Progress.level}／需 Lv.${jobBadgeLevel.TRANSFER_LEVEL}）`, 400);
       }
 
-      // ② 費用：依目前已持有的二轉徽章數遞增
-      const ownedIds = [
-        ...inventory.map((e) => String(e?.itemId || "")),
-        ...Object.values(equipment).map((e) => String(e?.itemId || "")),
-      ].filter(Boolean);
-      let cost = jobAdvancement.transferCostFor(jobAdvancement.countOwnedT2(ownedIds));
+      // 在帳號鎖內依最新完成紀錄重新計價。
+      let cost = jobAdvancement.accountTransferCost(progress);
       // 任務與轉職旗標會換季重置，交易台帳則永久保留；扣款編號也必須帶賽季。
       const source = require("../../shared/sources").CURRENCY_SOURCES.JOB_TRANSFER;
       const season = String(progress.seasonKey || "legacy");
@@ -133,6 +129,8 @@ class JobBadgeService {
           throw new AppError("IDEMPOTENCY_CONFLICT", "轉職扣款紀錄不符，請聯絡管理員。", 409);
         }
         cost = -paid.amount;
+      } else if (opts.expectedCost !== undefined && opts.expectedCost !== cost) {
+        throw new AppError("TRANSFER_COST_CHANGED", "二轉費用已更新，請重新整理並確認金額。", 409);
       }
       const wallet = this.walletRepository ? await this.walletRepository.findByPlayerId(discordId).catch(() => null) : null;
       const gold = Math.max(0, Number(wallet?.gold) || 0);
@@ -194,7 +192,8 @@ class JobBadgeService {
         purchasedAt: new Date().toISOString(),
       };
       progress.equipment = { ...equipment, job_eq: t2Entry };
-      if (key) { done[key] = new Date().toISOString(); progress.jobTransfers = done; }
+      done[key || `badge:${t1Entry.uuid || t1BadgeId}:to:${t2BadgeId}`] = new Date().toISOString();
+      progress.jobTransfers = done;
       progress.updatedAt = new Date().toISOString();
       await this.progressRepository.save(progress);
 
@@ -228,6 +227,7 @@ class JobBadgeService {
 
     const progress = await this.progressRepository.findByPlayerId(discordId).catch(() => null);
     if (!progress) { out.reason = "找不到玩家進度"; return out; }
+    out.cost = jobAdvancement.accountTransferCost(progress);
     const equipment = progress.equipment || {};
     const inventory = Array.isArray(progress.inventory) ? progress.inventory : [];
     const t1Entry = String(equipment.job_eq?.itemId || "") === t1BadgeId
@@ -237,11 +237,6 @@ class JobBadgeService {
 
     const bp = jobBadgeLevel.readBadgeProgress(t1Entry);
     out.badgeLevel = bp.level;
-    const ownedIds = [
-      ...inventory.map((e) => String(e?.itemId || "")),
-      ...Object.values(equipment).map((e) => String(e?.itemId || "")),
-    ].filter(Boolean);
-    out.cost = jobAdvancement.transferCostFor(jobAdvancement.countOwnedT2(ownedIds));
     const wallet = this.walletRepository ? await this.walletRepository.findByPlayerId(discordId).catch(() => null) : null;
     out.gold = Math.max(0, Number(wallet?.gold) || 0);
 

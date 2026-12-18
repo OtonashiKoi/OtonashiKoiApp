@@ -1,0 +1,326 @@
+[
+  {
+    "slug": "slime",
+    "name": "大史",
+    "location": "起始的草原",
+    "group": "region",
+    "monsterId": "321a08e9-8fed-4a80-9526-b1f977fd9103",
+    "zone": "normal",
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/6a4e81308fe0ad4ea97a-f2f9dec212a1-full.webp",
+    "role": "暴擊",
+    "skillName": "彈跳蓄勢",
+    "description": "連續兩次主擊命中未暴擊後，下一次主擊必暴。",
+    "icon": "swords",
+    "traits": [
+      "蓄力必暴的一擊傷害提高 20%。",
+      "蓄力必暴的一擊傷害提高至 50%。"
+    ],
+    "portraitThumbnail": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/6a4e81308fe0ad4ea97a-4ea130d21fcf-thumb.webp"
+  },
+  {
+    "slug": "mira",
+    "name": "米拉桑",
+    "location": "陽光草原",
+    "group": "region",
+    "monsterId": "517f9a27-f6f7-4251-8cf8-2140f02222c0",
+    "zone": "mid",
+    "portrait": "https://otonashikoi.org/uploads/monsters/cutouts-v1/c07caa83d0db2e3bfc6c.webp",
+    "role": "削弱",
+    "skillName": "魅惑反攻",
+    "description": "命中後魅惑敵人，削弱攻擊。主人在魅惑期間受傷時，下次反擊加重。",
+    "icon": "mask",
+    "traits": [
+      "魅惑時敵方攻擊降低 22%。",
+      "魅惑時敵方攻擊降低 28%。"
+    ],
+    "portraitThumbnail": "https://otonashikoi.org/uploads/monsters/cutouts-v1/c74a3aa36b815a4dd3fe-thumb.webp"
+  },
+  {
+    "slug": "golem",
+    "name": "城堡魔像",
+    "location": "古城",
+    "group": "region",
+    "monsterId": "5c20d4ba-5f38-4d6b-a724-369eb632ff1d",
+    "zone": "ancient_city",
+    "portrait": "https://otonashikoi.org/uploads/monsters/cutouts-v1/fcd3831c28290178921b.webp",
+    "role": "守護",
+    "skillName": "石化再生",
+    "description": "分攤主人的非致命傷害，低血時修補自身石甲。同場多次修補的效果逐次下降。",
+    "icon": "shield",
+    "traits": [
+      "承接主人這一擊的 30%。",
+      "承接主人這一擊的 36%。"
+    ],
+    "portraitThumbnail": "https://otonashikoi.org/uploads/monsters/cutouts-v1/f77c90585b2f7f78c0a2-thumb.webp"
+  },
+  {
+    "slug": "general",
+    "name": "古城將軍",
+    "location": "古城深處",
+    "group": "region",
+    "monsterId": "69459022-2457-48e3-9804-d6f9be346a25",
+    "zone": "ancient_city_deep",
+    "portrait": "https://otonashikoi.org/uploads/monsters/cutouts-v1/92d6ef9b2a05306ef236.webp",
+    "role": "破防",
+    "skillName": "破陣指揮",
+    "description": "命中後替主人標出護甲缺口。命中已有減益的目標時，追加穿甲傷害。",
+    "icon": "flag",
+    "traits": [
+      "破陣使目標防禦降低 24%。",
+      "破陣使目標防禦降低 30%。"
+    ],
+    "portraitThumbnail": "https://otonashikoi.org/uploads/monsters/cutouts-v1/8a28fa8befeb0088d07d-thumb.webp"
+  },
+  {
+    "slug": "ruin",
+    "name": "廢都魔王",
+    "location": "古城深處",
+    "group": "region",
+    "monsterId": "0496ea5d-786e-4b07-ba65-30949c1afe31",
+    "zone": "ancient_city_deep",
+    "portrait": "https://otonashi-game-media.otonashikoi1228.workers.dev/media/ecd6bea03d4ba07ccd4a718eaa1ca5a0feda3c0bd7d4598472609d1715e572db.gif",
+    "role": "收割",
+    "skillName": "魔王追擊",
+    "description": "命中累積王印。敵方生命降至三成時，以王印強化追擊。",
+    "icon": "orb",
+    "traits": [
+      "每枚王印的收割加成提高至 28%。",
+      "每枚王印的收割加成提高至 38%。"
+    ]
+  },
+  {
+    "slug": "slime-king",
+    "name": "大史王",
+    "location": "精英區",
+    "group": "world",
+    "monsterId": "elite-daishi-king",
+    "zone": "elite",
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/6a4e81308fe0ad4ea97a-f2f9dec212a1-full.webp",
+    "role": "守護",
+    "skillName": "王冠避雷",
+    "description": "用膠盾替主人吸收傷害。盾被擊中後蓄電，下一擊落雷；完整到期則強化撞擊。",
+    "icon": "shield",
+    "traits": [
+      "膠盾容量增加 30%。",
+      "膠盾容量增加 70%。"
+    ],
+    "portraitThumbnail": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/6a4e81308fe0ad4ea97a-4ea130d21fcf-thumb.webp"
+  },
+  {
+    "slug": "dragon",
+    "name": "龍王",
+    "location": "龍族之領",
+    "group": "region",
+    "monsterId": "8016a32e-1870-44d8-a6da-2c27e2cbdcc3",
+    "zone": "dragon_realm",
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/b0e2266a7d21ec802d85-5691c1cca4ac-full.webp",
+    "role": "破甲",
+    "skillName": "龍王之怒",
+    "description": "開場雷擊破甲，替主人及自己的夥伴創造短暫的攻擊窗口。",
+    "icon": "sun",
+    "traits": [
+      "雷擊使目標防禦降低 24%。",
+      "雷擊使目標防禦降低 30%。"
+    ],
+    "portraitThumbnail": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/b0e2266a7d21ec802d85-ec959361b207-thumb.webp"
+  },
+  {
+    "slug": "elder",
+    "name": "古龍王",
+    "location": "龍王巢穴",
+    "group": "world",
+    "monsterId": "dragon-king-boss",
+    "zone": "dragon_king_lair",
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/8db05bc207f8137e1b18-a7d5b3abee9b-full.webp",
+    "role": "蓄力",
+    "skillName": "逆鱗焚天",
+    "description": "命中點亮三片逆鱗，接著噴出破甲龍焰，下一擊再吐出強化雷焰。",
+    "icon": "fire",
+    "traits": [
+      "破鱗後第二次吐息增傷由 100% 提高至 125%。",
+      "第二次吐息增傷提高至 170%。"
+    ],
+    "portraitThumbnail": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/8db05bc207f8137e1b18-7e3c2a2efafb-thumb.webp"
+  },
+  {
+    "slug": "flame",
+    "name": "煉獄烈焰狼王",
+    "location": "地獄火焰",
+    "group": "region",
+    "monsterId": "73a99838-5be4-4f80-a2c0-cb9e278e107c",
+    "zone": "hellfire",
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/a49911b7aad2c64d4425-571557d4f691-full.webp",
+    "role": "灼燒",
+    "skillName": "煉獄咆哮",
+    "description": "火牙命中後留下餘燼。餘燼分次追傷，咆哮削弱敵方攻擊。",
+    "icon": "fire",
+    "traits": [
+      "火牙留下三次餘燼追傷。",
+      "每次餘燼追傷由 35% 提高至 60%。"
+    ],
+    "portraitThumbnail": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/a49911b7aad2c64d4425-c1aef5e7c8ea-thumb.webp"
+  },
+  {
+    "slug": "fang",
+    "name": "地獄狼牙王",
+    "location": "焰獄深處",
+    "group": "world",
+    "monsterId": "0393acee-9851-4bcb-a8f5-fdb60a9968f1",
+    "zone": "hellfire_depths",
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/cd6055ee83ec5d614ea9-7e1f3adc5d85-full.webp",
+    "role": "追擊",
+    "skillName": "連牙亂舞",
+    "description": "連咬後依主人最近使用的主武器追加焰牙或破甲實咬。",
+    "icon": "dagger",
+    "traits": [
+      "第二牙提高至主擊傷害的 55%。",
+      "第二牙提高至主擊傷害的 70%。"
+    ],
+    "portraitThumbnail": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/cd6055ee83ec5d614ea9-e37a26d0dc15-thumb.webp"
+  },
+  {
+    "slug": "turtle",
+    "name": "島島龜王",
+    "location": "限定活動世界王",
+    "group": "event",
+    "monsterId": "event-island-turtle",
+    "zone": "event_boss",
+    "portrait": "https://otonashikoi.org/uploads/monsters/cutouts-v1/ab594281d7481f52fafb.webp",
+    "role": "守護",
+    "skillName": "島背潮汐",
+    "description": "漲潮時分攤主人受傷，退潮釋放反推浪。擋下越多傷害，浪擊越強。",
+    "icon": "shield",
+    "traits": [
+      "漲潮時替主人分攤 30% 損血。",
+      "漲潮時替主人分攤 36% 損血。"
+    ],
+    "portraitThumbnail": "https://otonashikoi.org/uploads/monsters/cutouts-v1/5dd38284afd430a7a6ec-thumb.webp"
+  },
+  {
+    "slug": "hutao",
+    "name": "北風雀神・胡桃",
+    "location": "北風庭院",
+    "group": "event",
+    "monsterId": "event-northwind-hutao",
+    "zone": "event_boss_hutao_preview",
+    "portrait": "https://otonashi-game-media.otonashikoi1228.workers.dev/media/503bf55eb627354137489e47382e8cae1f48d189cd634981680288271ec3fbff.webp",
+    "role": "場風",
+    "skillName": "四風立直",
+    "description": "依東南西北輪轉守護、助攻、抗爆與互相增傷。北場立直，主人下一次命中和牌。",
+    "icon": "dice",
+    "traits": [
+      "南場增傷提高至 20%。",
+      "立直後，主人的和牌一擊額外增傷 90%。"
+    ]
+  },
+  {
+    "slug": "mist",
+    "name": "霧隱守護者",
+    "location": "霧隱林地",
+    "group": "region",
+    "monsterId": "mistwood-monster-7",
+    "zone": "mistwood",
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/82a6a8356aac5a658f28-3d0f200489ec-full.webp",
+    "role": "淨化",
+    "skillName": "霧衣",
+    "description": "解除主人一項可驅散的負面效果，同時為主人加上一層霧盾。",
+    "icon": "dove",
+    "traits": [
+      "霧盾容量增加 30%。",
+      "霧衣淨化的冷卻縮短至 5 秒。"
+    ],
+    "portraitThumbnail": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/82a6a8356aac5a658f28-22786c206a8d-thumb.webp"
+  },
+  {
+    "slug": "foreman",
+    "name": "礦城監造者",
+    "location": "鐵鳴礦城",
+    "group": "region",
+    "monsterId": "metal-monster-7",
+    "zone": "metal_mine",
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/9b3ca41362e35207ad10-bb314a638295-full.webp",
+    "role": "命中",
+    "skillName": "磁場鎖定",
+    "description": "主人連續兩次主擊落空時完成校準，下一次主擊必中。",
+    "icon": "compass",
+    "traits": [
+      "校準完成後，必中的主擊額外增傷 25%。",
+      "必中的主擊額外增傷 55%。"
+    ],
+    "portraitThumbnail": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/9b3ca41362e35207ad10-d39d0f6825d2-thumb.webp"
+  },
+  {
+    "slug": "steel",
+    "name": "鎧冕王・赫鋼",
+    "location": "鋼冕王座",
+    "group": "world",
+    "monsterId": "metal-steel-crown",
+    "zone": "metal_throne",
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/d4a8ac3da226e443227d-9d2177579e5e-full.webp",
+    "role": "重砲",
+    "skillName": "爐心過載",
+    "description": "鋼槌標記後，兩次兵裝命中才啟動過載重擊。過載後進入散熱。",
+    "icon": "hammer",
+    "traits": [
+      "爐心過載增傷提高至 175%。",
+      "爐心過載增傷提高至 230%。"
+    ],
+    "portraitThumbnail": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/d4a8ac3da226e443227d-01f981ffe7c3-thumb.webp"
+  },
+  {
+    "slug": "rabbit",
+    "name": "爆走饅頭兔",
+    "location": "蒸籠戰場",
+    "group": "event",
+    "monsterId": "event-mantou-rabbit",
+    "zone": "event_boss_rabbit_preview",
+    "portrait": "https://otonashi-game-media.otonashikoi1228.workers.dev/media/fc3fddc31242afe7bc85c0f30cf901682e059a7a7930e54a0aad7ee9983ad298.gif",
+    "role": "連擊",
+    "skillName": "蒸籠五戳",
+    "description": "主人與兔子的命中都能集戳。五戳滿籠後爆發，過時則依已集戳數噴氣。",
+    "icon": "fire",
+    "traits": [
+      "開籠時額外獲得一戳。",
+      "滿五戳爆籠時，兔子追加蒸氣跳擊。"
+    ]
+  },
+  {
+    "slug": "ribbon",
+    "dropsCompanionShards": false,
+    "companionName": "諾艾菈",
+    "name": "偷禮千金・諾艾菈",
+    "location": "初階聖誕世界王",
+    "group": "event",
+    "monsterId": "christmas-ribbon-maiden",
+    "zone": "event_boss_christmas_ribbon",
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/a515efe2ae809109d916-fdbefdc4cd68-full.webp",
+    "portraitThumbnail": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/a515efe2ae809109d916-81f19eda1466-thumb.webp",
+    "role": "應援",
+    "skillName": "緞帶惡作劇",
+    "description": "每次命中藏起一份禮物，集滿三份便拆開。主人受傷時回復生命，滿血則加強這一擊。",
+    "icon": "pouch",
+    "traits": [
+      "拆禮物時回復主人最大生命的 16%。",
+      "拆禮物時回復主人最大生命的 20%。"
+    ]
+  },
+  {
+    "slug": "midnight",
+    "advancedFormOf": "ribbon",
+    "name": "午夜鈴姬・諾艾菈",
+    "location": "高階聖誕世界王",
+    "group": "event",
+    "monsterId": "christmas-midnight-maiden",
+    "zone": "event_boss_christmas_midnight",
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/ecf60a56153ed3b4b62e-6af528ed1960-full.webp",
+    "portraitThumbnail": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/ecf60a56153ed3b4b62e-df6f3c178a4e-thumb.webp",
+    "role": "輪轉",
+    "skillName": "午夜三重奏",
+    "description": "王冠護身、披風削敵、銀鈴重擊依序奏響。第三聲鐘響提高本次攻擊。",
+    "icon": "bell",
+    "traits": [
+      "第三聲鐘的重擊增傷提高至 165%。",
+      "第三聲鐘的重擊增傷提高至 215%。"
+    ]
+  }
+]

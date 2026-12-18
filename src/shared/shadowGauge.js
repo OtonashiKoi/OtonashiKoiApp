@@ -64,7 +64,33 @@ function view(grids) {
   };
 }
 
+// Roll the charge forward on the same actor's combat clock. A full meter
+// remains ready until the caller actually enters the burst's combo window.
+function battle(initial) {
+  let grids = Math.max(0, Math.min(GAUGE_MAX, Number(initial) || 0));
+  let lastCharge = null, burstRound = null;
+  return {
+    get grids() { return grids; },
+    release(round, log) {
+      if (grids < GAUGE_MAX || lastCharge === round) return 0;
+      grids = 0;
+      burstRound = round;
+      log.push(`🌀 **殘影亂舞**！氣條盡數釋放——本回合固定 **${BURST_HITS} 連擊**！`);
+      return BURST_HITS;
+    },
+    combo(round, hits, log) {
+      if (hits < 1 || lastCharge === round || burstRound === round || grids >= GAUGE_MAX) return;
+      lastCharge = round;
+      grids = Math.min(GAUGE_MAX, grids + 1);
+      log.push(grids === GAUGE_MAX
+        ? `🌀 連擊氣條全滿（${GAUGE_MAX}/${GAUGE_MAX}）——下回合**殘影亂舞**！`
+        : `⚡ 連擊氣 +1（${grids}/${GAUGE_MAX}）`);
+    },
+  };
+}
+
 module.exports = {
+  battle,
   GAUGE_MAX,
   BURST_HITS,
   IDLE_MS,

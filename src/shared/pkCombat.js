@@ -342,7 +342,7 @@ function resolveGuaranteedStrike({
   let defBonusPct = 0;
   let defDownPct = 0;
   let defFlatBonus = 0;
-  let damageRedPct = 0;
+  let damageRedPct = Number(sourceStats.weaponType?.startsWith("staff_") ? targetStats.petMagicReduction : targetStats.petPhysicalReduction) || 0;
   if (targetTideConfig && turtleTidePhase(round, targetTideConfig) === "high_tide") {
     damageRedPct += targetTideConfig.highTideDamageReductionPct;
   }
@@ -485,7 +485,7 @@ function applyPkHpGatedSelfCards({
           targetName: actorName,
           targetHpRef: actorHpRef,
           targetMaxHp: actorStats.maxHp || actorHpRef.value || 1,
-          rawHeal: healAmount,
+          rawHeal: healAmount * (actorStats.petHealingMultiplier || 1),
           healLabel: "回復",
         });
         appliedAny = true;
@@ -596,7 +596,7 @@ function attackerTurn({
           if (!pe?.key) continue;
           const pp = pe.params || {};
           if (pe.key === 'heal_over_time' && pe.target === 'self') {
-            const heal = Math.max(1, Math.round(atkStats.maxHp * Number(pp.value || 5) / 100));
+            const heal = Math.max(1, Math.round(atkStats.maxHp * Number(pp.value || 5) / 100 * (atkStats.petHealingMultiplier || 1)));
             const beforeHeal = atkHpRef.value;
             atkHpRef.value = Math.min(atkStats.maxHp, atkHpRef.value + heal);
             log.push(`✨ **(${jobName})** 發動【${chosen.name}】！回復 **${Math.max(0, atkHpRef.value - beforeHeal)}** HP（${atkName} 剩 ${atkHpRef.value} / ${atkStats.maxHp}）`);
@@ -666,7 +666,7 @@ function attackerTurn({
   let defBonusPct  = 0;
   let defDownPct   = 0;
   let defFlatBonus = 0;
-  let damageRedPct = 0;
+  let damageRedPct = Number(wt?.startsWith("staff_") ? defStats.petMagicReduction : defStats.petPhysicalReduction) || 0;
   let defDodgeBonus= 0;
   let defBlockBonus= 0;
 
@@ -711,7 +711,7 @@ function attackerTurn({
 
   const hitChance = calcHitChance({
     hit: atkStats.hit + hitBonus,
-    dodge: defStats.dodge + defDodgeBonus,
+    dodge: defStats.dodge + defDodgeBonus, bonus: (atkStats.petHitChance || 0) - (defStats.petDodgeChance || 0),
     min: 30,
   });
 
@@ -882,14 +882,14 @@ function attackerTurn({
     // 命中 / 暴擊回血（裝備被動，傷害基準，與 PvE combatLoop 對齊；先前 PvP 未套用）
     const onHitHealPct = Number(atkOpts?._onHitHealPct || 0);
     if (onHitHealPct > 0 && finalDamage > 0) {
-      const heal = Math.max(1, Math.round(finalDamage * onHitHealPct / 100));
+      const heal = Math.max(1, Math.round(finalDamage * onHitHealPct / 100 * (atkStats.petHealingMultiplier || 1)));
       const beforeHeal = atkHpRef.value;
       atkHpRef.value = Math.min(atkStats.maxHp, atkHpRef.value + heal);
       log.push(`💚 **${atkName}** 命中回血，恢復 **${Math.max(0, atkHpRef.value - beforeHeal)}** HP`);
     }
     const onCritHealPct = Number(atkOpts?._onCritHealPct || 0);
     if (isCrit && onCritHealPct > 0 && finalDamage > 0) {
-      const heal = Math.max(1, Math.round(finalDamage * onCritHealPct / 100));
+      const heal = Math.max(1, Math.round(finalDamage * onCritHealPct / 100 * (atkStats.petHealingMultiplier || 1)));
       const beforeHeal = atkHpRef.value;
       atkHpRef.value = Math.min(atkStats.maxHp, atkHpRef.value + heal);
       log.push(`💚✨ **${atkName}** 暴擊回血，恢復 **${Math.max(0, atkHpRef.value - beforeHeal)}** HP`);
@@ -1111,7 +1111,7 @@ function attackerTurn({
             targetName: atkName,
             targetHpRef: atkHpRef,
             targetMaxHp: atkStats.maxHp || atkHpRef.value || 1,
-            rawHeal: healAmount,
+            rawHeal: healAmount * (atkStats.petHealingMultiplier || 1),
             healLabel: "回復",
           });
           appliedAnyProc = true;
@@ -1149,7 +1149,7 @@ function attackerTurn({
             targetHpRef: defHpRef,
             targetKey: defTargetKey,
             roundDamageState,
-            rawDamage: immediateDamage,
+            rawDamage: immediateDamage * (1 - ((pe.key === "bleed" ? defStats.petPhysicalReduction : defStats.petMagicReduction) || 0) / 100),
             damageLabel: label,
             targetStats: defStats,
             targetActive: defActive,
@@ -1220,7 +1220,7 @@ function attackerTurn({
 
 // ── 目標受到 DOT 傷害 ────────────────────────────────────────
 // 在每個玩家「出招前」先處理自身身上的 DOT
-function applyDotEffects({ name, hpRef, maxHp, stats, opts, activeEffects, round, log, targetKey, roundDamageState }) {
+function applyDotEffects({ name, hpRef, maxHp, stats, sourceStats, opts, activeEffects, round, log, targetKey, roundDamageState }) {
   let dead = false;
   let frozen = false;
   let silenced = false;
@@ -1263,7 +1263,7 @@ function applyDotEffects({ name, hpRef, maxHp, stats, opts, activeEffects, round
       const dmg = Math.max(1, Math.round(base * (Number(p.value ?? 0.5) / 100)));
       const capResult = applyRoundDamageCap({
         targetKey,
-        rawDamage: mitigateDot(dmg, p.casterAtk, p.sourceElement),
+        rawDamage: mitigateDot(dmg * (sourceStats.petDotMultiplier || 1) * (1 - (stats.petMagicReduction || 0) / 100), p.casterAtk, p.sourceElement),
         roundDamageState,
       });
       const finalDmg = capResult.damage;
@@ -1279,7 +1279,7 @@ function applyDotEffects({ name, hpRef, maxHp, stats, opts, activeEffects, round
       const dmg = Math.max(1, Math.round(base * (Number(p.value ?? 0.5) / 100)));
       const capResult = applyRoundDamageCap({
         targetKey,
-        rawDamage: mitigateDot(dmg, p.casterAtk, p.sourceElement),
+        rawDamage: mitigateDot(dmg * (sourceStats.petDotMultiplier || 1) * (1 - (stats.petMagicReduction || 0) / 100), p.casterAtk, p.sourceElement),
         roundDamageState,
       });
       const finalDmg = capResult.damage;
@@ -1295,7 +1295,7 @@ function applyDotEffects({ name, hpRef, maxHp, stats, opts, activeEffects, round
       const dmg = Math.max(1, Math.round(base * (Number(p.value ?? 0.1) / 100)));
       const capResult = applyRoundDamageCap({
         targetKey,
-        rawDamage: mitigateDot(dmg, p.casterAtk, p.sourceElement),
+        rawDamage: mitigateDot(dmg * (sourceStats.petDotMultiplier || 1) * (1 - (stats.petPhysicalReduction || 0) / 100), p.casterAtk, p.sourceElement),
         roundDamageState,
       });
       const finalDmg = capResult.damage;
@@ -1411,7 +1411,7 @@ function collectPkPassiveHeals(opts) {
 
 // 每回合結束時的裝備被動回血（HOT + life_regen），與 PvE combatLoop 規則一致：
 // life_regen 為 %MaxHP，每 interval 回合回一次；HOT 每回合回。死亡或滿血則不處理。
-function applyPkPassiveRegen(hpRef, maxHp, heals, round, name, log) {
+function applyPkPassiveRegen(hpRef, maxHp, heals, round, name, log, multiplier = 1) {
   if (!heals || hpRef.value <= 0 || hpRef.value >= maxHp) return;
   let total = 0;
   if (heals.hotPct > 0) total += Math.round(maxHp * heals.hotPct / 100);
@@ -1421,7 +1421,7 @@ function applyPkPassiveRegen(hpRef, maxHp, heals, round, name, log) {
   }
   if (total > 0) {
     const before = hpRef.value;
-    hpRef.value = Math.min(maxHp, hpRef.value + total);
+    hpRef.value = Math.min(maxHp, hpRef.value + Math.round(total * multiplier));
     const actual = hpRef.value - before;
     if (actual > 0) log.push(`💚 **${name}** 持續回復 **${actual}** HP（剩 ${hpRef.value} / ${maxHp}）`);
   }
@@ -1502,10 +1502,10 @@ function runPkCombat(aStats, aOpts, aName, bStats, bOpts, bName, MAX_ROUNDS = 15
     for (const k of Object.keys(bOpts._cardCooldowns)) bOpts._cardCooldowns[k] = Math.max(0, bOpts._cardCooldowns[k] - 1);
 
     // ── A 的 DOT / Buff / 眩暈 ─────────────────────────────
-    const aDot = applyDotEffects({ name: aName, hpRef: aHpRef, maxHp: aStats.maxHp, stats: aStats, opts: aOpts, activeEffects: aActive, round, log, targetKey: "A", roundDamageState });
+    const aDot = applyDotEffects({ name: aName, hpRef: aHpRef, maxHp: aStats.maxHp, stats: aStats, sourceStats: bStats, opts: aOpts, activeEffects: aActive, round, log, targetKey: "A", roundDamageState });
 
     // ── B 的 DOT / Buff / 眩暈 ─────────────────────────────
-    const bDot = applyDotEffects({ name: bName, hpRef: bHpRef, maxHp: bStats.maxHp, stats: bStats, opts: bOpts, activeEffects: bActive, round, log, targetKey: "B", roundDamageState });
+    const bDot = applyDotEffects({ name: bName, hpRef: bHpRef, maxHp: bStats.maxHp, stats: bStats, sourceStats: aStats, opts: bOpts, activeEffects: bActive, round, log, targetKey: "B", roundDamageState });
     if (aDot.dead || bDot.dead) {
       winner = aDot.dead && bDot.dead ? "draw" : (aDot.dead ? "B" : "A");
       roundLogs.push(log.join("\n"));
@@ -1559,8 +1559,8 @@ function runPkCombat(aStats, aOpts, aName, bStats, bOpts, bName, MAX_ROUNDS = 15
     }
 
     // ── 裝備被動 HOT / life_regen 每回合結算（雙方，PvP 對齊 PvE）──
-    applyPkPassiveRegen(aHpRef, aStats.maxHp, aHeals, round, aName, log);
-    applyPkPassiveRegen(bHpRef, bStats.maxHp, bHeals, round, bName, log);
+    applyPkPassiveRegen(aHpRef, aStats.maxHp, aHeals, round, aName, log, aStats.petHealingMultiplier);
+    applyPkPassiveRegen(bHpRef, bStats.maxHp, bHeals, round, bName, log, bStats.petHealingMultiplier);
 
     // 清理過期效果
     aActive = cleanExpiredEffects(aActive, round);

@@ -1,7 +1,7 @@
 // 附魔服務：記憶體快取設定 + 「發裝時骰附魔」的共用入口。
 // 高頻(掉寶)呼叫，故設定用記憶體快取，避免每次打 DB。
 const { getConfig, DEFAULTS } = require("./enchantConfig");
-const { rollEnchantments } = require("../../shared/enchantEngine");
+const { rollEnchantments, rollDropEnchantments } = require("../../shared/enchantEngine");
 
 let cached = null;
 
@@ -39,7 +39,7 @@ function isNonEnchantable(entry) {
  * 若這個背包條目是「可附魔的裝備、且尚未有附魔」→ 就地骰出附魔並寫入 entry.enchantments。
  * 已有 enchantments 的不動（保留玩家既有/交易帶來的）。回傳同一個 entry。
  */
-function rollForEntry(entry) {
+function rollForEntry(entry, roll = rollEnchantments) {
   if (!entry || typeof entry !== "object") return entry;
   if (entry.itemType !== "equipment") return entry;              // 只附魔「裝備」
   if (isNonEnchantable(entry)) return entry;                     // 卡片/稱號/錨點不附魔
@@ -47,8 +47,12 @@ function rollForEntry(entry) {
   if (Array.isArray(entry.enchantments)) return entry;           // 已有就不重骰
   const tier = String(entry.tier || "").toUpperCase();
   if (!ENCHANTABLE_TIERS.includes(tier)) return entry;           // 沒階級不骰
-  entry.enchantments = rollEnchantments(tier, getCachedConfig());
+  entry.enchantments = roll(tier, getCachedConfig());
   return entry;
+}
+
+function rollForDrop(entry) {
+  return rollForEntry(entry, rollDropEnchantments);
 }
 
 /**
@@ -66,4 +70,4 @@ function rerollEntryEnchant(entry) {
   return { ok: true, before, after: entry.enchantments };
 }
 
-module.exports = { init, refresh, getCachedConfig, rollForEntry, rerollEntryEnchant };
+module.exports = { init, refresh, getCachedConfig, rollForEntry, rollForDrop, rerollEntryEnchant };

@@ -68,7 +68,7 @@ class ZoneCombatScene {
     const planned=scene?.next?.seq===Number(state.activeMonsterSeq)?scene.next:null;
     const previous = scene ? {encounterId:scene.encounterId,monster:scene.monster,maxHp:scene.maxHp,deathAt:scene.deathAt,advanceAt:scene.advanceAt,transitionPending:scene.transitionPending} : null;
     scene={mode:this.liveMode?'live':undefined,liveHp:this.liveMode?hp:undefined,runtimeId:this.runtimeId,spawnAt:this.liveMode?(Number(state.normalLiveSpawnAt)||(planned?.spawnAt??(previous?.deathAt?Math.max(this.now(),(previous.advanceAt?previous.advanceAt+WEB_BATTLE_HANDOFF_MS:previous.deathAt+WEB_MONSTER_TRANSITION_MS)):this.now()+(force?BUFFER_MS:0)))):(previous?.deathAt?Math.max(this.now(),previous.deathAt+WEB_MONSTER_TRANSITION_MS):(force?this.now()+BUFFER_MS:0)),previous,zone,seq:Number(state.activeMonsterSeq),encounterId:planned?.encounterId||randomUUID(),revision:++this.revision,
-      monster:{id:monster.id,name:monster.name,imageUrl:monster.imageUrl||null,element:monster.element||null,elementLevel:monster.elementLevel||0,level:monster.level||1,encounterCount:encounterCount(state,monster)},
+      monster:{id:monster.id,name:monster.name,imageUrl:monster.imageUrl||null,element:zone==="hellfire_depths"?require("./hellfangStages").current(state,monster):monster.element||null,elementLevel:monster.elementLevel||0,level:monster.level||1,encounterCount:encounterCount(state,monster)},
       monsterAgi:Number(monster.calc?.agi)||1,maxHp,baseHp:hp,settledHp:hp,events:[],deathAt:null,sessionIds:new Map()};
     this.scenes.set(zone,scene);this.publish(scene);return scene;
   }

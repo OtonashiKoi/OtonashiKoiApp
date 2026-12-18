@@ -28,6 +28,7 @@ const ELEMENT_STONE_IDS = new Set([
 
 const ALLOWED_HOURS = [1, 6, 12, 24];
 const AUCTION_TAX_RATE = 0.10; // 拍賣手續費：金幣交易抽 10%（鑽石不抽）
+const { IDS: POTION_IDS } = require("../../shared/seasonPotions");
 const GOLD_MIN = 5000;
 const GOLD_MAX = 10_000_000;
 const DIAMOND_MIN = 1;
@@ -52,6 +53,10 @@ function summarizePetCombat(combatPassives) {
   }
   return parts.length ? parts.join("、") : null;
 }
+
+const { byShard } = require('../../shared/bossCompanions');
+function canMergePurchase(stack, id) { return stack.itemId === id && (!byShard.has(id) || !stack.locked); }
+function isTradableStack(id) { return POTION_IDS.has(id) || byShard.has(id); }
 
 class AuctionService {
   constructor(progressRepository, walletRepository, playerTierService, transactionRepository) {
@@ -142,14 +147,8 @@ class AuctionService {
     }
 
     // 驗證價格範圍
-    if (currency === "gold") {
-      if (price < GOLD_MIN || price > GOLD_MAX) {
-        throw new AppError(ERROR_CODES.INVALID_ARGUMENT, `金幣定價範圍：${GOLD_MIN.toLocaleString()} ～ ${GOLD_MAX.toLocaleString()}`, 400);
-      }
-    } else {
-      if (price < DIAMOND_MIN || price > DIAMOND_MAX) {
-        throw new AppError(ERROR_CODES.INVALID_ARGUMENT, `鑽石定價範圍：${DIAMOND_MIN} ～ ${DIAMOND_MAX.toLocaleString()}`, 400);
-      }
+    if (currency === "diamond" && (price < DIAMOND_MIN || price > DIAMOND_MAX)) {
+      throw new AppError(ERROR_CODES.INVALID_ARGUMENT, `鑽石定價範圍：${DIAMOND_MIN} ～ ${DIAMOND_MAX.toLocaleString()}`, 400);
     }
 
     // 驗證時間
@@ -175,21 +174,25 @@ class AuctionService {
     }
 
     const item = inventory[itemIdx];
+    const minGold = isTradableStack(item.itemId) ? 1 : GOLD_MIN;
+    if (currency === "gold" && (price < minGold || price > GOLD_MAX)) {
+      throw new AppError(ERROR_CODES.INVALID_ARGUMENT, `金幣定價範圍：${minGold.toLocaleString()} ～ ${GOLD_MAX.toLocaleString()}`, 400);
+    }
     if (item.locked) throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "此裝備已鎖定，請先解鎖再上架", 400);
     assertEquipmentAvailable(item);
 
     // 只允許上架裝備 / 卡片 / 強化寶石 / 屬性石 / 寵物蛋，且禁止職業徽章/稱號
     const isGem = ENHANCE_GEM_IDS.has(item.itemId) || ELEMENT_STONE_IDS.has(item.itemId);
     const isPetEgg = item.itemType === "pet_egg";
-    const isStackable = isGem || isPetEgg; // 可堆疊上架的類型
+    const isStackable = isGem || isPetEgg || isTradableStack(item.itemId); // 可堆疊上架的類型
     if (FORBIDDEN_ITEM_TYPES.has(item.itemType) || FORBIDDEN_EQUIP_SLOTS.has(item.equipSlot)) {
       throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "職業徽章與稱號不可上架", 400);
     }
     if (isBoundItemId(item.itemId)) {
       throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "此物品為靈魂綁定，無法上架交易", 400);
     }
-    if (item.itemType !== "equipment" && item.itemType !== "monster_card" && !isGem && !isPetEgg) {
-      throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "只有裝備、卡片、強化寶石與寵物蛋可以上架", 400);
+    if (item.itemType !== "equipment" && item.itemType !== "monster_card" && !isStackable) {
+      throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "只有裝備、卡片、強化寶石、戰鬥藥水、夥伴碎片與寵物蛋可以上架", 400);
     }
 
     const safeQuantity = Number(quantity);
@@ -333,7 +336,7 @@ class AuctionService {
       const index = list.findIndex(x => x.uuid === auction.item.uuid);
       if (index < 0) throw new Error("找不到待託管道具，保留收據等待原人物恢復");
       if (list[index].locked) throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "物品或寵物已鎖定，無法上架", 400);
-      if (!pet && (auction.item.isGem || auction.item.itemType === "pet_egg")) {
+      if (!pet && (auction.item.isGem || isTradableStack(auction.item.itemId) || auction.item.itemType === "pet_egg")) {
         const amount = Number(auction.item.stackCount) || 1, owned = Number(list[index].stackCount) || 1;
         if (owned < amount) throw new Error("待託管數量不足");
         if (owned === amount) list.splice(index, 1); else list[index].stackCount = owned - amount;
@@ -392,8 +395,8 @@ class AuctionService {
         else {
           const entry = { ...auction.item, uuid: crypto.randomUUID(), source: "auction_buy" };
           next.inventory ||= [];
-          const stackable = entry.isGem || entry.itemType === "pet_egg";
-          const existing = stackable && next.inventory.find(x => x.itemId === entry.itemId);
+          const stackable = entry.isGem || isTradableStack(entry.itemId) || entry.itemType === "pet_egg";
+          const existing = stackable && next.inventory.find(x => canMergePurchase(x,entry.itemId));
           if (existing) existing.stackCount = (Number(existing.stackCount) || 1) + (Number(entry.stackCount) || 1);
           else { delete entry.isGem; if (!stackable) { try { require("../enchant/enchantService").rollForEntry(entry); } catch (_) {} } next.inventory.push(entry); }
         }
@@ -476,7 +479,7 @@ class AuctionService {
           if (entry.__pet) this._restorePetToInventory(next, entry, "auction_return");
           else {
             next.inventory ||= [];
-            const existing = (entry.isGem || entry.itemType === "pet_egg") && next.inventory.find(x => x.itemId === entry.itemId);
+            const existing = (entry.isGem || isTradableStack(entry.itemId) || entry.itemType === "pet_egg") && next.inventory.find(x => canMergePurchase(x,entry.itemId));
             if (existing) existing.stackCount = (Number(existing.stackCount) || 1) + (Number(entry.stackCount) || 1);
             else { delete entry.isGem; next.inventory.push(entry); }
           }
@@ -542,9 +545,9 @@ class AuctionService {
       if (!progress) return;
       progress.inventory = progress.inventory || [];
       const itemToReturn = { ...auction.item, source: "auction_admin_remove" };
-      if (itemToReturn.isGem && itemToReturn.itemId) {
+      if ((itemToReturn.isGem || isTradableStack(itemToReturn.itemId)) && itemToReturn.itemId) {
         const listedCount = Math.max(1, itemToReturn.stackCount || 1);
-        const existingGem = progress.inventory.find(i => i.itemId === itemToReturn.itemId);
+        const existingGem = progress.inventory.find(i => canMergePurchase(i,itemToReturn.itemId));
         if (existingGem) {
           existingGem.stackCount = Math.max(1, existingGem.stackCount || 1) + listedCount;
         } else {

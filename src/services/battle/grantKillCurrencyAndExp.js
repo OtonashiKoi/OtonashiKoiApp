@@ -10,7 +10,7 @@ const toMultiplier = (...args) => require("./battleRewardRules").toMultiplier(..
 const getDynamicGoldPoolFloor = (...args) => require("./battleRewardRules").getDynamicGoldPoolFloor(...args);
 const { CURRENCY_SOURCES, EXP_SOURCES } = require("../../shared/sources");
 const { normalExpPerPlayerPct, normalExpPerPlayer } = require("../monster/normalCoopScaling");
-const { normalZoneExpMultiplier } = require("../../shared/normalZoneExp");
+const { normalZoneExpMultiplier, zoneMonsterExp } = require("../../shared/normalZoneExp");
 const _announceLevelMilestone = (...args) => require("./battlePresentation")._announceLevelMilestone(...args);
 
 async function grantKillCurrencyAndExp(context) {
@@ -80,7 +80,7 @@ async function grantKillCurrencyAndExp(context) {
   }
   recordQuestForPlayersInBackground(sc.questService || sc.weeklyQuestService, participants, "battle_win", encounterSize, pid => ({
     ...(liveKey ? {operationId:journal.rewardId(state,pid,"battle_win")} : {}),
-    autumnEvent: { eligible: titleEligible, slot: progressCache[pid]?.activeCharacterSlot || 1, seasonKey: progressCache[pid]?.seasonKey }
+    autumnEvent: { eligible: titleEligible && progressCache[pid]?.seasonKey === require("../../shared/autumnTitleRules").SEASON_KEY, slot: progressCache[pid]?.activeCharacterSlot || 1, seasonKey: progressCache[pid]?.seasonKey }
   }));
   const rewardModsByPid = {};
   const partyRewardEffects = [];
@@ -192,25 +192,30 @@ async function grantKillCurrencyAndExp(context) {
   const partyMult = worldBossReward
     ? (n <= 2 ? 1.0 : +(1 + Math.pow(n - 2, 0.7) * 0.6).toFixed(2))
     : n * normalExpPerPlayerPct(n) / 100;
+  const baseExp = zoneMonsterExp(zoneKey, monster.expReward);
   const effectiveExpReward = worldBossReward
-    ? Math.round(monster.expReward * partyMult * encounterSize)
-    : normalExpPerPlayer(monster.expReward * encounterSize * (100 + groupExpBonusPct) / 100, n) * n;
+    ? Math.round(baseExp * partyMult * encounterSize)
+    : normalExpPerPlayer(baseExp * encounterSize * (100 + groupExpBonusPct) / 100, n) * n;
   const zoneExpMult = (pid) => worldBossReward ? 1 : normalZoneExpMultiplier(zoneKey, progressCache[pid]?.level);
 
+  const expShare = pid => {
+    const base = worldBossReward ? Math.max(1, Math.round(effectiveExpReward * dmgRatio(pid))) : equalShare(effectiveExpReward, pid);
+    return Math.round(base * require("../../shared/livingMonsterRewards").eligibleUnits(state, monster, zoneKey, pid) / encounterSize);
+  };
   let myBaseExpShare = 0;
   if (effectiveExpReward > 0) {
-    const myBaseShare = worldBossReward ? Math.max(1, Math.round(effectiveExpReward * dmgRatio(discordId))) : equalShare(effectiveExpReward, discordId);
+    const myBaseShare = expShare(discordId);
     myBaseExpShare = myBaseShare;
     const myMod = rewardModsByPid[discordId] || { expMultiplier: 1, expPct: 0 };
     const myShare = myBaseShare > 0 ? Math.max(1, Math.round(myBaseShare * myMod.expMultiplier * fatMul(discordId) * zoneExpMult(discordId))) : 0;
     let killerLvLine = "";
     let killerOverflowGold = 0; // 滿等溢出經驗轉的金幣（給戰報顯示）
     const plans=liveKey?await journal.planMany(sc,zoneKey,liveKey,participants.map(pid=>({pid,kind:"exp",make:()=>{
-      const base=worldBossReward?Math.max(1,Math.round(effectiveExpReward*dmgRatio(pid))):equalShare(effectiveExpReward,pid);
+      const base=expShare(pid);
       return base>0?Math.max(1,Math.round(base*(rewardModsByPid[pid]?.expMultiplier??1)*fatMul(pid)*zoneExpMult(pid))):0;
     }}))):null;
     await journal.forPlayers(participants,async pid=>{
-      const baseShare = worldBossReward ? Math.max(1, Math.round(effectiveExpReward * dmgRatio(pid))) : equalShare(effectiveExpReward, pid);
+      const baseShare = expShare(pid);
       if (baseShare <= 0) return;
       const mod = rewardModsByPid[pid] || { expMultiplier: 1 };
       const calculated = Math.max(1, Math.round(baseShare * mod.expMultiplier * fatMul(pid) * zoneExpMult(pid)));
@@ -221,6 +226,11 @@ async function grantKillCurrencyAndExp(context) {
           amount: share, source: EXP_SOURCES.MONSTER_KILL,
           ...(liveKey?{operationId:journal.rewardId(state,pid,"exp"),rewardCharacter:{seasonKey:progressCache[pid]?.seasonKey,slot:progressCache[pid]?.activeCharacterSlot||1}} : {})
         });
+        const companionIds = state.normalLive?.actors?.[pid]?.ownedCompanionIds || state.damageMap?.[pid]?.ownedCompanionIds || [];
+        if (companionIds.length && sc.companionService) {
+          const receipt = liveKey ? journal.rewardId(state,pid,'exp') : 'world-boss:'+require('node:crypto').createHash('sha256').update(journal.encounterKey(zoneKey,monster.seq,state)+':'+pid).digest('hex');
+          await sc.companionService.awardExp(pid,companionIds,share,receipt+':companions');
+        }
         if (perPidRewards[pid]) {
           perPidRewards[pid].exp = share;
           perPidRewards[pid].overflowGold = Number(expResult.overflowGold) || 0; // 滿等溢出→金幣(給網頁戰報)
@@ -261,7 +271,7 @@ async function grantKillCurrencyAndExp(context) {
     const groupNote = groupExpBonusPct > 0 ? `，群怪加成 +${groupExpBonusPct}%` : "";
     const zoneNote = zoneExpMult(discordId) < 1 ? `，跨區 EXP −${Math.round((1 - zoneExpMult(discordId)) * 100)}%` : "";
     if (canSendRewardNotice(discordId)) {
-      rewardLines.push(`⭐ EXP +${myShare}（${worldBossReward ? `傷害佔比 ${pct}` : `${participants.length} 人均分`}，共 ${effectiveExpReward}${partyMult > 1 ? ` 原${monster.expReward}` : ""}${groupNote}${modNote}${zoneNote}）${partyNote}${killerLvLine}`);
+      rewardLines.push(`⭐ EXP +${myShare}（${worldBossReward ? `傷害佔比 ${pct}` : `${participants.length} 人均分`}，共 ${effectiveExpReward}${partyMult > 1 ? ` 原${baseExp}` : ""}${groupNote}${modNote}${zoneNote}）${partyNote}${killerLvLine}`);
       if (killerOverflowGold > 0) {
         rewardLines.push(`💰 已滿等，溢出經驗轉為 ${killerOverflowGold} 金幣`);
       }

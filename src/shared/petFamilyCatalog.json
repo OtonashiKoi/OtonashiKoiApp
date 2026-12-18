@@ -1,0 +1,392 @@
+[
+  {
+    "name": "龍",
+    "stat": "boss",
+    "forms": [
+      [
+        "63cd7554-0294-4558-838a-f7a9e77fc3ba",
+        "火苗龍"
+      ],
+      [
+        "271985cf-9f8f-4c52-bfc3-53e3cabb53c1",
+        "霜鱗龍"
+      ],
+      [
+        "4d433c2b-74b5-4085-8465-224305982c7f",
+        "雷鳴龍"
+      ],
+      [
+        "18eed9f5-cf0a-42f6-a0d1-fd06a2af64cb",
+        "黑曜龍"
+      ],
+      [
+        "23d95a2f-78e4-47a7-8e71-444b59417ea8",
+        "黃金龍"
+      ]
+    ]
+  },
+  {
+    "name": "史萊姆",
+    "stat": "flatDef",
+    "forms": [
+      [
+        "5c65df1f-b3a0-4efc-93d6-f140a02fabf0",
+        "綠史萊姆"
+      ],
+      [
+        "12bb14fb-0a19-4673-921d-b12a19f8907a",
+        "藍史萊姆"
+      ],
+      [
+        "bd0317e1-3931-47a0-9062-8b66ad966947",
+        "星史萊姆"
+      ],
+      [
+        "50914d6a-9d51-4fb1-9b88-223cbd217089",
+        "王史萊姆"
+      ],
+      [
+        "5e60b41b-a8e5-464a-b09a-d1bf5aa7e30d",
+        "虹史萊姆"
+      ]
+    ]
+  },
+  {
+    "name": "狼",
+    "stat": "comboDamage",
+    "forms": [
+      [
+        "8d47cb5a-824a-4ec5-9b32-7c0d59718768",
+        "灰紋幼狼"
+      ],
+      [
+        "dac2916b-d5d5-4a12-a815-17e228e1c813",
+        "黑鬃狼"
+      ],
+      [
+        "85876056-803c-402b-9bf6-e6fd491f9fb4",
+        "焰牙狼"
+      ],
+      [
+        "d8c9aa56-fa4f-4dfe-a2dc-7547b7fc3574",
+        "霜蹄狼"
+      ],
+      [
+        "524583d8-5a9a-49c9-b3b9-f5e405f089c9",
+        "月影狼王"
+      ]
+    ]
+  },
+  {
+    "name": "野兔",
+    "stat": "dodge",
+    "forms": [
+      [
+        "pet-hare-1",
+        "草耳兔"
+      ],
+      [
+        "pet-hare-2",
+        "苜蓿兔"
+      ],
+      [
+        "pet-hare-3",
+        "疾風跳兔"
+      ],
+      [
+        "pet-hare-4",
+        "琥珀角兔"
+      ],
+      [
+        "pet-hare-5",
+        "月桂玉兔"
+      ]
+    ]
+  },
+  {
+    "name": "甲蟹",
+    "stat": "physical",
+    "forms": [
+      [
+        "pet-crab-1",
+        "沙甲蟹"
+      ],
+      [
+        "pet-crab-2",
+        "青潮蟹"
+      ],
+      [
+        "pet-crab-3",
+        "飛沫蟹"
+      ],
+      [
+        "pet-crab-4",
+        "黑礁鉗蟹"
+      ],
+      [
+        "pet-crab-5",
+        "珊瑚冠蟹"
+      ]
+    ]
+  },
+  {
+    "name": "鐵屑鼠",
+    "stat": "hit",
+    "forms": [
+      [
+        "pet-scrap-mouse-1",
+        "灰鐵鼠"
+      ],
+      [
+        "pet-scrap-mouse-2",
+        "銅鬚鼠"
+      ],
+      [
+        "pet-scrap-mouse-3",
+        "走磁鼠"
+      ],
+      [
+        "pet-scrap-mouse-4",
+        "銀鎧鼠"
+      ],
+      [
+        "pet-scrap-mouse-5",
+        "星鋼鼠王"
+      ]
+    ]
+  },
+  {
+    "name": "蘑菇",
+    "stat": "maxHp",
+    "forms": [
+      [
+        "pet-mushroom-1",
+        "小傘菇"
+      ],
+      [
+        "pet-mushroom-2",
+        "蜜紋菇"
+      ],
+      [
+        "pet-mushroom-3",
+        "風鈴菇"
+      ],
+      [
+        "pet-mushroom-4",
+        "夜燈菇"
+      ],
+      [
+        "pet-mushroom-5",
+        "星環菇王"
+      ]
+    ]
+  },
+  {
+    "name": "樹靈",
+    "stat": "healing",
+    "forms": [
+      [
+        "pet-tree-spirit-1",
+        "嫩芽樹靈"
+      ],
+      [
+        "pet-tree-spirit-2",
+        "露葉樹靈"
+      ],
+      [
+        "pet-tree-spirit-3",
+        "旋枝樹靈"
+      ],
+      [
+        "pet-tree-spirit-4",
+        "琥珀樹靈"
+      ],
+      [
+        "pet-tree-spirit-5",
+        "千歲樹靈"
+      ]
+    ]
+  },
+  {
+    "name": "獵豹",
+    "stat": "crit",
+    "forms": [
+      [
+        "pet-panther-1",
+        "斑影幼豹"
+      ],
+      [
+        "pet-panther-2",
+        "青瞳豹"
+      ],
+      [
+        "pet-panther-3",
+        "疾影獵豹"
+      ],
+      [
+        "pet-panther-4",
+        "紫紋夜豹"
+      ],
+      [
+        "pet-panther-5",
+        "蝕月豹王"
+      ]
+    ]
+  },
+  {
+    "name": "石像鬼",
+    "stat": "magic",
+    "forms": [
+      [
+        "pet-gargoyle-1",
+        "灰瓦石像鬼"
+      ],
+      [
+        "pet-gargoyle-2",
+        "青苔石像鬼"
+      ],
+      [
+        "pet-gargoyle-3",
+        "風翼石像鬼"
+      ],
+      [
+        "pet-gargoyle-4",
+        "玄武石像鬼"
+      ],
+      [
+        "pet-gargoyle-5",
+        "聖堂石像鬼"
+      ]
+    ]
+  },
+  {
+    "name": "霧蛛",
+    "stat": "dot",
+    "forms": [
+      [
+        "pet-mist-spider-1",
+        "灰網蛛"
+      ],
+      [
+        "pet-mist-spider-2",
+        "青囊蛛"
+      ],
+      [
+        "pet-mist-spider-3",
+        "疾絲蛛"
+      ],
+      [
+        "pet-mist-spider-4",
+        "紫霧蛛"
+      ],
+      [
+        "pet-mist-spider-5",
+        "琉璃蛛后"
+      ]
+    ]
+  },
+  {
+    "name": "穿山獸",
+    "stat": "block",
+    "forms": [
+      [
+        "pet-pangolin-1",
+        "砂鱗穿山獸"
+      ],
+      [
+        "pet-pangolin-2",
+        "銅背穿山獸"
+      ],
+      [
+        "pet-pangolin-3",
+        "迅爪穿山獸"
+      ],
+      [
+        "pet-pangolin-4",
+        "玄鐵穿山獸"
+      ],
+      [
+        "pet-pangolin-5",
+        "金冠穿山獸"
+      ]
+    ]
+  },
+  {
+    "name": "硫火蝠",
+    "stat": "combo",
+    "forms": [
+      [
+        "pet-sulfur-bat-1",
+        "暖灰蝠"
+      ],
+      [
+        "pet-sulfur-bat-2",
+        "硫晶蝠"
+      ],
+      [
+        "pet-sulfur-bat-3",
+        "疾焰蝠"
+      ],
+      [
+        "pet-sulfur-bat-4",
+        "熔翼蝠"
+      ],
+      [
+        "pet-sulfur-bat-5",
+        "赤曜蝠王"
+      ]
+    ]
+  },
+  {
+    "name": "炙炎鴉",
+    "stat": "critDamage",
+    "forms": [
+      [
+        "pet-ember-crow-1",
+        "炭羽鴉"
+      ],
+      [
+        "pet-ember-crow-2",
+        "紅翎鴉"
+      ],
+      [
+        "pet-ember-crow-3",
+        "疾火鴉"
+      ],
+      [
+        "pet-ember-crow-4",
+        "琥焰鴉"
+      ],
+      [
+        "pet-ember-crow-5",
+        "曜冠炎鴉"
+      ]
+    ]
+  },
+  {
+    "name": "焦炎蜥",
+    "stat": "atk",
+    "forms": [
+      [
+        "pet-cinder-lizard-1",
+        "灰燼蜥"
+      ],
+      [
+        "pet-cinder-lizard-2",
+        "赤背蜥"
+      ],
+      [
+        "pet-cinder-lizard-3",
+        "疾砂蜥"
+      ],
+      [
+        "pet-cinder-lizard-4",
+        "熔岩脊蜥"
+      ],
+      [
+        "pet-cinder-lizard-5",
+        "日輪炎蜥"
+      ]
+    ]
+  }
+]

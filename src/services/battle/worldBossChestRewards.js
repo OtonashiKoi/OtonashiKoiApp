@@ -78,6 +78,14 @@ function _rankWorldBossChestContributors(entries) {
     .slice(0, 6);
 }
 
+function formatChestNotice(monsterName, chestName, winners) {
+  const ranks = ["①", "②", "③", "④", "⑤", "⑥"];
+  const names = winners.map(({ rank, name, count }) =>
+    `${ranks[rank - 1]} ${name}${count > 1 ? ` ×${count}` : ""}`
+  ).join("、");
+  return `🎁 **${monsterName}** 討伐結算，${names} 獲得 **${chestName}**。`.replace(/\s+/gu, " ");
+}
+
 function _worldBossSafeDisplayName(displayName, pid) {
   const name = String(displayName || "").trim();
   const id = String(pid || "");
@@ -129,7 +137,7 @@ async function _awardWorldBossContributionChests(sc, zoneKey, monster, damageMap
         perPidRewards[pid].chestAwarded.push(chestItem.name);
       }
     };
-    const granted = [];       // { name, count }
+    const granted = [];       // { rank, name, count }
     const grantedWinners = []; // { pid, name, uuid }（推播用，每箱各一筆）
     const auditRows = [];      // 每位得主的發箱結果（成功/失敗，含應得箱數）
 
@@ -148,7 +156,7 @@ async function _awardWorldBossContributionChests(sc, zoneKey, monster, damageMap
         pid: w.pid, name: displayName, rank, damage: w.damage, assist: w.assist || 0,
         cScore: Math.round(w.cScore || 0), boxCount, successCount,
       });
-      if (successCount > 0) { granted.push({ name: displayName, count: successCount }); mark(w.pid); }
+      if (successCount > 0) { granted.push({ rank, name: displayName, count: successCount }); mark(w.pid); }
     }
 
     // 持久化發箱稽核 log（成功/失敗都記）→ 日後「沒拿到箱子」爭議可直接查 worldBossChestGrants
@@ -188,17 +196,11 @@ async function _awardWorldBossContributionChests(sc, zoneKey, monster, damageMap
       }
     } catch (_) { /* 推播失敗不影響發箱 */ }
 
-    const rankLine = granted.map((g, i) => `${i + 1}. ${g.name}${g.count > 1 ? ` ×${g.count}` : ""}`).join("　");
-    const lines = [
-      `🎁 **${monster.name}** 討伐結算！`,
-      `🏆 整體貢獻度前 ${granted.length} 名，各獲得 **${chestItem.name}**：`,
-      rankLine,
-    ];
     try {
-      await announceChestRanking(lines);
+      await announceChestRanking(formatChestNotice(monster.name, chestItem.name, granted));
     } catch (_) { /* 公告失敗不影響發箱 */ }
   } catch (e) {
     console.error("[WorldBossChest] award failed:", e?.message || e);
   }
 }
-module.exports = { _resolveWorldBossChestId, _buildChestEntry, _grantChestToPlayer, _worldBossChestCountForRank, _rankWorldBossChestContributors, _worldBossSafeDisplayName, _resolveWorldBossDisplayName, _awardWorldBossContributionChests };
+module.exports = { formatChestNotice, _resolveWorldBossChestId, _buildChestEntry, _grantChestToPlayer, _worldBossChestCountForRank, _rankWorldBossChestContributors, _worldBossSafeDisplayName, _resolveWorldBossDisplayName, _awardWorldBossContributionChests };

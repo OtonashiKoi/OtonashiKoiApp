@@ -13,13 +13,16 @@ const { isBlocked } = require("../../services/access/webBanStore");
 const maintenance = require("../../services/access/maintenanceStore");
 const sessionCutoff = require("../../services/access/sessionCutoffStore");
 
-function requireAuth(req, res, next) {
+async function requireAuth(req, res, next) {
   const authHeader = req.headers.authorization || "";
   const token = authHeader.replace("Bearer ", "");
   if (!token) return res.status(401).json({ status: "error", message: "Missing token" });
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const guest = require("../../services/access/guestAccount");
+    const trial = jwt.decode(token)?.accountType === "guest";
+    const decoded = trial ? guest.credentials(token) : jwt.verify(token, process.env.JWT_SECRET);
+    if (trial) await guest.authorize(req, res, decoded);
     // 全服強制重新登入：token 發出時間早於門檻 → 作廢，回 401（前端清 token 跳登入）
     const cutoff = sessionCutoff.getCutoff();
     if (cutoff && decoded?.iat && decoded.iat < cutoff) {
@@ -37,6 +40,8 @@ function requireAuth(req, res, next) {
     req.playerRecord = decoded; // { discordId, displayName }
     next();
   } catch (err) {
+    if (err.status) return res.status(err.status).json({status:"error",code:err.code,message:err.message});
+    if (err.name !== "JsonWebTokenError" && err.name !== "TokenExpiredError" && err.name !== "NotBeforeError") return next(err);
     return res.status(401).json({ status: "error", message: "Invalid or expired token" });
   }
 }

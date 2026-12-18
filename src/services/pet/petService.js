@@ -37,7 +37,7 @@ function petTierOf(pet) {
 }
 
 // 食量分階：階級越高吃越多（滿飽食能撐的小時數，越高階掉越快）
-const HUNGER_GRACE_HOURS_BY_TIER = { D: 16, C: 12, B: 9, A: 6 };
+const { HUNGER_HOURS: HUNGER_GRACE_HOURS_BY_TIER, familyBonuses, formTrait, effectiveSatiety } = require("../../shared/petFamilyBonuses");
 
 // 完全不可餵（非飼料本質）：怪物卡 / 職業徽章 / 稱號
 function isHardBlocked(item) {
@@ -177,8 +177,8 @@ class PetService {
             tier: t, collected,
             // Reuse the live pet summary; uncollected tiers keep their effects hidden.
             traits: collected ? this._speciesTraits({
-              stage: "grown", rarity: t, eggType: sp.eggType || "dragon",
-              gatherMod: sp.gather, combatPassives: sp.combatPassives
+              stage: "grown", petId: sp.id, rarity: t, eggType: sp.eggType || "dragon",
+              familyStage: sp.familyStage, gatherMod: sp.gather, combatPassives: sp.combatPassives
             }) : null
           };
         });
@@ -221,8 +221,7 @@ class PetService {
     } catch (_) { return false; }
   }
 
-  // ── 懶結算：飽食度衰減 + 飢餓掉等 ──
-  // 規則：餵飽（飽食滿）後可放置 12 小時不掉等；超過後飽食歸零、開始掉 level/exp
+  // 按持有寵物的位階結算飽食衰減。
   _applyHungerDecay(pet) {
     const now = nowMs();
     const last = Number(pet.lastSatietyAt || pet.lastSettleAt || now);
@@ -377,6 +376,7 @@ class PetService {
       pets: progress.pets.map((p) => this._toView(p, dex)),
       activePetUuid: progress.activePetUuid || null,
       active: active ? this._toView(active, dex) : null,
+      familyBonuses: familyBonuses(progress),
       eggCount,
       totalPets: Array.isArray(progress.pets) ? progress.pets.length : 0,
       maxPets: MAX_PETS,
@@ -405,10 +405,11 @@ class PetService {
   // 種族特性清單（逐項寫出，像戰鬥屬性一樣）：定位 / 戰鬥被動 / 採集偏好 / 速度 / 品質
   _speciesTraits(pet) {
     const mod = pet.gatherMod || DEFAULT_GATHER_MOD;
-    const out = [];
+    const trait = formTrait(pet);
+    const out = trait ? [trait] : [];
     const hasCombat = Array.isArray(pet.combatPassives) && pet.combatPassives.length;
     const eggType = String(pet.eggType || "").toLowerCase();
-    // 定位
+    if (pet.familyStage) out.push({ icon: "🐾", label: "物種階段", value: `第 ${pet.familyStage} 階／共 5 階` });
     if (hasCombat) out.push({ icon: "⚔️", label: "定位", value: "戰鬥夥伴（出戰時生效）" });
     else out.push({ icon: "🌾", label: "定位", value: eggType === "slime" ? "採集型（金幣／雜項）" : "採集型（強化石／裝備）" });
     // 戰鬥被動（狼系）
@@ -609,6 +610,7 @@ class PetService {
       pet.accruedItems = [];
       if (rolled) {
         pet.petId = rolled.id;
+        if (rolled.familyStage) pet.familyStage = rolled.familyStage;
         pet.species = rolled.species;
         pet.speciesName = rolled.name;
         pet.imageUrl = rolled.imageUrl || null;
@@ -627,7 +629,7 @@ class PetService {
       hatched = true;
     }
 
-    // V0.4：階級孵化時定死，沒有跨階/進化事件（legacy 欄位回傳固定值供 UI 相容）
+    // 物種階段與 D～A 位階均在孵出時固定。
     const crossedTier = false;
     const gatherCleared = 0;
     const endTier = petTierOf(pet);
@@ -783,7 +785,7 @@ class PetService {
         }
         if (entry) {
           // 跟一般怪物掉落一致：採集到的「一般裝備」也骰附魔（金幣袋/寶石/詛咒藥非裝備 → rollForEntry 自動 no-op）
-          try { require("../enchant/enchantService").rollForEntry(entry); } catch (_) { /* 附魔服務未就緒不影響領取 */ }
+          try { require("../enchant/enchantService").rollForDrop(entry); } catch (_) { /* 附魔服務未就緒不影響領取 */ }
           progress.inventory.push(entry);
           granted.push({ itemName: entry.itemName, tier, kind: acc.kind === "curse" ? "gold" : acc.kind });
         }
@@ -816,12 +818,14 @@ class PetService {
       if (!passives || !passives.length) return null;
       // 飽食讀時估算（不落地，按食量分階衰減）：餓壞的狼不幫你打
       const tier = petTierOf(pet);
-      const graceHours = HUNGER_GRACE_HOURS_BY_TIER[tier] || HUNGER_GRACE_HOURS;
-      const decayPerMs = (SATIETY_MAX / graceHours) / 3_600_000;
-      const effSatiety = (Number(pet.satiety) || 0) - Math.max(0, nowMs() - Number(pet.lastSatietyAt || nowMs())) * decayPerMs;
-      if (effSatiety <= 0) return null;
+      if (effectiveSatiety(pet) <= 0) return null;
       // 階級孵化時定死 → 數值直接寫在物種模板（不再按等級縮放），深拷貝避免污染模板
       const scaled = passives.map((eff) => JSON.parse(JSON.stringify(eff)));
+      for (const effect of scaled) {
+        if (effect?.key === "echo_strike") {
+          effect.params = { ...effect.params, petName: pet.speciesName || pet.nickname || "出戰寵物" };
+        }
+      }
       return {
         itemId: `pet-companion-${pet.petId || "unknown"}`,
         itemName: `${pet.nickname || pet.speciesName || "寵物"}（戰鬥夥伴）`,
@@ -1020,4 +1024,4 @@ class PetService {
   }
 }
 
-module.exports = { PetService, HATCH_THRESHOLD, MAX_LEVEL, MAX_PETS, BASE_FEED_EXP, GATHER_INTERVAL_MIN, GATHER_CAP, feedMultiplier, petTierOf, isPetGatherableEquipment };
+module.exports = { rollPetTier, PetService, HATCH_THRESHOLD, MAX_LEVEL, MAX_PETS, BASE_FEED_EXP, GATHER_INTERVAL_MIN, GATHER_CAP, feedMultiplier, petTierOf, isPetGatherableEquipment };

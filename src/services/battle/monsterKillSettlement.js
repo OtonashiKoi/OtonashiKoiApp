@@ -87,6 +87,7 @@ async function handleMonsterKill({ discordId, displayName, session, monster, sta
 
   const { healerBonusPids, perPidRewards, participants, rewardModsByPid, mergedDmg, canSendRewardNotice, progressCache } = await require("./grantKillCurrencyAndExp").grantKillCurrencyAndExp({ state, discordId, zoneKey, monster, sc, displayName, totalDamage, session, rewardLines });
   await require("./grantKillDrops").grantKillDrops({ state, healerBonusPids, perPidRewards, monster, discordId, rewardLines, sc, participants, rewardModsByPid, zoneKey, displayName, mergedDmg, canSendRewardNotice, progressCache, preparedRewardCatalog });
+  await require('./bossCompanionDrops').grantKillShards({sc,state,monster,zoneKey,perPidRewards,progressCache,rewardLines,discordId});
   // 已入袋就推送掉落；命中與死亡已先公開，附帶通知不可再延後掉落。
   onRewardsReady?.(perPidRewards);
   if (isWorldBossZone(zoneKey) && monster?.isBoss) {

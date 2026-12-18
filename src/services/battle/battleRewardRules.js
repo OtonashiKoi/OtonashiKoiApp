@@ -1,6 +1,7 @@
 const { activeEquipment } = require("../../shared/anchorFeature");
 "use strict";
 
+const { IDS: POTION_IDS } = require("../../shared/seasonPotions");
 const { GOLD_POOL_RULE_BY_ZONE } = require("./zoneBattleState");
 
 const { GEM_TIER_ORDER } = require("./zoneBattleState");
@@ -27,6 +28,7 @@ function getNextEnhanceGemTier(tier) {
 }
 
 function getParticipationGemTiers(zoneKey, monster) {
+  if (zoneKey === "metal_throne" && monster?.id === "metal-steel-crown") return ["A", "S"];
   const baseTier = ZONE_PARTICIPATION_GEM_TIER[zoneKey] || "D";
   const tiers = [baseTier];
   if (monster?.isBoss) {
@@ -49,7 +51,7 @@ function isMonsterCardItem(item) {
 }
 
 async function buildMonsterDropPool(sc, monster) {
-  const pool = Array.isArray(monster?.drops) ? [...monster.drops] : [];
+  const pool = Array.isArray(monster?.drops) ? monster.drops.filter(d => !POTION_IDS.has(d?.itemId)) : [];
   const cardItemId = monster?.equipment?.special_1?.itemId || monster?.equipment?.special_1?.id || null;
   if (!cardItemId) return pool;
 
@@ -121,19 +123,23 @@ function collectRewardEffectRefs(progress) {
   ));
 }
 
-function buildRewardModifiers(progress, partyRefs = []) {
+const { holyBellsBonus } = require("../../shared/holyBellsTitle");
+
+function buildRewardModifiers(progress, partyRefs = [], now = Date.now()) {
   const refs = [
     ...collectRewardEffectRefs(progress),
     ...(Array.isArray(partyRefs) ? partyRefs : [])
   ];
   const tierSetBonuses = getEquipmentTierSetBonuses(progress?.equipment || {});
-  const luk = Number(progress?.attributes?.luk ?? 0);
-  let expPct = 0;
-  let goldPct = 0;
+  const title = holyBellsBonus(progress?.equipment, now);
+  const luk = Number(progress?.attributes?.luk ?? 0) + title.luk;
+  let expPct = title.expPct;
+  let goldPct = title.goldPct;
   let dropPct = luk * 0.1;  // LUK 每點 +0.1% 掉落率
   let rareDropPct = 0;
 
   for (const effect of refs) {
+    if (effect.expiresAt && Number(effect.expiresAt) <= now) continue;
     const value = toPct(effect?.params?.value ?? effect?.value ?? 0);
     switch (effect.key) {
       case "exp_gain_up":
@@ -198,6 +204,7 @@ function calculateFinalDropChance(baseChance, rewardMod = {}, item = null) {
   const tier = String(item?.tier || "").toUpperCase();
   const isRare = RARE_TIERS.has(tier);
   const bonusPct = (Number(rewardMod.dropPct) || 0) + (isRare ? (Number(rewardMod.rareDropPct) || 0) : 0);
-  return Math.min(100, Math.max(0, base * toMultiplier(bonusPct)));
+  const cap = isMonsterCardItem(item) ? 1 : 100;
+  return Math.min(cap, Math.max(0, base * toMultiplier(bonusPct)));
 }
 module.exports = { getDynamicGoldPoolFloor, getNextEnhanceGemTier, getParticipationGemTiers, isMonsterCardItem, buildMonsterDropPool, tryStackGem, toPct, toMultiplier, collectRewardEffectRefs, buildRewardModifiers, calculateFinalDropChance };

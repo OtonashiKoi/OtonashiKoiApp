@@ -29,6 +29,7 @@ const { getLeaderboardExcludedPlayerIds, filterDamageMapForLeaderboard, filterDa
 const { clearCurrentCache } = require("../../adapters/mongo/requestCache");
 const { NpcOptionEffectError, processNpcOptionEffects } = require("./npcOptionEffects");
 const { bestiaryRequirement, bestiaryBonusPct, bestiaryGainFromDamage } = require("../../shared/bestiary");
+const christmas = require("../../shared/christmasBosses");
 const { getWorldBossPartLabel } = require("../../shared/worldBossParts");
 const { calculateBattleTickMs } = require("../../shared/battleTiming");
 const config = require("../../config");
@@ -462,7 +463,7 @@ function compactAuraSourceNames(roundLogs = []) {
 }
 
 async function maybeHandleEliteWorldBossTimeout(sc, zoneKey, state, monster) {
-  if (!isWorldBossZone(zoneKey) || !sc.worldBossServiceFor(zoneKey) || !monster?.isBoss) return { state, timedOut: false };
+  if (zoneKey === "metal_throne" || !isWorldBossZone(zoneKey) || !sc.worldBossServiceFor(zoneKey) || !monster?.isBoss) return { state, timedOut: false };
   const info = await sc.worldBossServiceFor(zoneKey).getConfigWithStatus().catch(() => null);
   if (!info?.status?.battleTimeoutReached) return { state, timedOut: false };
   const timer = worldBossTimeoutTimers.get(zoneKey);
@@ -1074,7 +1075,7 @@ function createBattleParticipantCache(sc, zone = null) {
           equipped,
           inventory
         });
-        const stats = calcPlayerStats(attrs, equipped, progress?.activeEffects || [], inventory, { pkRating: progress?.pkRating, zone, petStat: require("../../shared/petDex").statBonusOf(progress?.petDex) });
+        const stats = calcPlayerStats(attrs, equipped, progress?.activeEffects || [], inventory, { pkRating: progress?.pkRating, zone, ...require("../../shared/petFamilyBonuses").petCombatOptions(progress) });
 
         return {
           progress,
@@ -1224,7 +1225,7 @@ function pickTaunt(kind, monsterName) {
 // 關鍵等級里程碑：對齊實際遊戲門檻（轉職 / 組隊爬塔 / 世界王 / 終局世界王）
 const LEVEL_MILESTONE_MSG = {
   10: (m, n) => `🎉 恭喜 ${m} **${n}** 升上 **Lv.10**！已達**轉職門檻**——快去完成職業試煉、選定你的職業吧！⚔️`,
-  30: (m, n) => `🗼 恭喜 ${m} **${n}** 升上 **Lv.30**！可挑戰**大史王**，也已解鎖**一般組隊爬塔**，到網頁「戰鬥 → 組隊」湊齊 2～5 人挑戰 30 層！每週「組隊探索」累積通關 20 樓可領 **12,000 金幣、B 階寶石 ×5、A 階寶石 ×2**，首次領取另獲永久稱號 **「同心登塔」**！`,
+  30: (m, n) => `🍁 恭喜 ${m} **${n}** 升上 **Lv.30**！已可挑戰**大史王**！`,
   40: (m, n) => `👑 恭喜 ${m} **${n}** 升上 **Lv.40**！三條路線開放，已達 **古龍王 / 地獄狼牙王 / 赫鋼王** 的進場等級，依序通關挑戰吧！🔥`,
   50: (m, n) => `🐉 恭喜 ${m} **${n}** 升上 **Lv.50**！滿級達成，繼續精進裝備、挑戰高塔與世界王吧！⚔️`,
 };
@@ -1412,21 +1413,12 @@ async function _republishPanel(sc, zoneKey, monster, monsterHp, participantCount
       activeTransition = latestState?.activeTransition || activeMonsterTransitions.get(zoneKey) || null;
     }
     let partsHp = worldBossPartsHp;
-    let hellfangPartInfo = null;
+    let panelMonster = monster;
     if (isWorldBossZone(zoneKey) && monster?.isBoss && (!partsHp || zoneKey === HELLFANG_ZONE)) {
       const latest = await sc.monsterService.getState(zoneKey).catch(() => null);
       if (!partsHp) partsHp = latest?.worldBossPartsHp || null;
-      // 牙狼：每部位算「當前弱點(物/法)＋翻面倒數」給面板顯示
-      if (zoneKey === HELLFANG_ZONE && latest) {
-        hellfangPartInfo = {};
-        const _now = Date.now();
-        for (const p of getWorldBossPartKeys(zoneKey)) {
-          hellfangPartInfo[p] = {
-            weakZh: hellfangPartCurrentWeak(latest, p, _now) === "magic" ? "法" : "物",
-            flipRemainMs: getHellfangFlipRemainingMs(latest, p, _now),
-          };
-        }
-      }
+      if (zoneKey === HELLFANG_ZONE && latest)
+        panelMonster = { ...monster, element: require("../../services/realtime/hellfangStages").current(latest, monster) };
     }
     // 巨神震擊（矮人戰士長）：世界王面板顯示暈眩條三態
     let bossStun = null;
@@ -1438,7 +1430,7 @@ async function _republishPanel(sc, zoneKey, monster, monsterHp, participantCount
     }
     return await sc.adminConsoleService.publishMonsterZonePanel(
       binding.channelId,
-      monster,
+      panelMonster,
       monsterHp,
       {
         participantCount,
@@ -1446,7 +1438,6 @@ async function _republishPanel(sc, zoneKey, monster, monsterHp, participantCount
         activeEvent,
         activeTransition,
         worldBossPartsHp: partsHp,
-        hellfangPartInfo,
         bossStun,
         fastUpdate: options.fastUpdate === true,
         forcePublish: options.forcePublish === true
@@ -1750,6 +1741,7 @@ async function handleEnterBattle(interaction) {
   const selectedBossPart = parseWorldBossTargetPart(interaction.customId);
   const selectedBossPartProfile = getWorldBossTargetProfile(selectedBossPart);
   let idleSettleNotice = null;
+  let eventChoice;
   let hasActiveSessionLock = false;
 
   // 已有進行中的戰鬥，拒絕重複出戰
@@ -1796,9 +1788,9 @@ async function handleEnterBattle(interaction) {
       await interaction.editReply({ content: "❌ 找不到這個戰鬥區域。" });
       return;
     }
-    if (zoneKey === "event_boss_hutao_preview") {
+    if (zoneKey === "event_boss_hutao_preview" || zoneKey === "metal_throne" || zoneKey === christmas.MIDNIGHT) {
       deleteMonsterSession(discordId);
-      await interaction.editReply({ content: "胡桃改為網頁持續共鬥，請到 https://otonashikoi.org/app/ 挑戰並使用戰鬥藥水。" });
+      await interaction.editReply({ content: `${zoneKey === "metal_throne" ? "赫鋼" : zoneKey === christmas.MIDNIGHT ? "午夜鈴姬" : "胡桃"}改為網頁持續共鬥，請到 https://otonashikoi.org/app/ 挑戰並使用戰鬥藥水。` });
       return;
     }
     const startingSession = activeSessions.get(discordId);
@@ -1953,7 +1945,7 @@ async function handleEnterBattle(interaction) {
       const petEntry = sc.petService?.buildPetCombatEntry?.(progress);
       if (petEntry) equipped = { ...equipped, pet_companion: petEntry };
     } catch (_) { /* 寵物加成失敗不影響戰鬥 */ }
-    const pStats = calcPlayerStats(attrs, equipped, progress?.activeEffects || [], progress?.inventory || [], { pkRating: progress?.pkRating, zone: zoneKey, petStat: require("../../shared/petDex").statBonusOf(progress?.petDex) });
+    const pStats = calcPlayerStats(attrs, equipped, progress?.activeEffects || [], progress?.inventory || [], { pkRating: progress?.pkRating, zone: zoneKey, ...require("../../shared/petFamilyBonuses").petCombatOptions(progress) });
     const participantCache = createBattleParticipantCache(sc, zoneKey);
     let currentSnapshot = {
       progress,
@@ -1995,6 +1987,7 @@ async function handleEnterBattle(interaction) {
     }, BATTLE_TIMEOUT_MS);
 
     setMonsterSession(discordId, session);
+
 
     const battleReady = await waitForBattleReady(sc, { discordId, zoneKey, interaction, session });
     if (battleReady.blocked) {
@@ -2052,23 +2045,10 @@ async function handleEnterBattle(interaction) {
         await scheduleEliteWorldBossTimeout(sc, zoneKey, battleMonster).catch(() => {});
         // 世界王開打公告:只由「真正開戰(justStarted)」那一次發送,避免 web/DC 重複公告
         try {
-          const { getBotClient } = require("../runtimeContext");
-          const botClient = getBotClient();
-          // 跨平台：DC 開王時也通知所有在線網頁玩家「誰開始挑戰世界王」
           if (startRes?.justStarted && shouldBroadcastZoneActivity(zoneKey)) {
-            try { sc._broadcastWorldBossStart?.(battleMonster.name, displayName, discordId); } catch (_) {}
-          }
-          if (startRes?.justStarted && shouldBroadcastZoneActivity(zoneKey) && botClient?.isReady()) {
-            const chatChannel = await botClient.channels.fetch("1498608950671839263").catch(() => null);
-            if (chatChannel?.isTextBased?.()) {
-              const alarmRoleId = config.discord?.worldBossAlarmRoleId;
-              const alarmTag = alarmRoleId ? `\n<@&${alarmRoleId}> 世界王鬧鐘響囉！` : "";
-              await chatChannel.send({
-                content: `⚔️ **世界BOSS 挑戰開始！**\n**${displayName}** 率先向 **${battleMonster.name}** 發起挑戰！\n前往高級區加入戰鬥，30 分鐘內未擊殺視為失敗。${alarmTag}`,
-                components: require("../announcementInteractions").hutaoNoticeComponents(battleMonster.name),
-                allowedMentions: alarmRoleId ? { roles: [alarmRoleId] } : { parse: [] }
-              });
-            }
+            require("../../services/realtime/liveWorldBossAnnouncement").announceStart(sc, {
+              monsterName: battleMonster.name, starterName: displayName, starterId: discordId,
+            });
           }
         } catch (e) {
           console.warn("[worldBoss] 公告發送失敗:", e?.message || e);
@@ -2472,9 +2452,7 @@ async function handleEnterBattle(interaction) {
       // ── 戰意集氣（狂戰士）── 與網頁共用；DC 沒有血祭按鈕，但集氣照累、滿氣照自動觸發
       const _bg = require("../../shared/berserkGauge");
       const _gaugeCfg = require("../../shared/jobAdvancement").getGauge(currentEquipped?.job_eq);
-      const gaugeBefore = _gaugeCfg ? _bg.read(currentProg, _gaugeCfg) : 0;
-      const gaugeFull = Boolean(_gaugeCfg && _bg.isFull(gaugeBefore, _gaugeCfg));
-      const berserkEffects = gaugeFull ? _bg.buffs(_gaugeCfg) : [];
+      const warStart = _bg.view(currentProg, _gaugeCfg);
       // ── 連擊氣條（影舞者）── 與網頁共用同一份狀態，氣條照累、滿格照觸發
       const _sg = require("../../shared/shadowGauge");
       const shadowOn = _sg.hasGauge(currentEquipped?.job_eq);
@@ -2523,10 +2501,13 @@ async function handleEnterBattle(interaction) {
       let dcStanceKey = null;
       try { dcStanceKey = require("../../shared/battleStance").resolveRequestedStance(currentEquipped, undefined); } catch (_) { dcStanceKey = null; }
 
-      const { runCombatLoop } = require("../../shared/combatLoop");
+      const turnPotions = require("../../services/battle/turnBattlePotions");
     const battleEntryFee = Math.max(0, Number(battleMonster?.entryFee ?? getZoneDefaultEntryFee(zoneKey)) || 0);
+    if (!require("../../services/realtime/normalLiveCombat").normalLiveCombat.supports(zoneKey)) {
+      eventChoice = await require("../../services/worldBoss/eventBossChoice").reserve(sc, discordId, zoneKey);
+    }
     session.entryFee = battleEntryFee;
-      if (battleEntryFee > 0) {
+      if (battleEntryFee > 0 && !require("../../services/realtime/normalLiveCombat").normalLiveCombat.supports(zoneKey)) {
         const wallet = await sc.walletRepository.findByPlayerId(discordId).catch(() => ({ gold: 0 }));
         const goldOwned = Math.max(0, Number(wallet?.gold) || 0);
         if (goldOwned < battleEntryFee) {
@@ -2553,6 +2534,7 @@ async function handleEnterBattle(interaction) {
 
       if(require("../../services/realtime/normalLiveCombat").normalLiveCombat.supports(zoneKey))await require("../../services/realtime/normalLiveCombat").normalLiveCombat.ready(sc);
       const dcCombatOptions = {
+          part: session.worldBossTargetPart,
           encounterCount: require('../../shared/encounterGroup').encounterCount(battleState, battleMonster),
           encounterUnitHp: session.monsterMaxHp / require('../../shared/encounterGroup').encounterCount(battleState, battleMonster),
           playerName: displayName,
@@ -2561,8 +2543,8 @@ async function handleEnterBattle(interaction) {
           teamStunStyle: (!teamStunOn && zoneFrozenOn) ? "freeze" : undefined,
           teamControlContributors,
           playerLevel: currentProg?.level || 1,
-          playerActiveEffects: [...comboEffects, ...berserkEffects],
-          warGaugeCritBonus: gaugeFull ? _gaugeCfg.critRateBonus : 0,
+          playerActiveEffects: [...comboEffects],
+          warGaugeCount: warStart?.count, warGaugeRemaining: warStart?.remaining,
           shadowGaugeGrids: shadowGridsBefore, // 連擊氣條（影舞者）
           oniGaugeGrids: oniGridsBefore,       // 氣力格（劍鬼）
           sunSpiritHpPct: spiritOn ? spiritPctBefore : undefined, // 日之精靈（聖靈師）
@@ -2599,9 +2581,11 @@ async function handleEnterBattle(interaction) {
           sanctuaryContributors: zoneSanctumOn ? sanctumStateBefore?.windowContributors : null,
         };
       const dcLiveCombat=require("../../services/realtime/normalLiveCombat").normalLiveCombat;
+      const liveInput = require("../../services/realtime/hellfangLiveCombat").entryInput(zoneKey, { stats: battlePlayerStats, monsterStats: battleMonsterStats, options: dcCombatOptions }, { stats: session.playerStats, monsterStats: battleMonster.calc, monsterEquipped: buildMonsterEquipped(battleMonster) });
       let combatResult = dcLiveCombat.supports(zoneKey)
-        ? await dcLiveCombat.join({sc,zone:zoneKey,monster:battleMonster,state:battleState,actorId:discordId,actorName:displayName,stats:battlePlayerStats,monsterStats:battleMonsterStats,options:{...dcCombatOptions,liveRecovery:{comboBefore,comboBenefits,diedOnce:_zc.readDiedOnce(currentProg,zoneKey),berserkGauge:_gaugeCfg?_bg.next(gaugeBefore,_gaugeCfg,{consumed:gaugeFull}):null}}})
-        : runCombatLoop(battlePlayerStats,battleMonsterStats,session.monsterName,monsterHpBeforeBattle,MAX_ROUNDS,dcCombatOptions);
+        ? await dcLiveCombat.join({sc,zone:zoneKey,monster:battleMonster,state:battleState,actorId:discordId,actorName:displayName,stats:liveInput.stats,monsterStats:liveInput.monsterStats,options:{...liveInput.options,liveRecovery:{comboBefore,comboBenefits,diedOnce:_zc.readDiedOnce(currentProg,zoneKey),berserkGauge:warStart}}})
+        : await turnPotions.fight(sc,discordId,zoneKey,currentProg,battlePlayerStats,battleMonsterStats,session.monsterName,monsterHpBeforeBattle,MAX_ROUNDS,dcCombatOptions);
+      if (eventChoice) { const admitted = eventChoice; eventChoice = null; await admitted.confirm(); }
       // 聖域師在 DC 出戰 → 累積聖域值（每場 +1；靜默，不公告）
       if (_scg.canKnock(currentEquipped?.job_eq)) {
         await _scg.knock(_dcSanctumKey, zoneKey, 1, displayName, Date.now(), discordId, currentJobId, currentJobName || "聖域師").catch(() => null);
@@ -2680,6 +2664,7 @@ async function handleEnterBattle(interaction) {
           [discordId]: {
             name: displayName,
             level: currentProg?.level || 1,
+            ...(combatResult.ownedCompanionIds ? {ownedCompanionIds:combatResult.ownedCompanionIds} : {}),
             damage: (prev[discordId]?.damage || 0) + _supportSplit.selfDamage,
             taken: (prev[discordId]?.taken || 0) + totalTaken,
             assist: Number(prev[discordId]?.assist) || 0,
@@ -2989,9 +2974,9 @@ async function handleEnterBattle(interaction) {
           })
         };
         currentProg.zoneCombo = _fields.zoneCombo;
-        // 戰意集氣（狂戰士）：每場 +1；滿氣開打的那場結束後清空重集
+        // 只儲存戰鬥核心計算的戰意，結算不再另加格。
         if (_gaugeCfg) {
-          _fields.berserkGauge = _bg.next(gaugeBefore, _gaugeCfg, { consumed: gaugeFull });
+          _fields.berserkGauge = _bg.settle(combatResult, warStart);
           currentProg.berserkGauge = _fields.berserkGauge;
         }
         // 連擊氣條（影舞者）：戰後氣量落地
@@ -3066,7 +3051,7 @@ async function handleEnterBattle(interaction) {
         }
       }
       try {
-        await recordQuestBattleProgress(sc, discordId, outcome, totalDamage, combatStats, session.playerStats?.weaponType || null, zoneKey, currentProg?.equipment?.job_eq || null, combatResult?.damageTaken || 0, combatResult?.healDone || 0, combatResult?.lifestealDone || 0);
+        await recordQuestBattleProgress(sc, discordId, outcome, totalDamage, combatStats, session.playerStats?.weaponType || null, zoneKey, currentProg?.equipment?.job_eq || null, combatResult?.damageTaken || 0, combatResult?.healDone || 0, combatResult?.lifestealDone || 0, currentProg?.seasonKey);
       } catch (e) {
         console.error("[Quest] recordProgress error:", e.message);
       }
@@ -3135,7 +3120,7 @@ async function handleEnterBattle(interaction) {
       deleteMonsterSession(discordId);
       await safeBattleResultReply(
         interaction,
-        { content: "❌ 戰鬥發生錯誤，請稍後再試。", embeds: [], components: [] },
+        { content: err.code?.startsWith?.("EVENT_BOSS_") ? err.message : "❌ 戰鬥發生錯誤，請稍後再試。", embeds: [], components: [] },
         `❌ 戰鬥發生錯誤，請稍後再試。 <@${discordId}>`
       ).catch(() => {});
     }
@@ -3147,6 +3132,7 @@ async function handleEnterBattle(interaction) {
       `❌ 出戰失敗，請稍後再試。 <@${discordId}>`
     ).catch(() => {});
   } finally {
+    await eventChoice?.cancel();
     if (hasActiveSessionLock && activeSessions.get(discordId)?.state === "starting") {
       deleteMonsterSession(discordId);
     }
@@ -3971,14 +3957,11 @@ function notifyHealerBonus(pid, monsterName, parts) {
   const client = require("../runtimeContext").getBotClient();
   if (client?.isReady()) void client.users.fetch(pid).then(user => user.send(`💚 **治療師加成**（${monsterName}）：${parts.join("、")}`)).catch(() => {});
 }
-async function announceChestRanking(lines) {
+async function announceChestRanking(content) {
   const client = require("../runtimeContext").getBotClient();
-  if (!client?.isReady?.()) return;
-  const channel = await client.channels.fetch("1498608950671839263").catch(() => null);
-  if (channel?.isTextBased?.()) await channel.send({
-    content: lines.join("\n"),
-    components: require("../announcementInteractions").hutaoNoticeComponents(/^🎁 \*\*([^*]+)\*\*/.exec(lines[0] || "")?.[1])
-  }).catch(() => {});
+  await require("../../services/realtime/liveWorldBossAnnouncement").sendDiscordNotice(
+    { content, allowedMentions: { parse: [] } }, client
+  );
 }
 async function announceIdleRotate(sc, zoneKey, monster) {
   const client = require("../runtimeContext").getBotClient();

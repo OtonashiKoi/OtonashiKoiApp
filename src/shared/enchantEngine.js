@@ -72,14 +72,44 @@ function rollEnchantments(tier, config) {
   const shuffled = shuffle(pool);
   for (let i = 0; i < lineCount; i++) {
     const attr = shuffled[i % shuffled.length];
-    picks.push({
-      key: attr.key,
-      label: attr.label,
-      unit: attr.unit || "",
-      effectKey: attr.effectKey || null,
-      band: attr.band,
-      value: randSkewed(attr.min, attr.max, ENCHANT_VALUE_SKEW, 1)
-    });
+    picks.push(rollAttribute(attr));
+  }
+  return picks;
+}
+
+function rollAttribute(attr) {
+  return {
+    key: attr.key, label: attr.label, unit: attr.unit || "",
+    effectKey: attr.effectKey || null, band: attr.band,
+    value: randSkewed(attr.min, attr.max, ENCHANT_VALUE_SKEW, 1),
+  };
+}
+
+const DROP_LINES = { D: [0, 1], C: [1, 2], B: [1, 3], A: [2, 3], S: [2, 3] };
+const BASE_ATTRIBUTES = new Set(["str", "agi", "vit", "int", "dex", "luk"]);
+const DROP_WEIGHTS = new Map([["lifesteal", 1], ["critDmg", 1], ["dmgReduce", 2], ["multiHit", 2]]);
+
+function rollDropEnchantments(tier, config) {
+  const bounds = DROP_LINES[tier];
+  if (!bounds) return [];
+  const count = randInt(...bounds);
+  const candidates = new Map();
+  for (const attr of rollablePool(tier, config)) {
+    if (!BASE_ATTRIBUTES.has(attr.key)) candidates.set(attr.key, attr);
+  }
+  const picks = [];
+  while (picks.length < count && candidates.size) {
+    let total = 0;
+    for (const key of candidates.keys()) total += DROP_WEIGHTS.get(key) ?? 5;
+    let ticket = Math.random() * total;
+    for (const [key, attr] of candidates) {
+      ticket -= DROP_WEIGHTS.get(key) ?? 5;
+      if (ticket < 0) {
+        picks.push(rollAttribute(attr));
+        candidates.delete(key);
+        break;
+      }
+    }
   }
   return picks;
 }
@@ -142,4 +172,4 @@ function summarizeEquippedEnchantments(equipment) {
   return list.map((x) => ({ key: x.key, label: x.label, value: Math.round(x.value * 10) / 10, unit: x.unit || "", isEffect: Boolean(x.effectKey) }));
 }
 
-module.exports = { rollEnchantments, rollablePool, sumEnchantStats, toEffectInstances, summarizeEquippedEnchantments, randInt };
+module.exports = { rollDropEnchantments, rollEnchantments, rollablePool, sumEnchantStats, toEffectInstances, summarizeEquippedEnchantments, randInt };

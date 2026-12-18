@@ -1,16 +1,21 @@
+const { equipmentAttributeBonus, combatStatDisplay } = require("../../shared/profileStatDisplay");
 ﻿const { Router } = require("express");
 const jwt = require("jsonwebtoken");
 const config = require("../../config");
 const { ok, fail } = require("../../shared/response");
 const { requireAuth } = require("./requireAuth"), { equipmentLevelView } = require("../../shared/equipmentLevel");
 const { AppError, ERROR_CODES } = require("../../shared/errors");
+const { zoneMonsterExp } = require("../../shared/normalZoneExp");
 const { hydrateAuctionImages } = require("../auctionImages");
 const { getSnapshot: getStreamPresenceSnapshot } = require("../../services/stream/streamPresence");
 const { EFFECT_NAME_ZH } = require("../../shared/effectDisplayNames");
 const { isEffectConditionMet, decrementActiveEffects, collectEquipmentEffects, mergeEquippedFromLibrary } = require("../../shared/effectEngine");
 const { scaleSupportPartyEffects, filterActiveAuras } = require("../../shared/supportAuraScaling");
 const { mergeContributorMaps, allocateDirectDamage, mirrorDamageToOtherParts } = require("../../shared/supportContribution");
+const giftRain = require("../../services/worldBoss/christmasGiftRain");
+const christmas = require("../../shared/christmasBosses");
 const { ALL_ZONE_KEYS, normalizeZone, canPlayerAccessZone, getVisibleZoneKeys, getPublicZoneKeys, shouldBroadcastZoneActivity, checkZoneLevelRequirementWithBinding, zoneToFeatureKey, getZoneDefaultEntryFee, getZoneTheme, getZoneGroup, ZONE_BY_KEY } = require("../../shared/zones");
+const { isSingleBodyBoss } = require("../../shared/worldBossParts");
 const { isOnlyDTierEquipped } = require("../../shared/combatStats");
 const { acquireSse } = require("../netGuards");
 const { isMonsterBattleActive, isPkBattleActive, isTowerBattleActive } = require("../../shared/battlePresence");
@@ -226,6 +231,8 @@ function classifyAuctionCategory(item) {
 function createPlayerAppRoutes(serviceContext, discordClient) {
   const router = Router();
   require("./liveBattlePotionRoutes").register(router, serviceContext);
+  require("./fiveDayGiftRoutes").register(router, serviceContext);
+  require("./firstAdventureRoutes").register(router, serviceContext);
   // 頭像快取用同一個 discord client(玩家氣泡需要頭像)
   try { require("../../services/realtime/avatarCache").setClient(discordClient); } catch (_) { /* noop */ }
   const STREAM_AUTH_STATE_TTL = "15m";
@@ -608,9 +615,9 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
         monsterImageUrl: activeMonster?.imageUrl || null,
         encounterCount: require('../../shared/encounterGroup').encounterCount(state, activeMonster),
           monsterLevel: activeMonster?.level || 0,
-        monsterElement: activeMonster?.element || null, // 屬性徽章用；無屬性怪回 null，前端不顯示
+        monsterElement: key === "hellfire_depths" ? require("../../services/realtime/hellfangStages").current(state, activeMonster) : activeMonster?.element || null, // 屬性徽章用；無屬性怪回 null，前端不顯示
         monsterElementLevel: activeMonster?.element ? (activeMonster?.elementLevel || 1) : 0,
-        expReward: activeMonster?.expReward || 0,
+        expReward: zoneMonsterExp(key, activeMonster?.expReward),
         goldReward: activeMonster?.goldReward || 0,
         drops: (activeMonster?.drops || []).map((d) => d.itemName),
         currentHp: boundedMonsterCurrentHp(state, activeMonster),
@@ -966,6 +973,21 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
 
   // 1. OAuth2 Login
   // 網頁 Discord 登入：導向 Discord OAuth（callback 回 game.html，前端再拿 code 換 JWT）
+  const guests = require("../../services/access/guestAccount");
+  const guestLimit = require("../netGuards").createRateLimiter({windowMs: 600000, max: 20});
+  router.post("/api/auth/guest", guestLimit, async (req,res,next) => {
+    try { res.set("Cache-Control","no-store").json(ok(await guests.start(req,res,serviceContext))); }
+    catch (err) { if (err.status) return res.status(err.status).json(fail(err.code,err.message)); next(err); }
+  });
+  router.post("/api/auth/guest/link", guestLimit, async (req,res,next) => {
+    try {
+      if (!req.is("application/json")) return res.sendStatus(415);
+      const state = await guests.beginLink(req);
+      const url = new URL("https://discord.com/api/oauth2/authorize");
+      url.search = new URLSearchParams({client_id:config.discord.clientId,redirect_uri:getPublicBaseUrl(req)+"/auth/discord/callback",response_type:"code",scope:"identify",prompt:"consent",state}).toString();
+      res.set("Cache-Control","no-store").json(ok({url:url.href}));
+    } catch(err) { if (err.status) return res.status(err.status).json(fail(err.code,err.message)); next(err); }
+  });
   router.get("/api/auth/discord/login", (req, res) => {
     try {
       const auth = config.discord || {};
@@ -1005,7 +1027,11 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
 
   router.post("/api/auth/discord", async (req, res, next) => {
     try {
-      const { code } = req.body;
+      const { code, state } = req.body;
+      const linking = typeof state === "string" && state.startsWith("guest.");
+      const guestIntent = linking ? await guests.linkIntent(req,state) : null;
+      if (linking && code.startsWith("mock:")) return res.status(403).json(fail("GUEST_DISCORD_REQUIRED","請使用 Discord 授權。"));
+      let verifiedGuild = false;
       let discordId;
       let displayName = "WebPlayer";
 
@@ -1061,10 +1087,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
         });
         const tokenData = await tokenRes.json();
         
-        // Debug
-        console.log("[PlayerApp] Discord Auth Response:", tokenData);
-
-        if (tokenData.error) {
+        if (!tokenRes.ok || tokenData.error || !tokenData.access_token) {
            return res.status(400).json({ status: "error", message: `Discord auth failed: ${tokenData.error_description || tokenData.error}` });
         }
 
@@ -1072,7 +1095,9 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           headers: { Authorization: `Bearer ${tokenData.access_token}` }
         });
         const userData = await userRes.json();
+        if (!userRes.ok || !/^\d{15,22}$/.test(userData.id || "")) return res.status(400).json(fail("DISCORD_IDENTITY_FAILED","無法確認 Discord 帳號。"));
         discordId = userData.id;
+        if (guestIntent) await guests.expectRoleGrant(discordId,guestIntent.playerId);
         displayName = userData.global_name || userData.username;
       }
 
@@ -1120,6 +1145,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
               const allowUserIds = new Set([...(d.adminUserIds || []), ...(d.playerUserIds || [])]);
               const hasGateRole = gateRoleIds.length === 0
                 || gateRoleIds.some((roleId) => member.roles.cache.has(roleId));
+              verifiedGuild = Boolean(access) && (hasGateRole || allowUserIds.has(discordId));
               if (!hasGateRole && !allowUserIds.has(discordId)) {
                 return res.status(403).json({
                   status: "error", code: "NO_PLAYER_ROLE", inviteUrl,
@@ -1143,6 +1169,11 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
         }
       }
 
+      if (linking) {
+        if (!verifiedGuild || code.startsWith("mock:")) return res.status(503).json(fail("GUEST_GUILD_PENDING","目前無法確認 Discord 伺服器資格，請稍後再試。"));
+        if (require("../../services/access/webBanStore").isBlocked(discordId)) return res.status(403).json(fail("WEB_BLOCKED","此帳號目前無法使用網頁遊戲。"));
+        await guests.promote(req,state,discordId,displayName);
+      }
       // Ensure player profile exists before returning a JWT.
       await serviceContext.playerService.ensurePlayer(discordId, displayName);
 
@@ -1151,6 +1182,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       res.json(ok({ token, discordId, displayName }));
 
     } catch (err) {
+      if (err.status) return res.status(err.status).json(fail(err.code,err.message));
       next(err);
     }
   });
@@ -1161,7 +1193,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       const { discordId, displayName } = req.playerRecord;
       let avatarUrl = null;
 
-      if (discordClient) {
+      if (discordClient && !guests.isGuestId(discordId)) {
         try {
           const discordUser = await discordClient.users.fetch(discordId, { force: false });
           avatarUrl = discordUser.displayAvatarURL({ size: 256, extension: 'png' });
@@ -1204,14 +1236,8 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
         const { calcPlayerStats } = require("../../shared/combatStats");
         // getProfile already reads and hydrates current equipment once.
         mergedEquipment = progress?.equipment || {};
-        const cs = calcPlayerStats(attrs, mergedEquipment, progress?.activeEffects || [], progress?.inventory || [], { petStat: require("../../shared/petDex").statBonusOf(progress?.petDex) });
-        // 計算裝備屬性加成
-        for (const item of Object.values(mergedEquipment)) {
-          if (!item?.equipStats) continue;
-          for (const [k, v] of Object.entries(item.equipStats)) {
-            if (k in equipBonus) equipBonus[k] += (Number(v) || 0);
-          }
-        }
+        const cs = calcPlayerStats(attrs, mergedEquipment, progress?.activeEffects || [], progress?.inventory || [], { ...require("../../shared/petFamilyBonuses").petCombatOptions(progress) });
+        equipBonus = equipmentAttributeBonus(mergedEquipment);
         // 已裝備道具補上中文效果說明（被動/觸發/技能/二轉專屬機制）——
         // 首頁的「職業徽章」卡片原本只印屬性數字，玩家看不到自己的職業到底有什麼能力。
         mergedEquipment = Object.fromEntries(
@@ -1221,14 +1247,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           ])
         );
         combatStats = {
-          maxHp: Math.ceil(cs.maxHp),
-          atk: Math.ceil(cs.atk),
-          def: Math.ceil(cs.def),
-          hit: Math.ceil(cs.hit || 0),
-          dodge: Math.ceil(cs.dodge || 0),
-          block: Math.ceil(cs.blockChance || 0),
-          crit: Math.ceil(cs.crit || 0),
-          combo: Math.ceil(cs.combo || 0),
+          ...combatStatDisplay(cs),
           weaponType: cs.weaponType || null,
           isTwoHanded: Boolean(cs.isTwoHanded),
           isDualWield: Boolean(cs.isDualWield),
@@ -1323,6 +1342,9 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       } catch (_) { /* 疲勞查詢失敗不影響 profile */ }
 
       res.json(ok({
+        firstAdventure: require("../../services/player/firstAdventure").firstAdventureView(progress),
+        firstAdventureCompleted: progress?.firstAdventure?.stage === "complete",
+        onboardingWelcomeAvailable: !progress?.onboardingRewardCutover && !progress?.flags?.onboardingCompleteRewarded,
         featureAccess: {
           // 多人物已公開；固定三個欄位，可用數量由人物 API 依會員位階判定。
           characters: true,
@@ -1527,12 +1549,17 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
   });
 
   // 2.6 SSE realtime — server push 推送資料變化給 web client
-  router.get("/api/me/stream", (req, res) => {
+  router.get("/api/me/stream", (req,res,next) => {
+    const token = String(req.query.token || "");
+    if (jwt.decode(token)?.accountType !== "guest") return next();
+    req.headers.authorization = "Bearer " + token;
+    return requireAuth(req,res,next);
+  }, (req, res) => {
     // SSE 不能用 Authorization header（EventSource 不支援），改用 query param token
     const token = String(req.query.token || "").trim();
     let playerRecord;
     try {
-      playerRecord = jwt.verify(token, process.env.JWT_SECRET);
+      playerRecord = req.playerRecord || jwt.verify(token, process.env.JWT_SECRET);
     } catch (_) {
       return res.status(401).json({ status: "error", message: "Invalid or expired token" });
     }
@@ -1645,10 +1672,11 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
         inventory = inventory.map((it) => {
           const lib = it?.itemId ? libMap[it.itemId] : null;
           const merged = !lib ? { ...it } : {
-            ...it, tier: lib.tier ?? it.tier,
+            ...it, itemName: lib.name || it.itemName, name: lib.name || it.name, tier: lib.tier ?? it.tier,
             imageUrl: lib.imageUrl || it.imageUrl || null,
             imageThumbnailUrl: lib.imageThumbnailUrl || it.imageThumbnailUrl || null,
             description: lib.description ?? it.description ?? null,
+            ...(["collectible","collection"].includes(lib.itemType) ? { itemType: lib.itemType, collectionArticle: lib.collectionArticle || "" } : {}),
             catalogCreatedAt: lib.createdAt || it.catalogCreatedAt || null, catalogSortOrder: lib.sortOrder != null && lib.sortOrder !== "" && Number.isFinite(Number(lib.sortOrder)) ? Number(lib.sortOrder) : null,
             monsterCardSkill: lib.monsterCardSkill || it.monsterCardSkill || null,
             setKey: lib.setKey ?? it.setKey ?? null,
@@ -1660,6 +1688,13 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           };
           // 職業徽章：附上熟練度概況（等級/場次進度/屬性縮放%）——從實例的 jobExp 算，
           // 不是道具庫（每顆徽章各自練）。前端 modal 顯示用。
+          const gifts = require("../../shared/christmasGifts");
+          if (it.itemId === gifts.gift.id) Object.assign(merged, { itemType: "consumable", itemEffect: gifts.gift.effect, description: gifts.description(gifts.hasCard(progress)) });
+          const recruit = require('../../shared/bossCompanions').byShard.get(it.itemId);
+          if (recruit) {
+            merged.bossCompanionKey = recruit.key;
+            merged.bossCompanionOwned = !!progress.ownedCompanions?.roster?.some(c=>c.key===recruit.key);
+          }
           if (jbl.isJobBadgeEntry(merged)) merged.badgeProgress = jbl.readBadgeProgress(it);
           return { ...merged, ...equipmentLevelView(lib || merged, progress?.level) };
         });
@@ -1942,6 +1977,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
 
   // 4. Send Chat Lobby Message
   // 網頁聊天轉發到 DC 時的顯示名:Lv.等級 名字 【稱號】(webhook username 上限 80 字)
+  const christmasFrames = require("../../services/chat/christmasChatFrame").createChristmasChatFrames(serviceContext);
   async function buildWebChatUsername(discordId, fallbackName) {
     try {
       const prog = await serviceContext.progressRepository.findByPlayerId(discordId).catch(() => null);
@@ -2016,20 +2052,20 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           } catch (_) {}
 
           if (webhook) {
-            const sent = await webhook.send({
+            const sent = await christmasFrames.send(discordId, async () => webhook.send({
               content: outgoing,
               username: await buildWebChatUsername(discordId, displayName),
               ...(avatarURL ? { avatarURL } : {}),
               // 只允許 tag「被引用的原留言者」這一人;一律禁止 @everyone/@here/@role(防 mention 注入洗版)
               allowedMentions: { parse: [], users: replyAuthorId ? [replyAuthorId] : [] },
-            });
+            }));
             rememberWebMsgAuthor(sent?.id, discordId); // 記住這則 webhook 訊息是誰發的（給引用 @ 用）
           } else {
             // Fallback to a regular bot message if webhook creation fails.
-            const sent = await channel.send({
+            const sent = await christmasFrames.send(discordId, async () => channel.send({
               content: `**${displayName}**: ${outgoing}`,
               allowedMentions: { parse: [], users: replyAuthorId ? [replyAuthorId] : [] },
-            });
+            }));
             rememberWebMsgAuthor(sent?.id, discordId);
           }
         } else {
@@ -2084,9 +2120,9 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       let sent;
       const _imgCaption = caption ? String(caption).slice(0, 300) : "";
       if (webhook) {
-        sent = await webhook.send({ content: _imgCaption || undefined, username: await buildWebChatUsername(discordId, displayName), ...(avatarURL ? { avatarURL } : {}), files, allowedMentions: { parse: [] } });
+        sent = await christmasFrames.send(discordId, async () => webhook.send({ content: _imgCaption || undefined, username: await buildWebChatUsername(discordId, displayName), ...(avatarURL ? { avatarURL } : {}), files, allowedMentions: { parse: [] } }));
       } else {
-        sent = await channel.send({ content: _imgCaption ? `**${displayName}**: ${_imgCaption}` : `**${displayName}** 傳了一張圖`, files, allowedMentions: { parse: [] } });
+        sent = await christmasFrames.send(discordId, async () => channel.send({ content: _imgCaption ? `**${displayName}**: ${_imgCaption}` : `**${displayName}** 傳了一張圖`, files, allowedMentions: { parse: [] } }));
       }
       rememberWebMsgAuthor(sent?.id, discordId);
       chatImageCooldown.set(discordId, now);
@@ -2267,7 +2303,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
   };
 
   // 世界王開戰：跨平台通知所有在線網頁玩家「誰開始挑戰世界王」。
-  // 不論從 web 或 DC 開打都會呼叫此函式（與 Discord 頻道公告同步），讓沒看 DC 的網頁玩家也收到。
+  // 不論從 web 或 DC 開打都會呼叫此函式（與訂閱者私訊分開），讓沒看 DC 的網頁玩家也收到。
   // 走既有 notify 通道（SSE 即時 + 佇列備援），前端通知中心直接吃，不需改前端。
   serviceContext._broadcastWorldBossStart = (monsterName = "", starterName = "", starterId = "") => {
     const { playerEventBus } = require("../../services/realtime/playerEventBus");
@@ -2298,21 +2334,8 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
     sseClients.forEach(clients => clients.forEach(c => { try { c.res.write(dataStr); } catch (_) {} }));
     pushChatMessageToWebPlayers(sysPayload);
 
-    // 2. 同時發到 Discord town_chat channel（讓 DC 端也看到公告）
-    if (discordClient) {
-      try {
-        const layout = await serviceContext.channelLayoutRepository.get();
-        const townChatBinding = (layout?.discord?.bindings || []).find(b => b.featureKey === "town_chat" && b.enabled);
-        if (townChatBinding?.channelId) {
-          const channel = discordClient.channels.cache.get(townChatBinding.channelId);
-          if (channel) await channel.send({
-            content: `📢 **系統公告**：${message}`,
-            components: options.jobBadgeId ? require("../../bot/announcementInteractions").jobNoticeComponents(options.jobBadgeId) : [],
-            allowedMentions: { parse: [] }
-          });
-        }
-      } catch (_) {}
-    }
+    // 2. 回傳 Discord 送達結果，讓里程碑能保存紀錄及重試。
+    return require("../../services/chat/townChatDelivery").deliverTownChat(discordClient, serviceContext, message, options);
   };
 
   if (discordClient) {
@@ -2358,10 +2381,12 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           if (rm) { replyTo = { id: null, author: rm[1].trim(), content: rm[2].trim().slice(0, 80) }; content = rm[3].replace(/^<@!?\d+>\s*/, ""); }
         }
 
+        const frames = await christmasFrames.forMessages([msg]);
         const payload = {
           id: msg.id,
           author: msg.member?.displayName || msg.author.globalName || msg.author.username,
           authorId: msg.webhookId ? (webMsgAuthors.get(String(msg.id)) || null) : (msg.author?.id || null),
+          ...frames.get(msg.id),
           avatar: msg.author.displayAvatarURL(),
           content: await resolveMentions(content, msg.guild),
           timestamp: msg.createdTimestamp,
@@ -2375,27 +2400,43 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
     });
   }
 
+  async function boundViewer(query) {
+    const platform = String(query.platform || "").trim().toLowerCase();
+    const userId = String(query.userId || "").trim();
+    if (!["youtube", "twitch"].includes(platform) || !/^[A-Za-z0-9_.:@-]{1,128}$/.test(userId)) return null;
+    return serviceContext.playerRepository.findByExternalId(platform, userId);
+  }
+
+  async function viewerFrame(playerId) {
+    const { HOLY_BELLS_ID } = require("../../shared/holyBellsTitle");
+    const owners = await serviceContext.chatFrameRepository.findTitleHolders([playerId], HOLY_BELLS_ID);
+    return owners.length ? "christmas-letter" : null;
+  }
+
+  router.get("/api/chat/viewer-frame", async (req, res, next) => {
+    try {
+      const player = await boundViewer(req.query);
+      res.json({ chatFrame: player ? await viewerFrame(player.discordId) : null });
+    } catch (error) { next(error); }
+  });
+
   // 5b. Viewer Profile — public, no auth required
   // Used by chat.html to look up a viewer's in-game level & title via OneComme platform ID.
   router.get("/api/chat/viewer-profile", async (req, res) => {
     try {
       // 強制字串化 + 白名單/字元驗證:防止 ?userId[$ne]= 之類把物件(含 $運算子)
       // 注入 Mongo 查詢(此端點未認證,尤其需要硬化)。
-      const platform = String(req.query.platform || "").trim().toLowerCase();
-      const userId = String(req.query.userId || "").trim();
-      const PLATFORM_ALLOW = new Set(["youtube", "twitch"]);
-      if (!PLATFORM_ALLOW.has(platform) || !userId || userId.length > 128 || !/^[A-Za-z0-9_.\-:@]+$/.test(userId)) {
-        return res.json({ found: false });
-      }
-
-      const player = await serviceContext.playerRepository.findByExternalId(platform, userId);
+      const player = await boundViewer(req.query);
       if (!player) return res.json({ found: false });
 
-      const [progress, streamBindings] = await Promise.all([
+      const platform = String(req.query.platform).trim().toLowerCase();
+      const userId = String(req.query.userId).trim();
+      const [progress, streamBindings, chatFrame] = await Promise.all([
         serviceContext.progressRepository.findByPlayerId(player.discordId),
         serviceContext.streamAccountBindingRepository
           ?.listByDiscordId(player.discordId)
           .catch(() => []) || [],
+        viewerFrame(player.discordId),
       ]);
       if (!progress) return res.json({ found: false });
 
@@ -2447,6 +2488,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
         discordId: player.discordId,
         isMember,
         membershipTier,
+        chatFrame,
         membershipLabel,
       });
     } catch (_) {
@@ -2502,6 +2544,15 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
 
   // 聊天室 overlay 公開留言 SSE（免金鑰；給所有 OBS 樣式跨電腦讀取用）。
   // 網址：/api/chat/overlay-stream。維持 SSE 連線數上限與關閉清理。
+  const school = require("../../services/chat/chatOverlayHub").attachFishSchool(serviceContext);
+  require("./liveCoinRoutes").registerLiveCoinRoutes(router,serviceContext,school);
+  router.get("/api/chat/fish-practice", require("../netGuards").createRateLimiter({ max: 20 }), async (req,res,next) => {
+    try {
+      const mode = ["live","1","10","50"].includes(req.query.mode) ? req.query.mode : "3";
+      res.setHeader("Cache-Control","no-store");
+      res.json(school ? await school.practice(mode) : null);
+    } catch (error) { next(error); }
+  });
   router.get("/api/chat/overlay-stream", (req, res) => {
     const chatOverlayHub = require("../../services/chat/chatOverlayHub");
     const releaseSse = acquireSse(req);
@@ -2512,7 +2563,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
     res.setHeader("X-Accel-Buffering", "no");
     res.flushHeaders();
     res.write(`event: ready\ndata: {"ok":true}\n\n`);
-    chatOverlayHub.addSubscriber(res);
+    chatOverlayHub.addSubscriber(res, req.query.fish === "1");
     const hb = setInterval(() => { try { res.write(":\n\n"); } catch (_) {} }, 15000);
     req.on("close", () => { clearInterval(hb); chatOverlayHub.removeSubscriber(res); releaseSse(); });
   });
@@ -2551,6 +2602,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           const channel = discordClient.channels.cache.get(townChatBinding.channelId);
           if (!channel) return [];
           const messages = await channel.messages.fetch({ limit: 50 });
+      const frames = await christmasFrames.forMessages([...messages.values()]);
       const history = await Promise.all([...messages.values()].map(async (msg) => {
         // Resolve missing guild member data on demand when cache misses.
         if (!msg.member && !msg.author.bot) {
@@ -2592,6 +2644,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           id: msg.id,
           author: msg.member?.displayName || msg.author.globalName || msg.author.username,
           authorId: msg.webhookId ? (webMsgAuthors.get(String(msg.id)) || null) : (msg.author?.id || null),
+          ...frames.get(msg.id),
           avatar: msg.author.displayAvatarURL(),
           content: resolvedContent,
           timestamp: msg.createdTimestamp,
@@ -2716,7 +2769,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
   // 8. Get Shop Items
   router.get("/api/shop/items", requireAuth, async (req, res, next) => {
     try {
-      const items = await serviceContext.shopService.listItems({ includeDisabled: false });
+      const items = (await serviceContext.shopService.listItems({ includeDisabled: false })).map(item => ({ ...item }));
       // 商店道具自己沒填圖時，退回道具庫（itemLibraryId）的圖（藥水等共用素材常只在庫裡有圖）
       try {
         const repo = serviceContext.itemRepository;
@@ -2735,24 +2788,20 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
         }
       } catch (_) { /* 撈庫失敗時回原始商店資料，不擋商店 */ }
 
-      // 依玩家狀態標記:會員資格不符(allowedTiers 不含玩家位階)、本月限量已購滿(maxPerMonth)
-      try {
-        const { discordId } = req.playerRecord;
-        const progress = await serviceContext.progressRepository.findByPlayerId(discordId).catch(() => null);
-        const playerTier = progress?.playerTier || null;
-        const ym = serviceContext.shopService._currentYearMonth();
-        const monthlyCount = progress?.shopMonthlyCount || {};
-        for (const s of items) {
-          const allowed = Array.isArray(s.allowedTiers) ? s.allowedTiers : [];
-          const tierLocked = allowed.length > 0 && !allowed.includes(playerTier ?? "");
-          const maxPM = Math.max(0, Number(s.maxPerMonth || 0));
-          const usedPM = maxPM > 0 ? Number((monthlyCount[s.id] || {})[ym] || 0) : 0;
-          s.locked = tierLocked;                            // 會員資格不符
-          s.lockReason = tierLocked ? "資格不符" : null;
-          s.purchasedThisMonth = usedPM;
-          s.monthlyExhausted = maxPM > 0 && usedPM >= maxPM; // 本月限量已購滿
-        }
-      } catch (_) { /* 標記失敗不擋商店 */ }
+      const { discordId } = req.playerRecord;
+      const membership = require("../../services/shop/membership");
+      const [progress, roles] = await Promise.all([
+        serviceContext.progressRepository.findByPlayerId(discordId),
+        items.some(item => item.allowedTiers?.length) ? membership.currentRoleIds(discordId) : [],
+      ]);
+      const tier = roles && await serviceContext.playerTierService.resolveHighestTier(roles);
+      const month = serviceContext.shopService._currentYearMonth();
+      for (const item of items) {
+        item.locked = !membership.canBuyTier(tier, item.allowedTiers);
+        item.lockReason = item.locked ? (roles ? "Discord 身分組資格不符" : membership.unavailable) : null;
+        item.purchasedThisMonth = Number(progress?.shopMonthlyCount?.[item.id]?.[month] || 0);
+        item.monthlyExhausted = item.maxPerMonth > 0 && item.purchasedThisMonth >= item.maxPerMonth;
+      }
 
       res.json(ok(items));
     } catch (err) {
@@ -2766,23 +2815,11 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       const { discordId, displayName } = req.playerRecord;
       const itemId = req.params.itemId;
 
-      // Read the player's guild roles so tier-gated shop items can be validated.
-      let memberRoleIds = [];
-      try {
-        const guildId = require("../../config").discord.guildId;
-        if (guildId && discordClient) {
-          const guild = discordClient.guilds.cache.get(guildId) || await discordClient.guilds.fetch(guildId).catch(() => null);
-          if (guild) {
-            const member = await guild.members.fetch({ user: discordId, force: false }).catch(() => null);
-            if (member) memberRoleIds = [...member.roles.cache.keys()];
-          }
-        }
-      } catch (_) {}
-
+      const { currentRoleIds } = require("../../services/shop/membership");
       // 購買數量（消耗品可一次買多個；shopService.purchase 內會夾 1~999 並驗證
       // 每日/每月/持有上限、庫存與總價，超限一律整筆擋下不扣款）
       const quantity = Math.max(1, Math.min(999, parseInt(req.body?.quantity, 10) || 1));
-      const result = await serviceContext.shopService.purchase(discordId, displayName, itemId, memberRoleIds, quantity);
+      const result = await serviceContext.shopService.purchase(discordId, displayName, itemId, currentRoleIds, quantity);
       res.json(ok(result));
     } catch (err) {
       next(err);
@@ -2854,9 +2891,9 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           monsterImageUrl: activeMonster?.imageUrl || null,
           encounterCount: require('../../shared/encounterGroup').encounterCount(state, activeMonster),
           monsterLevel: activeMonster?.level || 0,
-          monsterElement: activeMonster?.element || null, // 屬性徽章用；無屬性怪回 null，前端不顯示
+          monsterElement: key === "hellfire_depths" ? require("../../services/realtime/hellfangStages").current(state, activeMonster) : activeMonster?.element || null, // 屬性徽章用；無屬性怪回 null，前端不顯示
           monsterElementLevel: activeMonster?.element ? (activeMonster?.elementLevel || 1) : 0,
-          expReward: activeMonster?.expReward || 0,
+          expReward: zoneMonsterExp(key, activeMonster?.expReward),
           goldReward: activeMonster?.goldReward || 0,
           drops: (activeMonster?.drops || []).map(d => d.itemName),
           currentHp: boundedMonsterCurrentHp(state, activeMonster),
@@ -2936,7 +2973,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           monsterImageUrl: activeMonster?.imageUrl || null,
           encounterCount: require('../../shared/encounterGroup').encounterCount(state, activeMonster),
           monsterLevel: activeMonster?.level || 0,
-          expReward: activeMonster?.expReward || 0,
+          expReward: zoneMonsterExp(key, activeMonster?.expReward),
           goldReward: activeMonster?.goldReward || 0,
           drops: (activeMonster?.drops || []).map((d) => d.itemName),
           currentHp: boundedMonsterCurrentHp(state, activeMonster),
@@ -2974,9 +3011,19 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
     } catch (err) { return next(err); }
   });
 
+  router.post("/api/worldboss/christmas/gift-rain/tap", requireAuth, async (req, res, next) => {
+    const player = req.playerRecord.discordId;
+    if (!canPlayerAccessZone(christmas.MIDNIGHT, player)) return res.status(404).json(fail("zone_not_found", "活動已結束"));
+    try {
+      const engine = require("../../services/realtime/normalLiveCombat").normalLiveCombat;
+      return res.json(ok(await require("../../services/realtime/midnightLiveCombat").tap(engine, player, req.body?.id, req.body?.pieceId)));
+    } catch (error) { if (error.status) return res.status(error.status).json(fail("rain_unavailable", error.message)); return next(error); }
+  });
+
   // 11. Quick Battle
   router.post("/api/combat/quick-battle", requireAuth, async (req, res, next) => {
     let worldBossRelease = null;
+    let eventChoice;
     let battleLock = null;   // 網頁戰鬥占用鎖
     let lockHeldForAnim = false; // 戰鬥成功 → 占用保留到動畫結束，不在 finally 立即釋放
     const battlePerf = { startedAt: performance.now(), lastAt: performance.now(), parts: [] };
@@ -2996,7 +3043,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       if (require("../../services/worldBoss/worldBossService").isWorldBossZone(zoneKey)) {
         const gate = await serviceContext.worldBossServiceFor(zoneKey).getConfigWithStatus(discordId);
         if (!gate.status.unlocked) return res.status(403).json(fail("WORLD_BOSS_LOCKED", gate.status.lockedReason));
-        if (zoneKey === "event_boss_hutao_preview" && !gate.status.canChallenge) return res.status(409).json(fail("WORLD_BOSS_COOLDOWN", "胡桃尚未開放或仍在重生冷卻中"));
+        if ((christmas.hints[zoneKey] || ["event_boss_hutao_preview", "event_boss_rabbit_preview", "metal_throne", "hellfire_depths"].includes(zoneKey)) && !gate.status.canChallenge) return res.status(409).json(fail("WORLD_BOSS_COOLDOWN", "世界王尚未開放或仍在重生冷卻中"));
         worldBossRelease = await require("../../services/worldBoss/worldBossBattleLock").acquireWorldBossBattleLock(zoneKey);
       }
       if (require("../../services/realtime/zoneCombatScene").zoneCombatScene.supports(zoneKey)) {
@@ -3138,7 +3185,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
         if (petEntry) equipped.pet_companion = petEntry;
       } catch (_) { /* 寵物加成失敗不影響戰鬥 */ }
       // 與 DC 一致：傳 pkRating + zone，讓裝備的區域條件特效生效（如龍系武器在龍族之領 +20%）
-      const pStats = calcPlayerStats(attrs, equipped, progress?.activeEffects || [], progress?.inventory || [], { pkRating: progress?.pkRating, zone: zoneKey, petStat: require("../../shared/petDex").statBonusOf(progress?.petDex) });
+      const pStats = calcPlayerStats(attrs, equipped, progress?.activeEffects || [], progress?.inventory || [], { pkRating: progress?.pkRating, zone: zoneKey, ...require("../../shared/petFamilyBonuses").petCombatOptions(progress) });
 
       // ── 共鬥光環系統 ──
       const freshStateForAura = await serviceContext.monsterService.getState(zoneKey);
@@ -3157,7 +3204,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       // ── 演奏加持（吟遊詩人）── 依演奏狀況強化光環：×(1＋連奏×20%)，滿連奏＝×2
       //    （出戰當下快照、與精靈 ×2 同管線；斷奏/陣亡/換區下一場自然回落）
       const _bsAura = require("../../shared/bardSong");
-      const _bardAuraMult = _bsAura.hasSong(equipped?.job_eq)
+      const _bardAuraMult = _bsAura.hasSong(equipped?.job_eq) && !require("../../shared/encounterGroup").LIVE_ZONES.has(zoneKey)
         ? _bsAura.auraMult(_bsAura.readStreak(progress, zoneKey))
         : 1;
       // ── 聖域窗口（聖域師區域條）── 出戰當下讀一次：聖域師光環×2 判定＋本場受傷減免/回血選項共用
@@ -3246,7 +3293,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
             auraProviderEquipped = await mergeEquippedFromLibrary(auraProgress.equipment || {}, serviceContext.itemRepository);
             auraProviderInventory = auraProgress.inventory || [];
             const auraAttrs = auraProgress.attributes || { str: 1, agi: 1, vit: 1, int: 1, dex: 1, luk: 1 };
-            auraProviderStats = calcPlayerStats(auraAttrs, auraProviderEquipped, auraProgress.activeEffects || [], auraProviderInventory, { zone: zoneKey, petStat: require("../../shared/petDex").statBonusOf(auraProgress?.petDex) });
+            auraProviderStats = calcPlayerStats(auraAttrs, auraProviderEquipped, auraProgress.activeEffects || [], auraProviderInventory, { zone: zoneKey, ...require("../../shared/petFamilyBonuses").petCombatOptions(auraProgress) });
           }
           const scaled = scaleSupportPartyEffects(
             (aura.effects || []).map(e => ({
@@ -3271,25 +3318,8 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       // ── 為怪物自動裝備自己的技能卡 ──
       // 優先用「怪物自己掛的技能卡」(monster.equipment.special_1，例如世界王/已實裝技能怪)；
       // 其 monsterCardSkill 才是怪物專用攻擊招(無武器條件)。撈不到才 fallback 用道具名「<怪名>卡」。
-      let monsterEquipped = {};
-      try {
-        const ownSkillCard = monster.equipment && monster.equipment.special_1;
-        if (ownSkillCard && ownSkillCard.monsterCardSkill && ownSkillCard.monsterCardSkill.key) {
-          monsterEquipped.special_1 = ownSkillCard;
-        } else {
-          const { getMongoDb } = require("../../adapters/mongo/createMongoClient");
-          const db = await getMongoDb();
-          const monsterCard = await db.collection("items").findOne({
-            name: { $regex: monster.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '卡' },
-            equipSlot: 'special'
-          });
-          if (monsterCard) {
-            monsterEquipped.special_1 = monsterCard;
-          }
-        }
-      } catch (e) {
-        // 如果無法取得怪物卡片，繼續進行戰鬥
-      }
+      const turnPotions = require("../../services/battle/turnBattlePotions");
+      const monsterEquipped = await turnPotions.monsterEquipment(monster);
 
       // 與 DC 一致：圖鑑加成（依玩家對這隻怪的累積擊殺，使用圖鑑共用上限）
       const { bestiaryRequirement, bestiaryBonusPct, bestiaryGainFromDamage } = require("../../shared/bestiary");
@@ -3298,17 +3328,8 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       // 需求數依怪物種類判定（同 DC）：世界王 10 / BOSS 50 / 一般 100
       const _bestiaryReq = bestiaryRequirement(monster, isWorldBossZone(zoneKey));
       const _bestiaryKillsBefore = Number(progress?.bestiary?.[_bestiaryMonsterId]) || 0;
-      let _bestiaryBonusPct = bestiaryBonusPct(_bestiaryKillsBefore, _bestiaryReq);
-      // 知彼（兵聖）：圖鑑傷害加成 ×knowledgeMult（基準 15%，×2 後最高 30%）
-      let _bestiaryCapPct;
-      try {
-        const _sgK = require("../../shared/jobAdvancement").getSage(equipped?.job_eq);
-        if (_sgK) {
-          const _km = Number(_sgK.knowledgeMult) || 2;
-          _bestiaryBonusPct *= _km;
-          _bestiaryCapPct = require("../../shared/bestiary").MAX_BONUS_PCT * _km;   // 基準 15 × 知彼倍率
-        }
-      } catch (_) { /* noop */ }
+      const { bestiaryBonusPct: _bestiaryBonusPct, bestiaryBonusCapPct: _bestiaryCapPct } =
+        require("../../shared/bestiary").combatBonus(_bestiaryKillsBefore, _bestiaryReq, equipped.job_eq);
 
       // ── 世界王部位戰鬥（還原 DC）：戰前調整玩家/怪物 stats + 部位血量初始化 ──
       const {
@@ -3327,13 +3348,13 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       const _wbPartKeys = require("../../services/battle/zoneBattleService").getWorldBossPartKeys(zoneKey) || ["head", "body", "legs"];
       const WB_VALID_PARTS = new Set(_wbPartKeys);
       const _wbPartFallback = WB_VALID_PARTS.has("body") ? "body" : _wbPartKeys[0];
-      const isWorldBoss = isWorldBossZone(zoneKey) && Boolean(monster?.isBoss) && zoneKey !== "event_boss_hutao_preview";
+      const isWorldBoss = isWorldBossZone(zoneKey) && Boolean(monster?.isBoss) && !require("../../services/realtime/normalLiveCombat").normalLiveCombat.supports(zoneKey);
       // 部位：世界王一律要求明確帶 part。
       // 舊行為「沒帶/不合法就靜默 fallback 軀幹」會把前端漏帶 part 的 bug 隱形成
       // 「打著打著突然換部位」（例：429 重排隊漏帶 part）→ 改為硬擋，與單人王端點一致。
       let worldBossPart = _wbPartFallback;
       if (isWorldBoss) {
-        const rawPart = String(req.body?.part || "").trim();
+        const rawPart = isSingleBodyBoss(zoneKey) ? "body" : String(req.body?.part || "").trim();
         if (!WB_VALID_PARTS.has(rawPart)) {
           return res.status(400).json(fail("INVALID_PART", "請選擇要攻擊的部位"));
         }
@@ -3439,11 +3460,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
 
         const wbSvc = serviceContext.worldBossServiceFor?.(zoneKey);
         if (wbSvc) {
-          const wbCfg = await wbSvc.getConfig();
-          const totalCurrentHp = sumWBPartHp(stateForCombat.worldBossPartsHp);
-          const totalMaxHp = sumWBPartHp(stateForCombat.worldBossPartsMaxHp);
-          const hpPct = totalMaxHp > 0 ? (totalCurrentHp / totalMaxHp) * 100 : 100;
-          webWorldBossPhase = wbSvc.resolvePhase(wbCfg, hpPct);
+          webWorldBossPhase = await require("../../services/battle/bossMechanics").resolvePartBattlePhase(wbSvc, stateForCombat);
           battleMonsterStats = applyWorldBossPhaseModifiers(battleMonsterStats, webWorldBossPhase);
         }
 
@@ -3466,21 +3483,12 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
               });
             }
           }
-          if (justStarted && shouldBroadcastZoneActivity(zoneKey)) {
-            // 跨平台：通知所有在線網頁玩家「誰開始挑戰世界王」（DC 端由下方頻道公告涵蓋）
-            try { serviceContext._broadcastWorldBossStart(monster.name, displayName, discordId); } catch (_) {}
-            if (discordClient?.isReady?.()) {
-              const alarmRoleId = require("../../config").discord?.worldBossAlarmRoleId;
-              const alarmTag = alarmRoleId ? `\n<@&${alarmRoleId}> 世界王鬧鐘響囉！` : "";
-              const ch = await discordClient.channels.fetch("1498608950671839263").catch(() => null);
-              if (ch?.isTextBased?.()) {
-                await ch.send({
-                  content: `⚔️ **世界BOSS 挑戰開始！**\n**${displayName}** 率先向 **${monster.name}** 發起挑戰！\n前往挑戰加入戰鬥，30 分鐘內未擊殺視為失敗。${alarmTag}`,
-                  components: require("../../bot/announcementInteractions").hutaoNoticeComponents(monster.name),
-                  allowedMentions: alarmRoleId ? { roles: [alarmRoleId] } : { parse: [] }
-                }).catch(() => {});
-              }
-            }
+          // 即時共鬥由入場 CAS 成功後的 liveWorldBossAnnouncement 統一公告。
+          if (justStarted && shouldBroadcastZoneActivity(zoneKey)
+              && !require("../../services/realtime/normalLiveCombat").normalLiveCombat.supports(zoneKey)) {
+            require("../../services/realtime/liveWorldBossAnnouncement").announceStart(serviceContext, {
+              monsterName: monster.name, starterName: displayName, starterId: discordId,
+            }, { client: discordClient });
           }
         } catch (e) {
           console.warn("[worldBoss/web] 開打公告失敗:", e?.message || e);
@@ -3569,15 +3577,14 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       }
 
       // ── 戰意集氣＋血祭（狂戰士）──
-      // 集氣：每場 +1、滿氣自動觸發該場爆擊加成後清空（模組見 berserkGauge.js）。
+      // 集氣與爆發按命中回合推進，剩餘進度跨場保留。
       // 血祭：前端送 sacrifice=true 才發動，付當前 HP 30% 換整場 ATK+15%（設定走 jobAdvancement 表）。
       const _bg = require("../../shared/berserkGauge");
       const _ja = require("../../shared/jobAdvancement");
       const gaugeCfg = _ja.getGauge(equipped?.job_eq);
       const sacrificeCfg = _ja.getSacrifice(equipped?.job_eq);
-      const gaugeBefore = gaugeCfg ? _bg.read(progress, gaugeCfg) : 0;
-      const gaugeFull = Boolean(gaugeCfg && _bg.isFull(gaugeBefore, gaugeCfg));
-      const berserkEffects = gaugeFull ? _bg.buffs(gaugeCfg) : [];
+      const warStart = _bg.view(progress, gaugeCfg);
+      const berserkEffects = [];
       let sacrificeOn = false;
       if (req.body?.sacrifice === true) {
         if (!sacrificeCfg) {
@@ -3632,6 +3639,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       // 大史(elite)5000、龍王(dragon_king_lair)10000,以 zones.js 預設或怪物自訂為準。
       let worldBossEntryFee = 0;
       if (isWorldBoss) {
+        eventChoice = await require("../../services/worldBoss/eventBossChoice").reserve(serviceContext, discordId, zoneKey);
         worldBossEntryFee = Math.max(0, Number(monster?.entryFee ?? getZoneDefaultEntryFee(zoneKey)) || 0);
         if (worldBossEntryFee > 0) {
           const walletNow = await serviceContext.walletService.getWalletByDiscordId(discordId, displayName).catch(() => null);
@@ -3659,7 +3667,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       if (zoneKey === "event_boss_hutao_preview" && hutaoEventSnapshot?.effect?.hpCrush && Date.now() < Number(hutaoEventSnapshot.effect.resolvedAt) + 30000) {
         battleMonsterStats = { ...battleMonsterStats, finalDamageMultiplier: (battleMonsterStats.finalDamageMultiplier || 1) * .6 };
       }
-      if (zoneKey === rabbit.ZONE) {
+      if (zoneKey === rabbit.ZONE && !require("../../services/realtime/normalLiveCombat").normalLiveCombat.supports(zoneKey)) {
         rabbit.advance(stateForCombat, combatMonsterHp, monster.calc.maxHp, (stateForCombat.participants || []).length || 1);
         const rm = rabbit.view(stateForCombat);
         if (rm.phase !== "rage") { battleMonsterEquipped = { ...battleMonsterEquipped }; delete battleMonsterEquipped.special_1; }
@@ -3667,7 +3675,6 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
         webBossVulnMult *= rm.incomingMult;
         rabbitCrush = rabbit.crushPending(stateForCombat, discordId);
       }
-      const { runCombatLoop } = require("../../shared/combatLoop");
       const combatOptions = {
           encounterCount: require('../../shared/encounterGroup').encounterCount(stateForCombat, monster),
           encounterUnitHp: normalMaxHp(stateForCombat, monster) / require('../../shared/encounterGroup').encounterCount(stateForCombat, monster),
@@ -3678,13 +3685,13 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           playerName: displayName,
           playerLevel: progress?.level || 1,
           stance: battleStanceKey,
-          ...(zoneKey === "event_boss_hutao_preview" ? {liveControlSeed:{stun:stunStateBefore,freeze:freezeStateBefore}} : {}),
+          ...(require("../../services/realtime/liveControlGauges").supports(zoneKey) ? {liveControlSeed:{stun:stunStateBefore,freeze:freezeStateBefore}} : {}),
           playerActiveEffects: [...comboEffects, ...berserkEffects],
           comboBurstMult,
           zoneComboCount: comboBefore, // 劍鬼斬的倍率來源（其他職業無感）
           sacrificeHpCostPct: sacrificeOn ? sacrificeCfg.hpCostPct : 0,
           sacrificeAtkUpPct: sacrificeOn ? sacrificeCfg.atkUpPct : 0,
-          warGaugeCritBonus: gaugeFull ? gaugeCfg.critRateBonus : 0,
+          warGaugeCount: warStart?.count, warGaugeRemaining: warStart?.remaining,
           // 連擊氣條（影舞者）：帶入跨場氣量
           shadowGaugeGrids: shadowGridsBefore,
           // 氣力格（劍鬼）：帶入跨場氣量（帶滿格＝第 1 回合自動斬）
@@ -3713,9 +3720,11 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           monsterEquipped: battleMonsterEquipped,
           monsterIsBoss: Boolean(monster?.isBoss),
           worldBossPhase: webWorldBossPhase,
+          recordCompanionFrames: isWorldBoss,
           bestiaryBonusPct: _bestiaryBonusPct, // 圖鑑傷害加成（同 DC）
           bestiaryBonusCapPct: _bestiaryCapPct, // 知彼（兵聖）上限放大；一般職業 undefined＝基準 15
           isWorldBoss, // 世界王：玩家 DOT 也吃王 def%（同 DC）
+          part: isWorldBoss ? worldBossPart : String(req.body?.part || ""),
           zone: zoneKey, // 裝備的區域條件特效（同 DC）
           bossVulnMult: webBossVulnMult, // 牙狼弱點/龜王潮汐倍率(每擊)；其餘世界王＝1 無影響
           eventPlayerFinalDamageMultiplier: zoneKey === "event_boss_hutao_preview"
@@ -3737,9 +3746,11 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           monsterElementLevel: monster?.element ? (monster?.elementLevel || 1) : 0
         };
       const liveCombat = require("../../services/realtime/normalLiveCombat").normalLiveCombat;
+      const liveInput = require("../../services/realtime/hellfangLiveCombat").entryInput(zoneKey, { stats: battlePStats, monsterStats: battleMonsterStats, options: combatOptions }, { stats: pStats, monsterStats: monster.calc, monsterEquipped });
       const combatResult = liveCombat.supports(zoneKey)
-        ? await liveCombat.join({sc:serviceContext,zone:zoneKey,monster,state:stateForCombat,actorId:discordId,actorName:displayName,stats:battlePStats,monsterStats:battleMonsterStats,options:{...combatOptions,liveRecovery:{comboBefore,comboBenefits,comboConsumed,diedOnce:_zc.readDiedOnce(progress,zoneKey),berserkGauge:gaugeCfg?_bg.next(gaugeBefore,gaugeCfg,{consumed:gaugeFull}):null}},tickMs:calculateTickDelay(pStats.agi||1),onStart:initial=>{if(worldBossRelease){worldBossRelease();worldBossRelease=null;}if(req.body?.liveStartOnly===true)res.json(ok(initial));}})
-        : runCombatLoop(battlePStats,battleMonsterStats,monster.name,combatMonsterHp,undefined,combatOptions);
+        ? await liveCombat.join({sc:serviceContext,zone:zoneKey,monster,state:stateForCombat,actorId:discordId,actorName:displayName,stats:liveInput.stats,monsterStats:liveInput.monsterStats,options:{...liveInput.options,liveRecovery:{comboBefore,comboBenefits,comboConsumed,diedOnce:_zc.readDiedOnce(progress,zoneKey),berserkGauge:warStart}},tickMs:calculateTickDelay(pStats.agi||1),onStart:initial=>{if(worldBossRelease){worldBossRelease();worldBossRelease=null;}if(req.body?.liveStartOnly===true)res.json(ok(initial));}})
+        : await turnPotions.fight(serviceContext,discordId,zoneKey,progress,battlePStats,battleMonsterStats,monster.name,combatMonsterHp,undefined,combatOptions);
+      if (eventChoice) { const admitted = eventChoice; eventChoice = null; await admitted.confirm(); }
       const { roundLogs, finalPlayerHp, combatStats } = combatResult;
       markBattlePerf("combat");
       // 與 DC 一致：戰力同步已停用（monsterZoneHandlers.js 也是寫死 false），
@@ -3828,6 +3839,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
             [discordId]: {
               name: displayName,
               level: progress?.level || 1,
+              ...(combatResult.ownedCompanionIds ? {ownedCompanionIds:combatResult.ownedCompanionIds} : {}),
               damage: (prevDmg[discordId]?.damage || 0) + _supportSplit.selfDamage + fcMirrorTotal,
               taken: (prevDmg[discordId]?.taken || 0) + totalTaken,
               assist: Number(prevDmg[discordId]?.assist) || 0,
@@ -3944,12 +3956,15 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
 
       // ── 怪物圖鑑累積（同 DC）：本場對該怪造成傷害 / 該怪最大HP（最多算 1 隻）原子累加 ──
       // 勝負/逃跑都累積（未擊殺也算），用本人 totalDamage。
+      const wolfSession = zoneKey === "hellfire_depths" && Boolean(combatResult.liveBattleId);
+      const wolfBook = require("../../services/realtime/hellfangBestiary");
+      const liveBestiary = wolfSession ? wolfBook.credit(wolfBook.target(monster),totalDamage) : undefined;
       let bestiaryInfo = null;
       try {
         const _bMaxHp = Math.max(1, Number(monster?.calc?.maxHp || monsterHpInitial || 1));
         const _bGain = bestiaryGainFromDamage(totalDamage, _bMaxHp);
         if (_bGain > 0 && _bestiaryMonsterId) {
-          await serviceContext.progressRepository.incrementFields(
+          if (!wolfSession) await serviceContext.progressRepository.incrementFields(
             discordId,
             { ["bestiary." + _bestiaryMonsterId]: _bGain }
           );
@@ -3957,7 +3972,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           bestiaryInfo = {
             monsterName: monster.name,
             gainPct: Math.round(_bGain * 1000) / 10,
-            killsAfter: Math.round(_bTotalAfter * 10) / 10,
+            killsAfter: Number(_bTotalAfter.toFixed(wolfSession ? 3 : 1)),
             requirement: _bestiaryReq,
             bonusPctBefore: Math.round(_bestiaryBonusPct * 10) / 10,
             bonusPctAfter: Math.round(bestiaryBonusPct(_bTotalAfter, _bestiaryReq) * 10) / 10
@@ -4124,9 +4139,9 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           progress.bardStreak = _fields.bardStreak;
           progress.bardScore = _fields.bardScore;
         }
-        // 戰意集氣（狂戰士）：每場 +1；滿氣開打的那場結束後清空重集
+        // 只儲存戰鬥核心計算的戰意，結算不再另加格。
         if (gaugeCfg) {
-          _fields.berserkGauge = _bg.next(gaugeBefore, gaugeCfg, { consumed: gaugeFull }); if(combatResult.liveRetreated)_fields.berserkGauge.count=Math.max(0,_fields.berserkGauge.count-1);
+          _fields.berserkGauge = _bg.settle(combatResult, warStart);
           progress.berserkGauge = _fields.berserkGauge;
         }
         if (Array.isArray(progress.activeEffects) && progress.activeEffects.length > 0) {
@@ -4137,13 +4152,15 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           }
         }
         if(combatResult.liveBattleId)_fields.normalLiveSessionReceipts=[...(progress.normalLiveSessionReceipts||[]),combatResult.liveBattleId];
-        await serviceContext.progressRepository.updateFields(progress.playerId, _fields).catch(e => {if(combatResult.liveBattleId)throw e;});
+        const recorded = await serviceContext.progressRepository.updateFields(progress.playerId, _fields,
+          wolfSession ? {liveBestiary,expectedSeasonKey:progress.seasonKey} : {}).catch(e => {if(combatResult.liveBattleId)throw e;});
+        if (wolfSession && recorded === false) throw Error("Could not save wolf settlement receipt");
       }
 
       // ── 敲世界王暈眩條（只有矮人戰士長敲得動）──
       // 敲擊量＝這場實際有攻擊到的回合數；原子 $inc，多個矮人同時敲不會掉數字。
       let stunKnock = null;
-      if (!(combatResult.liveBattleId && zoneKey === "event_boss_hutao_preview") && stunGaugeKey && _dsg.canKnock(equipped?.job_eq)) {
+      if (!(combatResult.liveBattleId && require("../../services/realtime/liveControlGauges").supports(zoneKey)) && stunGaugeKey && _dsg.canKnock(equipped?.job_eq)) {
         const stunAmount = Math.floor((combatResult?.combatStats?.attackRounds || 0) * turtleGaugeMult);
         stunKnock = await _dsg
           .knock(stunGaugeKey, zoneKey, stunAmount, displayName, Date.now(), discordId, selfJobId, selfJobName || "矮人戰士長")
@@ -4171,7 +4188,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
 
       // ── 累積區域冰凍值（只有元素師・凍霜姿態）── 累積量＝實際命中的攻擊回合數；不廣播。
       let freezeKnock = null;
-      if (!(combatResult.liveBattleId && zoneKey === "event_boss_hutao_preview") && _zfg.canKnock(equipped?.job_eq) && (combatResult?.liveBattleId ? Number(combatResult?.combatStats?.frostAttackRounds) > 0 : battleStanceKey === "frost")) {
+      if (!(combatResult.liveBattleId && require("../../services/realtime/liveControlGauges").supports(zoneKey)) && _zfg.canKnock(equipped?.job_eq) && (combatResult?.liveBattleId ? Number(combatResult?.combatStats?.frostAttackRounds) > 0 : battleStanceKey === "frost")) {
         // 與暈眩值同口徑：同一回合多段命中只算 1，未命中的回合不算。
         const freezeAmount = Math.floor((combatResult?.liveBattleId ? combatResult?.combatStats?.frostAttackRounds || 0 : combatResult?.combatStats?.attackRounds || 0) * turtleGaugeMult);
         freezeKnock = await _zfg
@@ -4285,8 +4302,8 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
         }
         // 通行證點數：打怪(非落敗)依地圖階級加點
         if (outcome !== "lose") {
-          const PASS_TIER = { metal_mine: "A", metal_throne: "S", beginner: "D", normal: "D", mid: "C", ancient_city: "B", mistwood: "B", ancient_city_deep: "A", dragon_realm: "A", hellfire: "A", elite: "A", event_1: "A", dragon_king_lair: "S", hellfire_depths: "S" };
-          serviceContext.passService?.addPointsForKill?.(discordId, PASS_TIER[zoneKey] || "D").catch(() => {});
+          const PASS_TIER = { metal_mine: "A", snow_mountain: "A", metal_throne: "S", beginner: "D", normal: "D", mid: "C", ancient_city: "B", mistwood: "B", ancient_city_deep: "A", dragon_realm: "A", hellfire: "A", elite: "A", event_1: "A", dragon_king_lair: "S", hellfire_depths: "S" };
+          serviceContext.passService?.addPointsForKill?.(discordId, PASS_TIER[zoneKey] || "D", 1, progress.seasonKey).catch(() => {});
         }
       });
 
@@ -4317,10 +4334,10 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       if(combatResult.liveBattleId) liveCombat.markReady(discordId,{
         ...combatResult.liveInitial,zone:zoneKey,liveBattleId:combatResult.liveBattleId,
         liveRetreated:Boolean(combatResult.liveRetreated),liveWiped:Boolean(combatResult.liveWiped),liveLogPackets:combatResult.liveLogPackets,outcome,
-        finalPlayerHp:Math.max(0,finalPlayerHp),finalMonsterHp:Math.max(0,mHp),totalDamage,
+        partyReport:combatResult.partyReport,finalPlayerHp:Math.max(0,finalPlayerHp),finalMonsterHp:Math.max(0,mHp),totalDamage,
         serverNow:Date.now(),nextBattleAt,cooldownMs:Math.max(0,nextBattleAt-Date.now()),
         zoneCombo:{count:progress?.zoneCombo?.count??0,applied:comboBefore,benefits:comboBenefits,next:_zc.nextMilestone(progress?.zoneCombo?.count??0),burst:comboBenefits?_zc.burstInfo(progress?.zoneCombo?.count??0):null,burstUsed:comboConsumed},
-        berserkGauge:gaugeCfg?{..._bg.view(progress,gaugeCfg),unleashed:gaugeFull,sacrificed:sacrificeOn}:null,
+        berserkGauge:gaugeCfg?{..._bg.view(progress,gaugeCfg),unleashed:combatResult.warGaugeTriggered === true,sacrificed:sacrificeOn}:null,
         shadowGauge:shadowOn ? _sg.view(combatResult?.shadowGauge ?? shadowGridsBefore) : null,oniGauge:oniOn ? _og.view(combatResult?.oniGauge ?? oniGridsBefore) : null,
         sunSpirit:spiritOn?(combatResult?.sunSpirit||null):null,
         sniperGauge:sniperOn?_sng.view(combatResult?.sniperGauge??sniperGridsBefore):null,
@@ -4442,7 +4459,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           burstUsed: comboConsumed
         },
         // 戰意集氣（狂戰士）：戰後最新氣量；本場是否戰意全開／血祭（前端集氣條＋演出用）
-        berserkGauge: gaugeCfg ? { ..._bg.view(progress, gaugeCfg), unleashed: gaugeFull, sacrificed: sacrificeOn } : null,
+        berserkGauge: gaugeCfg ? { ..._bg.view(progress, gaugeCfg), unleashed: combatResult.warGaugeTriggered === true, history: combatResult.warGaugeHistory, sacrificed: sacrificeOn } : null,
         // 連擊氣條（影舞者）：戰後氣量
         shadowGauge: shadowOn ? _sg.view(combatResult?.shadowGauge ?? shadowGridsBefore) : null,
         // 氣力格（劍鬼）：戰後氣量（前端金色氣力條）
@@ -4513,11 +4530,13 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           return skill?.name && skill?.description ? [{ name: skill.name, description: skill.description }] : [];
         }),
         monsterImageUrl: monster.imageUrl || null, // 本場實際對戰怪物的圖,讓前端圖片永遠對得上名字(不受區域換怪延遲影響)
-        monsterElement: monster?.element || null, // 屬性徽章用；戰鬥畫面(BattleLayer)要顯示需要前端也接住這個欄位
+        monsterElement: wolfSession ? require("../../services/realtime/hellfangStages").current(combatResult.liveSettledState,monster) : monster?.element || null, // 屬性徽章用；戰鬥畫面(BattleLayer)要顯示需要前端也接住這個欄位
         monsterElementLevel: monster?.element ? (monster?.elementLevel || 1) : 0,
         battleElement: combatStats?.battleElement || null,
         weaponType: battlePStats?.weaponType || pStats?.weaponType || null,
         logs: roundLogs,
+        partyReport: combatResult.partyReport,
+        companionFrames: combatResult.companionFrames,
         // 骰子武器：後端已結算的逐回合骰面，供前端播放旋轉／彈跳動畫；不可在前端重骰。
         diceEvents: Array.isArray(combatResult?.diceEvents) ? combatResult.diceEvents : [],
         rewardLines,
@@ -4557,7 +4576,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
         allPartsDefeated: isWorldBoss ? worldBossAllPartsDefeated : false,
         partBroken: isWorldBoss ? worldBossPartBroken : false,
         parts: isWorldBoss ? worldBossPartsForResp : null,
-        noParts: ["event_boss_hutao_preview", "metal_throne", "event_boss_rabbit_preview"].includes(zoneKey),
+        noParts: isWorldBossZone(zoneKey) && isSingleBodyBoss(zoneKey),
         hutaoEvent: zoneKey === "event_boss_hutao_preview"
           ? (hutaoTriggeredEvent || hutaoEventSnapshot || await serviceContext.hutaoEventService?.getSnapshot?.())
           : null,
@@ -4578,6 +4597,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       // 戰鬥成功時鎖已 hold 到動畫結束；其餘情況（例外/提早 return）立即釋放占用
       if (battleLock && !lockHeldForAnim) {const remaining=require('../../services/realtime/normalLiveCombat').normalLiveCombat.recoveryUntil(req.playerRecord.discordId)-Date.now();if(remaining>0)battleLock.hold(remaining);else battleLock.release();}
       if (worldBossRelease) worldBossRelease();
+      await eventChoice?.cancel();
     }
   });
 
@@ -4617,26 +4637,18 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
     }
   });
 
-  router.post("/api/worldboss/rabbit/poke", requireAuth, async (req,res,next) => {
-    const rb=require("../../shared/rabbitWorldBoss");let release;
+  router.post("/api/worldboss/rabbit/poke", requireAuth, require("./rabbitPokeRoute").rabbitPokeRoute(serviceContext,{canPlayerAccessZone,checkZoneLevelRequirementWithBinding,fail,ok}));
+
+  router.post("/api/worldboss/steel-crown/seal-click", requireAuth, async (req,res,next) => {
     try {
-      const id=req.playerRecord.discordId;
-      if(!canPlayerAccessZone(rb.ZONE,id))return res.status(404).json(fail("zone_not_found","找不到這個戰鬥區域"));
-      const p=await serviceContext.progressRepository.findByPlayerId(id);
-      const levelError=checkZoneLevelRequirementWithBinding(rb.ZONE,p?.level??1,null);
-      if(!p||levelError)return res.status(403).json(fail("LEVEL_REQUIRED",levelError||"找不到玩家進度"));
-      release=await require("../../services/worldBoss/worldBossBattleLock").acquireWorldBossBattleLock(rb.ZONE);
-      const cs=await serviceContext.worldBossServiceFor(rb.ZONE).getConfigWithStatus(id);
-      if(!cs.status.canChallenge)return res.status(409).json(fail("BOSS_UNAVAILABLE","世界王目前不可挑戰"));
-      const state=await serviceContext.monsterService.getState(rb.ZONE);
-      if(!state?.damageMap?.[id])return res.status(403).json(fail("PARTICIPATION_REQUIRED","先參戰才能戳饅頭"));
-      const mon=await serviceContext.monsterService.getMonsterById("event-mantou-rabbit");
-      rb.advance(state,state.currentHp,mon.calc.maxHp,Object.keys(state.damageMap||{}).length);
-      const result=rb.poke(state,id,String(req.body.castId||""));
-      if(!result.ok)return res.status(409).json(fail("CAST_EXPIRED",result.reason));
-      await serviceContext.monsterService.saveState(state,rb.ZONE);
-      res.json(ok({...result,event:rb.view(state)}));
-    }catch(e){next(e);}finally{release?.();}
+      const result = await require("../../services/realtime/normalLiveCombat").normalLiveCombat
+        .clickSteelSeal(req.playerRecord.discordId, req.body?.castId, req.body?.operationId);
+      return res.json(ok(result, "解印進度已更新"));
+    } catch (error) {
+      if (Number(error?.status || error?.statusCode) >= 400 && Number(error?.status || error?.statusCode) < 500)
+        return res.status(Number(error.status || error.statusCode)).json(fail("STEEL_SEAL_CLICK_REJECTED", error.message));
+      return next(error);
+    }
   });
 
   router.get("/api/worldboss/status", requireAuth, async (req, res, next) => {
@@ -4660,39 +4672,12 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       const excludedIds = await getLeaderboardExcludedPlayerIds();
 
       // 各世界王部位增減益說明（給前端顯示）
-      const PART_EFFECTS = {
-        elite: [
-          { key: "head", name: "頭部", desc: "怪物技能發動率↑（高風險）" },
-          { key: "body", name: "軀幹", desc: "防禦極高、你的傷害被削減" },
-          { key: "legs", name: "下盤", desc: "怪物攻擊更兇（你受到傷害 ×1.3）" }
-        ],
-        dragon_king_lair: [
-          { key: "head", name: "頭部", desc: "取其首級，傳說落幕（破頭無削弱）" },
-          { key: "body", name: "軀幹", desc: "破其逆鱗 → 王技能發動率降到 30%" },
-          { key: "wings", name: "龍翼", desc: "折其雙翼 → 王技能傷害 −15%" },
-          { key: "legs", name: "下盤", desc: "撼其根基 → 王普攻 −20%" }
-        ],
-        hellfire_depths: [
-          { key: "head", name: "頭部", desc: "唯剛猛血肉之搏能撼其骨" },
-          { key: "upper_body", name: "上軀幹", desc: "唯咒印靈焰之術能灼穿" },
-          { key: "lower_body", name: "下軀幹", desc: "唯剛猛血肉之搏能撼其骨" },
-          { key: "tail", name: "尾巴", desc: "唯咒印靈焰之術能灼穿" },
-          { key: "legs", name: "腿部", desc: "唯剛猛血肉之搏能撼其骨" }
-        ]
-      };
+      const { PART_EFFECTS } = require("../../shared/worldBossParts");
 
       // 各世界王攻略提示
       const PART_HINTS = {
-        metal_throne: {
-          title: "鋼冕三階段（單一本體）",
-          lines: [
-            "HP 70%以上：每第3次實際行動以150%攻擊力重擊，取代普攻。",
-            "HP 30%～70%：每第3次實際行動發射兩道90%攻擊力的浮游兵裝，取代普攻。",
-            "HP低於30%：普攻120%、防禦降低10個百分點；每第2次行動改為250%爐心過載。",
-            "過載期間每第3次行動另追加兩道90%浮游兵裝；第6次可與過載同時發動。",
-            "依本體當前血量判定；每場戰鬥重新計數，AGI壓制或控制跳過的反擊不計次。"
-          ]
-        },
+        ...christmas.hints,
+        metal_throne: require("./steelCrownHints"),
         elite: {
           title: "擊破要害",
           lines: [
@@ -4713,13 +4698,12 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           ]
         },
         hellfire_depths: {
-          title: "會學習的血肉（五要害俱破，方能誅王）",
+          title: "狼王三階段（五部位俱破，方能誅王）",
           lines: [
-            "🐺 五要害各有弱點——頭顱・下軀・後肢唯『剛猛血肉之搏』能撼；上軀・尾唯『咒印靈焰之術』能灼。",
-            "🔁 每部位受到傷害，將會學習「用比較多的攻擊」，600 間隙後復原、不再翻轉。",
-            "💢 破到剩三要害：狼焰陷入狂亂，身法飄忽極難命中，但爪牙威力減半。",
-            "🖤 破到剩最後一要害：狼王收束心神全力應戰，迴避與攻勢回歸常態；此最終核心物法皆可傷、不再變化，然其已淬成鐵石。",
-            "💭 火獄低語：「剛柔輪替、眾力交織，狼焰方化餘燼。」"
+            "狼王開場為火 4。總血量降至 70% 時蓄力 3 秒，對存活玩家施放獄牙三連，每牙為攻擊力的 75%。",
+            "三連結束後和總血量降至 30% 時，狼王會轉成剋制本階段全隊有效傷害最高屬性的屬性，等級維持 4。",
+            "例如水傷最高就轉土，之後重新統計。無屬性不計，並列或沒有屬性傷害時維持原屬性。變換後日月相遇時狼王優先剋制，來襲傷害降低 40%。",
+            "五部位共用屬性，擊破後自動換目標。最後一部位額外減傷 30%。"
           ]
         },
         event_boss_hutao_preview: {
@@ -4732,6 +4716,16 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
             "⚔️ 入場50,000金幣；持續共鬥至擊殺或全員倒地，擊殺後30分鐘重生。",
             "🧪 背包装備區設定最多10罐藥水；存活者可使用復活藥救倒地隊友。"
           ]
+        },
+        event_boss_rabbit_preview: {
+          title: "嘲諷爆走・蒸氣爆發",
+          lines: [
+            "🐰 命中累積嘲諷，5點後爆走30秒；爆走時迴避歸零、受到傷害提高。",
+            "☁️ HP首次到70%與40%時宣告蒸氣爆發；演出後全隊有10秒戳破。",
+            "👉 每位存活參戰者至多戳一次。成功使兔王虛弱30秒。",
+            "⚠️ 戳破失敗將存活者HP最多壓至1%，戰鬥繼續，可喝藥或復活。",
+            "⚔️ 單一本體持續共鬥至擊殺或全員倒地；全滅後王回滿，擊殺後30分鐘重生。"
+          ]
         }
       };
 
@@ -4742,6 +4736,8 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       ]);
       const visibleWorldBossZones = Object.keys(WORLD_BOSS_ZONES)
         .filter((zoneKey) => canPlayerAccessZone(zoneKey, req.playerRecord.discordId));
+      const eventChoices = require("../../services/worldBoss/eventBossChoice");
+      const choice = await eventChoices.current(serviceContext, req.playerRecord.discordId);
       const bosses = await Promise.all(visibleWorldBossZones.map(async (zoneKey) => {
         const svc = serviceContext.worldBossServiceFor(zoneKey);
         const [info, st, monsters] = await Promise.all([
@@ -4753,6 +4749,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
         const status = info?.status || {};
         const binding = (channelLayout?.discord?.bindings || []).find(b => b.enabled && b.featureKey === zoneToFeatureKey(zoneKey));
         const { minLevel } = require("../../shared/zones").getZoneLevelLimits(zoneKey, binding);
+        const choiceReason = choice && eventChoices.events.has(zoneKey) && choice.zone !== zoneKey ? eventChoices.reason(choice) : null;
         const levelError = checkZoneLevelRequirementWithBinding(zoneKey, playerProgress?.level ?? 1, binding);
 
         // 該王怪物（取 boss；fallback 取當前 active / 第一隻）
@@ -4785,7 +4782,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           .map((k) => {
             const hp = Math.max(0, Number(hpMap[k] || 0));
             const max = Math.max(1, Math.round(Number(maxMap[k] || 0) || hp || 1));
-            return { key: k, name: getWorldBossPartLabel(zoneKey, k), currentHp: Math.round(hp), maxHp: max, broken: hp <= 0, weak: _wbWeakS(zoneKey, k, partState, _wbNowS), flipRemainMs: _wbFlipMsS(partState, k, _wbNowS) };
+            return { key: k, name: getWorldBossPartLabel(zoneKey, k), currentHp: Math.round(hp), maxHp: max, broken: hp <= 0, weak: zoneKey === "hellfire_depths" ? null : _wbWeakS(zoneKey, k, partState, _wbNowS), flipRemainMs: zoneKey === "hellfire_depths" ? 0 : _wbFlipMsS(partState, k, _wbNowS) };
           });
         partsByZone[zoneKey] = parts;
 
@@ -4856,10 +4853,10 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           };
         }
         if (zoneKey === "event_boss_rabbit_preview") {
-          const rb = require("../../shared/rabbitWorldBoss");
           const temp = structuredClone(st || {});
-          rb.advance(temp, temp.currentHp ?? bossMaxHp, bossMaxHp, (temp.participants || []).length || 1, _wbNowS);
-          rabbitEvent = rb.view(temp, _wbNowS);
+          rabbitEvent = temp.normalLive?.rabbit
+            ? require("../../shared/rabbitLiveEvent").view(temp,_wbNowS)
+            : {phase:"small",taunt:0,tauntTarget:5};
         }
         if (zoneKey === "event_boss_hutao_preview" && serviceContext.hutaoEventService) {
           hutaoEvent = await serviceContext.hutaoEventService.getSnapshot(_wbNowS);
@@ -4889,14 +4886,18 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
         return {
           zoneKey,
           bossKey: bossKeyForZone(zoneKey),
-          activity: zoneKey === "event_boss_hutao_preview" ? require("../../shared/hutaoActivity").view() : null,
+          activity: zoneKey === "event_boss_hutao_preview" ? require("../../shared/hutaoActivity").view()
+            : zoneKey === "event_boss_rabbit_preview" ? require("../../shared/rabbitActivity").view() : christmas.hints[zoneKey] ? christmas.activity : null,
           bossName,
-          element: bossMonster?.element || null,
+          element: zoneKey === "hellfire_depths" ? require("../../services/realtime/hellfangStages").current(st,bossMonster) : bossMonster?.element || null,
+          elementLevel: bossMonster?.elementLevel || 0,
           imageUrl,
+          imageThumbnailUrl: bossMonster?.imageThumbnailUrl || imageUrl,
           bossMaxHp,
           currentHp,
           parts,
-          noParts: ["event_boss_hutao_preview", "metal_throne", "event_boss_rabbit_preview"].includes(zoneKey),
+          ...(zoneKey === christmas.MIDNIGHT ? { christmasRain: { goal: giftRain.GOAL, durationMs: giftRain.DURATION } } : {}),
+          noParts: isSingleBodyBoss(zoneKey),
           mechanic,
           hutaoEvent,
           rabbitEvent,
@@ -4913,12 +4914,12 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
           personalCooldownUntil: Number(status.personalCooldownUntil || 0),
           personalCooldownRemainingSeconds: Number(status.personalCooldownRemainingSeconds || 0),
           respawnCooldownMinutes: Number(cfg.respawnCooldownMinutes || 0),
-          battleTimeLimitMinutes: zoneKey === "event_boss_hutao_preview" ? 0 : Number(cfg.battleTimeLimitMinutes || 60),
+          battleTimeLimitMinutes: ["event_boss_hutao_preview", "event_boss_rabbit_preview", "metal_throne"].includes(zoneKey) ? 0 : Number(cfg.battleTimeLimitMinutes || 60),
           cooldownRemainingMs: Number(status.cooldownRemainingMs || 0),
           cooldownRemainingMinutes: Number(status.cooldownRemainingMinutes || 0),
-          canChallenge: Boolean(status.canChallenge) && !levelError,
+          canChallenge: Boolean(status.canChallenge) && !choiceReason && !levelError,
           unlocked: status.unlocked !== false,
-          lockedReason: levelError || status.lockedReason || null,
+          lockedReason: choiceReason || levelError || status.lockedReason || null,
           lastKilledAt: info?.state?.lastKilledAt || null,
           battleStartedAt: info?.state?.battleStartedAt || null,
           battleRemainingMs: Number(status.battleRemainingMs || 0),
@@ -4963,6 +4964,8 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
   // ──────────────────────────────────────────────────
   // 賭場 / 命運轉盤（玩家端；DC 賭場面板對應）
   // ──────────────────────────────────────────────────
+  router.use("/api/casino/vegas", require("./vegasPracticeRoutes").createVegasRoutes(serviceContext));
+
   router.get("/api/casino/state", requireAuth, async (req, res, next) => {
     try {
       const cs = serviceContext.casinoService;
@@ -5042,19 +5045,25 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
   });
 
   // ── 賽季通行證 ──
+  function passError(err, res, next, fallback) {
+    if (["PASS_SEASON_CHANGED", "STALE_SEASON_WRITE"].includes(err?.code)) return res.status(409).json(fail("PASS_SEASON_CHANGED", "通行證季別已變更，請重新整理並確認本季內容。"));
+    if (err?.code === "PASS_REWARDS_CLOSED") return res.status(403).json(fail(err.code, err.message));
+    if (err?.status === 400) return res.status(400).json(fail(fallback, err.message));
+    next(err);
+  }
   router.get("/api/me/pass", requireAuth, async (req, res, next) => {
     try { res.json(ok(await serviceContext.passService.getState(req.playerRecord.discordId))); }
     catch (err) { next(err); }
   });
   router.post("/api/me/pass/unlock", requireAuth, async (req, res, next) => {
-    try { const r = await serviceContext.passService.unlock(req.playerRecord.discordId, req.playerRecord.displayName); res.json(ok(r, "通行證已開通！")); }
-    catch (err) { if (err?.message) return res.status(400).json(fail("PASS_UNLOCK_FAILED", err.message)); next(err); }
+    try { const r = await serviceContext.passService.unlock(req.playerRecord.discordId, req.playerRecord.displayName, req.body?.seasonKey); res.json(ok(r, "通行證已開通！")); }
+    catch (err) { passError(err, res, next, "PASS_UNLOCK_FAILED"); }
   });
   router.post("/api/me/pass/claim", requireAuth, async (req, res, next) => {
     try {
-      const r = await serviceContext.passService.claim(req.playerRecord.discordId, req.playerRecord.displayName, req.body?.level, req.body?.track);
+      const r = await serviceContext.passService.claim(req.playerRecord.discordId, req.playerRecord.displayName, req.body?.level, req.body?.track, req.body?.seasonKey);
       res.json(ok(r, `已領取 Lv.${r.level} 獎勵`));
-    } catch (err) { if (err?.message) return res.status(400).json(fail("PASS_CLAIM_FAILED", err.message)); next(err); }
+    } catch (err) { passError(err, res, next, "PASS_CLAIM_FAILED"); }
   });
 
   // ──────────────────────────────────────────────────
@@ -5063,7 +5072,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
   // ──────────────────────────────────────────────────
   const towerSessions = new Map(); // discordId -> { floor, playerHp, playerMaxHp, baseAtk, equipped, used:Set, alive, settled, startedAt }
   // 網頁組隊爬塔房間服務(重用 DC towerHandlers 戰鬥核心 + SSE 同步)
-  const towerParty = require("../../services/tower/partyTowerRoomsV2").createPartyTowerRooms(serviceContext);
+  const towerParty = require("../../services/tower/partyTowerRoomsV2").createPartyTowerRooms(serviceContext, { auto: !require("../../shared/towerFeature").TOWER_SEALED });
   // 清理閒置/殘留的爬塔 session(每筆含 equipped + inventory 快照,不清會吃記憶體)：
   // 結束的(alive=false)直接刪;超過 30 分鐘沒動作的中途離開 session 也刪。
   const TOWER_SESSION_TTL_MS = 30 * 60 * 1000;
@@ -5183,8 +5192,8 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
     return s._reward;
   }
 
-  // 🗼 公開測試期間仍維持全域關閉，只讓白名單測試者使用單人塔與組隊房。
-  router.use("/api/tower", requireAuth, (req, res, next) => {
+  // 🗼 長期封印先於舊入口規則；含單人、組隊、排行與測試白名單。
+  router.use("/api/tower", requireAuth, require("../../shared/towerFeature").rejectSealedTower, (req, res, next) => {
     let enabled = false;
     try { enabled = require("../../bot/handlers/towerHandlers").TOWER_ENABLED === true; } catch (_) { enabled = false; }
     const { isTowerTester } = require("../../shared/towerAccess");
@@ -5217,7 +5226,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       const _wd = require("../../shared/windDirection");
       const windDirectionOn = _wd.hasEffect(equipped);
       const windDirectionBefore = windDirectionOn ? _wd.read(prog) : 0;
-      const ps = calcPlayerStats(attrs, equipped, prog?.activeEffects || [], prog?.inventory || [], { petStat: require("../../shared/petDex").statBonusOf(prog?.petDex) });
+      const ps = calcPlayerStats(attrs, equipped, prog?.activeEffects || [], prog?.inventory || [], { ...require("../../shared/petFamilyBonuses").petCombatOptions(prog) });
       const s = { floor: 1, playerHp: 0, playerMaxHp: 0, baseAtk: ps.atk || 1, baseStats: ps, equipped, inventory: prog?.inventory || [], windDirectionOn, windDirectionStep: windDirectionBefore, used: new Set(), alive: true, settled: false, startedAt: Date.now() };
       syncSoloTowerMaxHp(s, true); // 第 1 層 maxHp(含樓層 HP 加成)+ 滿血開局
       s.upcoming = await pickTowerMonster(1, s.used); // 預抽第 1 層怪物供面板顯示
@@ -5859,7 +5868,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
   });
 
   // ──────────────────────────────────────────────────
-  // 世界王鬧鐘（與 DC 共用同一個身分組，開戰通知 tag）
+  // 世界王鬧鐘（與 DC 共用同一個身分組，開戰時私訊）
   // ──────────────────────────────────────────────────
 
   async function fetchAlarmMember(discordId) {
@@ -5868,7 +5877,7 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
     const guild = discordClient.guilds.cache.get(guildId)
       || await discordClient.guilds.fetch(guildId).catch(() => null);
     if (!guild) return { roleId: worldBossAlarmRoleId, member: null };
-    const member = await guild.members.fetch(discordId).catch(() => null);
+    const member = await guild.members.fetch({ user: discordId, force: true }).catch(() => null);
     return { roleId: worldBossAlarmRoleId, member };
   }
 
@@ -6005,6 +6014,12 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       const progress = await serviceContext.progressRepository.findByPlayerId(discordId);
       if (!progress) return res.status(404).json({ status: "error", message: "找不到玩家進度" });
       const displayName = progress.displayName || progress.playerName || discordId;
+      if (progress.onboardingRewardCutover) {
+        return res.json(ok({ alreadyRewarded: progress.onboardingRewardCutover.welcome === "claimed", gold: 0 }, "指引已完成"));
+      }
+      if (require("../../services/access/maintenanceStore").isActive()) {
+        return res.status(403).json(fail("SEASON_ENDED", "開季後可領取", 403));
+      }
       if (progress.flags?.onboardingCompleteRewarded) {
         return res.json(ok({ alreadyRewarded: true, gold: 0 }, "新手資金已領取過"));
       }
@@ -6058,50 +6073,9 @@ function createPlayerAppRoutes(serviceContext, discordClient) {
       const { discordId } = req.playerRecord;
       const claimKey = String(req.body?.claimKey || "").trim();
       if (!claimKey) return res.status(400).json(fail("INVALID_ARGUMENT", "缺少 claimKey", 400));
-      const cardDexMod = require("../../shared/cardDex");
-      const { getMongoDb } = require("../../adapters/mongo/createMongoClient");
-      const { pushRewardItemsToInventory } = require("../../shared/jobBadgeBonus");
-      const db = await getMongoDb();
-      const registry = await cardDexMod.getCardRegistry(db);
-      const progress = await serviceContext.progressRepository.findByPlayerId(discordId);
-      if (!progress) return res.status(404).json(fail("NOT_FOUND", "找不到玩家進度", 404));
-      const displayName = progress.displayName || progress.playerName || discordId;
-      cardDexMod.syncCardDexFromInventory(progress, registry);
-      const claims = progress.cardDexClaims || {};
-      const resolved = cardDexMod.resolveClaim(progress.cardDex || {}, claims, registry, claimKey);
-      if (!resolved.ok) return res.status(400).json(fail("CLAIM_FAILED", resolved.reason, 400));
-
-      // 先發金幣（side-effect，會動 wallet/progress）
-      const _rewardSrc = require("../../shared/sources").CURRENCY_SOURCES.QUEST_REWARD;
-      if (resolved.reward.gold > 0) {
-        await serviceContext.rewardService.grantCurrency({
-          discordId, displayName, currencyType: "gold", amount: resolved.reward.gold,
-          source: _rewardSrc, operator: `card-dex:${claimKey}`,
-        });
-      }
-      // 重新讀取後發道具(消耗品/稱號)＋標記已領
-      const fresh = await serviceContext.progressRepository.findByPlayerId(discordId);
-      cardDexMod.syncCardDexFromInventory(fresh, registry); // 保留登錄
-      const rewardItems = [
-        ...(resolved.reward.items || []).map((i) => ({ itemId: i.itemId, qty: i.qty || 1 })),
-        ...(resolved.reward.title ? [{ itemId: resolved.reward.title, qty: 1 }] : []),
-      ];
-      let grantedItems = [];
-      if (rewardItems.length) {
-        grantedItems = await pushRewardItemsToInventory({
-          progress: fresh, itemRepository: serviceContext.itemRepository, rewardItems, source: "card_dex",
-        }).catch(() => []);
-      }
-      fresh.cardDexClaims = { ...(fresh.cardDexClaims || {}), [claimKey]: new Date().toISOString() };
-      fresh.updatedAt = new Date().toISOString();
-      await serviceContext.progressRepository.save(fresh);
-
-      const state = cardDexMod.computeCardDexState(fresh.cardDex || {}, fresh.cardDexClaims || {}, registry);
-      res.json(ok({
-        claimKey, reward: resolved.reward,
-        grantedItems: grantedItems.map((g) => g.name || g.itemName).filter(Boolean),
-        state,
-      }, "領取成功"));
+      const { claimCardDex } = require("../../services/collection/cardDexClaims");
+      const result = await claimCardDex(serviceContext, discordId, claimKey);
+      res.json(ok(result, "領取成功"));
     } catch (err) { next(err); }
   });
 

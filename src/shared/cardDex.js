@@ -113,7 +113,11 @@ async function getCardRegistry(db, { force = false } = {}) {
 /** 由已登錄的 cardDex + registry 計算收集狀態、可領獎勵。 */
 function computeCardDexState(cardDex, claims, registry) {
   const owned = (id) => Boolean(cardDex && cardDex[id]);
-  const claimed = (key) => Boolean(claims && claims[key]);
+  function rewardStatus(key, eligible) {
+    const receipt = claims?.[key];
+    const expired = Boolean(receipt?.expiredAt);
+    return { claimable: eligible && !receipt, claimed: Boolean(receipt) && !expired, expired };
+  }
 
   const zoneGroups = registry.groups.map((g) => {
     const collected = g.cards.filter((c) => owned(c.id)).length;
@@ -123,7 +127,7 @@ function computeCardDexState(cardDex, claims, registry) {
     return {
       key: g.key, label: g.label, total: g.cards.length, collected, complete,
       reward: { gold: rewardGold },
-      claimKey, claimable: complete && !claimed(claimKey), claimed: claimed(claimKey),
+      claimKey, ...rewardStatus(claimKey, complete),
       cards: g.cards.map((c) => ({ ...c, owned: owned(c.id) })),
     };
   });
@@ -134,7 +138,7 @@ function computeCardDexState(cardDex, claims, registry) {
   const npcSection = {
     key: "npc", label: npc.label, total: npc.cards.length, collected: npcCollected, complete: npcComplete,
     reward: { gold: NPC_SET.gold || 0, title: NPC_SET.title, items: NPC_SET.items },
-    claimKey: `set:npc`, claimable: npcComplete && !claimed("set:npc"), claimed: claimed("set:npc"),
+    claimKey: `set:npc`, ...rewardStatus("set:npc", npcComplete),
     cards: npc.cards.map((c) => ({ ...c, owned: owned(c.id) })),
   };
 
@@ -144,13 +148,13 @@ function computeCardDexState(cardDex, claims, registry) {
   const milestones = MILESTONES.map((m) => ({
     key: m.key, label: m.label, need: m.n, reached: totalCollected >= m.n,
     reward: { gold: m.gold || 0, items: m.items || [] },
-    claimKey: `ms:${m.key}`, claimable: totalCollected >= m.n && !claimed(`ms:${m.key}`), claimed: claimed(`ms:${m.key}`),
+    claimKey: `ms:${m.key}`, ...rewardStatus(`ms:${m.key}`, totalCollected >= m.n),
   }));
   const allComplete = totalCollected >= totalCards && totalCards > 0;
   milestones.push({
     key: "all", label: COMPLETE_ALL.label, need: totalCards, reached: allComplete,
     reward: { gold: COMPLETE_ALL.gold || 0, title: COMPLETE_ALL.title, items: COMPLETE_ALL.items || [] },
-    claimKey: `ms:all`, claimable: allComplete && !claimed("ms:all"), claimed: claimed("ms:all"),
+    claimKey: `ms:all`, ...rewardStatus("ms:all", allComplete),
   });
 
   return {
@@ -181,6 +185,7 @@ function resolveClaim(cardDex, claims, registry, claimKey) {
   const all = [...state.zones, state.npc, ...state.milestones];
   const target = all.find((x) => x.claimKey === claimKey);
   if (!target) return { ok: false, reason: "找不到獎勵項目" };
+  if (target.expired) return { ok: false, reason: "上季獎勵已到期" };
   if (target.claimed) return { ok: false, reason: "已領取" };
   if (!target.claimable) return { ok: false, reason: "尚未達成" };
   const reward = {

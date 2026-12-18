@@ -215,6 +215,17 @@ async function processLiveNotify(body, serviceContext) {
     { upsert: true }
   ).catch(() => {});
 
+  if (db && tradeNo && macOk && !simulate && twdAmount>0) {
+    // Publish a verified payment independently of character binding / diamond settlement.
+    const claim=await db.collection("ecpayDonations").updateOne({tradeNo,fishNotified:{$ne:true}},
+      {$set:{fishNotified:true}}).catch(()=>null);
+    if (claim?.modifiedCount) {
+      const nick=String(patronName || "").replace(player?.code ? new RegExp(player.code,"gi") : /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/i,"").trim();
+      require("../chat/chatOverlayHub").publishNotice({kind:"donation",platform:"ecpay",source:tradeNo,
+        name:nick || player?.displayName || "匿名觀眾",action:"透過綠界斗內",detail:"NT$"+twdAmount.toLocaleString("en-US")});
+    }
+  }
+
   console.log(`[ECPay] 收單 TradeNo=${tradeNo} NT$${twdAmount} status=${status} reason=${reason} mac=${macVariant || "failed"} 玩家=${player?.discordId || "-"} 發鑽=${granted}${simulate ? " (模擬)" : ""}`);
 
   // DM 通知玩家（best-effort）

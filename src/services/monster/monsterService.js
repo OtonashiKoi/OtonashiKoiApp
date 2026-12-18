@@ -88,12 +88,12 @@ class MonsterService {
       //   ‧ 期間限定活動區（group:"event"）→ 活動只放你明確指定 zone 的怪，不吃全圖怪
       //   ‧ doc.allZonesExclude 逐區排除（如惡夢/深淵/神話終局區）
       const { isWorldBossZone } = require("../worldBoss/worldBossService");
-      const { isEventZone } = require("../../shared/zones");
+      const { isEventZone, ZONE_BY_KEY } = require("../../shared/zones");
       const zoneIsWorldBoss = isWorldBossZone(zone);
-      const zoneIsEvent = isEventZone(zone);
+      const allowsGlobalMonsters = !zoneIsWorldBoss && !isEventZone(zone) && !ZONE_BY_KEY[zone]?.nativeMonstersOnly;
       list = list.filter((m) => {
         const excluded = Array.isArray(m.allZonesExclude) && m.allZonesExclude.includes(zone);
-        return (m.allZones === true && !zoneIsWorldBoss && !zoneIsEvent && !excluded) || (m.zone || "normal") === zone;
+        return (m.allZones === true && allowsGlobalMonsters && !excluded) || (m.zone || "normal") === zone;
       });
     }
     return list.map((m) => ({ ...m, calc: effectiveCalc(m) }));
@@ -205,16 +205,18 @@ class MonsterService {
   }
 
   async saveState(state, zoneKey = "normal") {
+    const previous = await this.getState(zoneKey);
+    const group = require("../../shared/encounterGroup");
+    const followsEvent = group.STARTER_ZONES.has(zoneKey) && previous.activeEvent && !state.activeEvent;
     // Roll once at spawn, persist it, and never re-roll on damage retries or reads.
     if (!state.activeTransition && !state.activeEvent && Number(state.currentHp) > 0
-        && Number(state.encounterMonsterSeq) !== Number(state.activeMonsterSeq)) {
+        && (followsEvent || Number(state.encounterMonsterSeq) !== Number(state.activeMonsterSeq))) {
       const monster = (await this.listMonsters({ zone: zoneKey })).find(m => Number(m.seq) === Number(state.activeMonsterSeq));
-      const group = require('../../shared/encounterGroup');
       if (monster && group.NORMAL_ZONES.has(monster.zone) && !monster.isBoss) {
-        Object.assign(state, group.spawnState(state, monster));
+        const playerCount = followsEvent ? previous.normalLive?.playersAtDefeat : 0;
+        Object.assign(state, group.spawnState(state, monster, Math.random, { zone: zoneKey, playerCount }));
       }
     }
-    const previous = await this.getState(zoneKey);
     const freshSpawn = !state.activeTransition && !state.activeEvent && Number(state.currentHp) > 0
       && (Number(previous.activeMonsterSeq) !== Number(state.activeMonsterSeq) || Number(previous.currentHp) <= 0 || previous.activeTransition || previous.activeEvent);
     if (freshSpawn && require("../../shared/encounterGroup").NORMAL_ZONES.has(zoneKey)) {
@@ -259,4 +261,4 @@ class MonsterService {
   }
 }
 
-module.exports = { MonsterService, calcStats };
+module.exports = { MonsterService, calcStats, effectiveCalc };

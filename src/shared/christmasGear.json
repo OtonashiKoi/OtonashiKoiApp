@@ -1,0 +1,21 @@
+[
+  {"key":"sword_1h","name":"冬青禮劍","stats":{"str":14,"agi":3,"luk":2},"atkStat":"str","twoHanded":false},
+  {"key":"sword_2h","name":"平安夜巨劍","stats":{"str":18,"agi":3,"vit":4},"atkStat":"str","twoHanded":true},
+  {"key":"axe_1h","name":"拆禮手斧","stats":{"str":13,"vit":2,"luk":4},"atkStat":"str","twoHanded":false},
+  {"key":"axe_2h","name":"星夜斷鐘斧","stats":{"str":18,"vit":3,"luk":4},"atkStat":"str","twoHanded":true},
+  {"key":"dagger","name":"緞尾短刃","stats":{"str":4,"agi":11,"luk":4},"atkStat":"agi","twoHanded":false},
+  {"key":"dice","name":"聖夜驚喜骰","stats":{"agi":4,"dex":4,"luk":15},"atkStat":"luk","twoHanded":true},
+  {"key":"mace_1h","name":"報時鈴槌","stats":{"str":12,"vit":5,"dex":2},"atkStat":"str","twoHanded":false},
+  {"key":"mace_2h","name":"鐘樓大槌","stats":{"str":17,"agi":3,"vit":5},"atkStat":"str","twoHanded":true},
+  {"key":"staff_1h","name":"糖杖指揮棒","stats":{"vit":4,"int":11,"dex":4},"atkStat":"int","twoHanded":false},
+  {"key":"staff_2h","name":"午夜星杖","stats":{"vit":4,"int":15,"dex":4},"atkStat":"int","twoHanded":true},
+  {"key":"bow","name":"冬青結弓","stats":{"agi":5,"dex":15,"luk":3},"atkStat":"dex","twoHanded":true},
+  {"key":"head_top","name":"薔薇小王冠","stats":{"agi":5,"vit":2,"dex":4,"luk":2}},
+  {"key":"head_mid","name":"報時單片鏡","stats":{"agi":4,"vit":2,"dex":5,"luk":1}},
+  {"key":"head_low","name":"雪絨領結","stats":{"agi":3,"vit":2,"dex":3,"luk":3}},
+  {"key":"armor","name":"緋紅禮服","stats":{"str":3,"agi":3,"vit":5,"int":2,"dex":2}},
+  {"key":"garment","name":"午夜鐘紋披風","stats":{"agi":4,"vit":3,"int":2,"dex":2,"luk":1}},
+  {"key":"shoes","name":"冬青舞靴","stats":{"agi":6,"vit":3,"dex":3,"luk":1}},
+  {"key":"accessory_l","name":"冬青花戒","stats":{"agi":2,"int":2,"dex":2,"luk":1}},
+  {"key":"accessory_r","name":"銀鈴尾戒","stats":{"str":2,"agi":2,"dex":1,"luk":2}}
+]

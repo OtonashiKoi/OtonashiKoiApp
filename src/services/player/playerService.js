@@ -1,3 +1,4 @@
+const { randomUUID } = require("crypto");
 const { createPlayer } = require("../../domain/player/createPlayer");
 const { createGameProgress } = require("../../domain/progress/createGameProgress");
 const { createWallet } = require("../../domain/wallet/createWallet");
@@ -22,8 +23,14 @@ class PlayerService {
     const incomingIsIdLike = !displayName || String(displayName) === String(discordId) || /^\d{15,}$/.test(String(displayName));
     if (!player) {
       player = createPlayer(discordId, displayName);
-      saves.push(this.playerRepository.save(player));
-    } else if (displayName && player.displayName !== displayName) {
+      // Only the insert winner can enroll this account. An orphaned wallet/progress is an existing player.
+      if (!wallet && !progress) player.pendingFirstAdventure = randomUUID();
+      player = await this.playerRepository.createIfAbsent(player);
+    }
+    if (player.guestImport && !player.guestImportComplete || player.status === "disabled" && discordId.startsWith("guest_")) {
+      throw new (require("../../shared/errors").AppError)("GUEST_IMPORT_PENDING", "訪客角色正在綁定，請稍後再試。", 503);
+    }
+    if (displayName && player.displayName !== displayName) {
       // 現有名已是真名、而傳入的是 ID-like → 保留現有真名(防降級)；其餘情況照常更新。
       const currentIsIdLike = !player.displayName || String(player.displayName) === String(discordId) || /^\d{15,}$/.test(String(player.displayName));
       if (!(incomingIsIdLike && !currentIsIdLike)) {
@@ -34,14 +41,18 @@ class PlayerService {
     }
     if (!wallet) {
       wallet = createWallet(discordId);
-      saves.push(this.walletRepository.save(wallet));
+      saves.push(this.walletRepository.createIfAbsent(wallet).then(stored => { wallet = stored; }));
     }
     if (!progress) {
-      progress = createGameProgress(discordId);
-      saves.push(this.progressRepository.save(progress));
+      const initial = createGameProgress(discordId, { firstAdventureSwordUuid: player.pendingFirstAdventure });
+      saves.push(this.progressRepository.createIfAbsent(initial).then(stored => { progress = stored; }));
     }
     if (saves.length > 0) await Promise.all(saves);
 
+    if (player.pendingFirstAdventure) {
+      await this.playerRepository.finishFirstAdventureEnrollment(discordId, player.pendingFirstAdventure);
+      delete player.pendingFirstAdventure;
+    }
     return { player, wallet, progress };
   }
 

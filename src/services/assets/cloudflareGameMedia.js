@@ -3,6 +3,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const DEFAULT_PATH = path.join(__dirname, "cloudflare-media-manifest.json");
 const CDN_ORIGINS = new Set(["https://assets.otonashikoi.org", "https://otonashi-game-media.otonashikoi1228.workers.dev"]);
+const VERSIONED_CLOUDINARY_IMAGE = /^https:\/\/res\.cloudinary\.com\/[\w-]+\/image\/upload\/v[0-9]+\//;
 
 function validateCloudManifest(manifest) {
   if (!manifest.excludedCollections || !CDN_ORIGINS.has(manifest.origin) || !Array.isArray(manifest.assets)) throw new Error("Invalid Cloudflare game media manifest");
@@ -22,8 +23,13 @@ function applyCloudManifest(assets, manifest) {
   // Only the current, collection-filtered catalog can select entries from this release map.
   for (const asset of assets) {
     const cloud = index.get(asset.url);
-    const sourceRevision = asset.sourceRevision || asset.revision;
-    if (!cloud || cloud.originalRevision !== sourceRevision) { unavailable.push(asset.url); continue; }
+    if (!cloud) { unavailable.push(asset.url); continue; }
+    // External catalog revisions include the owning document's edit time. A versioned
+    // upload URL identifies the published image independently of edits to that document.
+    const versionedUpload = asset.source === "catalog" && asset.integrity === false && !asset.sourceRevision
+      && VERSIONED_CLOUDINARY_IMAGE.test(asset.url);
+    const sourceRevision = versionedUpload ? cloud.originalRevision : (asset.sourceRevision || asset.revision);
+    if (cloud.originalRevision !== sourceRevision) { unavailable.push(asset.url); continue; }
     available.push({ ...asset, sourceRevision, revision: cloud.revision, bytes: cloud.bytes, integrity: true,
       downloadUrl: `${manifest.origin}/${cloud.key}` });
   }

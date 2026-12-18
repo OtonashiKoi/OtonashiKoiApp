@@ -106,7 +106,7 @@ function createApiServer(discordClient) {
       return u.origin;
     } catch (_) { return null; }
   })();
-  app.use(cors({
+  const siteCors = cors({
     origin: (origin, callback) => {
       if (!origin) return callback(null, true);
       // 正式環境只信任明確白名單(publicBaseUrl + ALLOWED_ORIGINS);
@@ -122,7 +122,13 @@ function createApiServer(discordClient) {
       callback(new Error(`CORS blocked: ${origin}`));
     },
     credentials: true
-  }));
+  });
+  // Local-file OBS sources have an opaque origin. Expose only the public frame identifier.
+  const frameCors = cors({ origin: "*", methods: ["GET"], credentials: false });
+  app.use((req, res, next) => {
+    const middleware = req.method === "GET" && req.path === "/api/chat/viewer-frame" ? frameCors : siteCors;
+    return middleware(req, res, next);
+  });
 
   const serviceContext = sharedServiceContext;
 
@@ -183,10 +189,13 @@ function createApiServer(discordClient) {
     setHeaders(res) { res.setHeader("Cache-Control", "public, max-age=604800"); }
   }));
   app.use(createHealthRoutes());
+  if (serviceContext.companionService) app.use(require("./routes/summonRoutes").createSummonRoutes(serviceContext));
+  if (serviceContext.companionService) app.use(require("./routes/companionRoutes").createCompanionRoutes(serviceContext.companionService));
   app.use(createAdminSessionRoutes());
   app.use(createAdminStudioRoutes());
   app.use("/admin", adminSessionBridge);
   app.use("/admin", createAdminAuditMiddleware(serviceContext));
+  if (!config.discord.divinationMoved) app.use(require("./routes/divinationRoutes").createDivinationRoutes(serviceContext, discordClient));
   app.use(createAdminConsoleRoutes(serviceContext));
   app.use(createAdminPlayerRoutes(serviceContext));
   app.use(createAdminMonsterRoutes(serviceContext));

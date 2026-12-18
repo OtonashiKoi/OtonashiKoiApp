@@ -54,7 +54,7 @@ const DEFAULT_CONFIG = {
 };
 
 function normalizePhaseList(list, { bossKey = "default" } = {}) {
-  if (bossKey === "northwind_hutao") return [];
+  if (bossKey === "northwind_hutao" || bossKey === "mantou_rabbit") return [];
   const hasConfiguredPhases = Array.isArray(list) && list.length > 0;
   const source = hasConfiguredPhases ? list : DEFAULT_CONFIG.phaseConfig;
   const normalized = source
@@ -162,7 +162,8 @@ class WorldBossService {
     const battleRemainingMs = Number.isFinite(battleStartedAtMs)
       ? Math.max(0, (battleStartedAtMs + battleLimitMs) - now)
       : 0;
-    const battleTimeoutReached = Number.isFinite(battleStartedAtMs) && battleRemainingMs <= 0;
+    const persistentCoop = this.bossKey === "steel_crown";
+    const battleTimeoutReached = !persistentCoop && Number.isFinite(battleStartedAtMs) && battleRemainingMs <= 0;
 
     return {
       weekKey: state.weekKey,
@@ -174,8 +175,8 @@ class WorldBossService {
       cooldownRemainingMs,
       cooldownRemainingMinutes: Math.ceil(cooldownRemainingMs / 60000),
       battleStartedAt: state.battleStartedAt || null,
-      battleRemainingMs,
-      battleRemainingMinutes: Math.ceil(battleRemainingMs / 60000),
+      battleRemainingMs: persistentCoop ? 0 : battleRemainingMs,
+      battleRemainingMinutes: persistentCoop ? 0 : Math.ceil(battleRemainingMs / 60000),
       battleTimeoutReached,
       canChallenge: config.enabled && cooldownRemainingMs <= 0 && unlocked
     };
@@ -224,12 +225,22 @@ class WorldBossService {
     };
   }
 
+  async finishEventChoiceCooldown(config, at) {
+    const zone = Object.keys(WORLD_BOSS_ZONES).find(key => WORLD_BOSS_ZONES[key] === this.bossKey);
+    if (require("./eventBossChoice").events.has(zone)) {
+      const time = Date.parse(at);
+      await this.repo.endEventChoiceRound(this.bossKey, time, time + config.respawnCooldownMinutes * 60000);
+    }
+  }
+
   async markBossKilled() {
     const [config, state] = await Promise.all([this.getConfig(), this._getStateEnsured()]);
     const nowIso = new Date().toISOString();
+    state.previousKilledAt = state.lastKilledAt || null;
     state.lastKilledAt = nowIso;
     state.battleStartedAt = null;
     await this.repo.saveState(state, this.bossKey);
+    await this.finishEventChoiceCooldown(config, nowIso);
     return {
       state,
       status: this._buildStatus(config, state, Date.now())
@@ -248,8 +259,10 @@ class WorldBossService {
     const nowIso = new Date().toISOString();
     state.battleStartedAt = null;
     state.lastFailedAt = nowIso;
+    state.previousKilledAt = state.lastKilledAt || null;
     state.lastKilledAt = nowIso; // 觸發冷卻計時，讓 boss 隔一段時間才再出現
     await this.repo.saveState(state, this.bossKey);
+    await this.finishEventChoiceCooldown(config, nowIso);
     return {
       state,
       status: this._buildStatus(config, state, Date.now())
@@ -277,6 +290,7 @@ class WorldBossService {
 
 // 世界王 zone 註冊表：zoneKey → bossKey（新增世界王只要在這裡加一條）
 const WORLD_BOSS_ZONES = {
+  ...Object.fromEntries(require("../../shared/christmasBosses").zones.map(zone => [zone.key, zone.bossKey])),
   event_boss_rabbit_preview: "mantou_rabbit",
   metal_throne: "steel_crown",
   elite: "default",            // 大史王

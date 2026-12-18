@@ -1,9 +1,11 @@
 ﻿const path = require("path");
 const fs = require("fs");
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, AttachmentBuilder } = require("discord.js");
+const { zoneMonsterExp } = require("../shared/normalZoneExp");
 const { getZoneTheme, ZONE_BY_KEY, getZoneDefaultEntryFee } = require("../shared/zones");
 const { getElementLabel } = require("../shared/elementSystem");
 const { isWorldBossZone } = require("../services/worldBoss/worldBossService");
+const christmas = require("../shared/christmasBosses");
 const { getWorldBossPartLabel } = require("../shared/worldBossParts");
 
 const BUTTON_IDS = {
@@ -32,6 +34,8 @@ const TURTLE_PART_META = {
 };
 function worldBossPartMeta(zoneKey, partKey) {
   if (zoneKey === "event_boss") return TURTLE_PART_META[partKey] || null;
+  if (zoneKey === christmas.MIDNIGHT || zoneKey === christmas.RIBBON)
+    return { btnLabel: getWorldBossPartLabel(zoneKey, partKey), style: ButtonStyle.Primary };
   return WORLD_BOSS_PART_META[partKey] || null;
 }
 // 牙狼(5) > 古龍王(4) > 一般(3)；worldBossPartKeysOf 只保留 partsHp 內實際存在的鍵
@@ -40,12 +44,8 @@ function worldBossPartKeysOf(partsHp) {
   return WORLD_BOSS_PART_ORDER.filter((k) => partsHp && Object.prototype.hasOwnProperty.call(partsHp, k));
 }
 // 未開戰(無 partsHp)時，依 zone 決定要顯示幾個部位鈕
-function defaultWorldBossPartKeys(zoneKey) {
-  if (zoneKey === "hellfire_depths") return ["head", "upper_body", "lower_body", "tail", "legs"];
-  if (zoneKey === "event_boss") return ["head", "body", "wings", "legs"];
-  if (zoneKey === "dragon_king_lair") return ["head", "body", "wings", "legs"];
-  return ["head", "body", "legs"];
-}
+const { getWorldBossPartKeys: defaultWorldBossPartKeys } = require("../services/battle/bossMechanics");
+const { isSingleBodyBoss } = require("../shared/worldBossParts");
 
 function formatRemainingTime(ms) {
   const totalSeconds = Math.max(0, Math.ceil(Number(ms || 0) / 1000));
@@ -98,7 +98,7 @@ async function createMonsterZonePanelMessage(monster, currentHp, participantCoun
   const monsterName = monster?.name ?? "尚未設定怪物";
   const monsterElementLabel = getElementLabel(monster?.element);
   const entryFee = monster?.entryFee ?? getZoneDefaultEntryFee(zoneKey);
-  const expReward = monster?.expReward ?? 0;
+  const expReward = zoneMonsterExp(zoneKey, monster?.expReward);
   const goldReward = monster?.goldReward ?? 0;
 
   const entryFeePool = Math.round(participantCount * entryFee * 1.15);
@@ -110,21 +110,14 @@ async function createMonsterZonePanelMessage(monster, currentHp, participantCoun
   const hpPct = maxHp > 0 ? Math.max(0, Math.min(100, Math.round((hp / maxHp) * 100))) : 0;
   const hpLine = maxHp > 0 ? `${hp} / ${maxHp} (${hpPct}%)\n${hpBar}` : "尚未設定";
   let worldBossPartsLine = null;
-  if (isWorldBossZone(zoneKey) && worldBossPartsHp && typeof worldBossPartsHp === "object") {
+  if (isWorldBossZone(zoneKey) && !isSingleBodyBoss(zoneKey) && worldBossPartsHp && typeof worldBossPartsHp === "object") {
     const keys = worldBossPartKeysOf(worldBossPartsHp);
     const hpOf = (k) => Math.max(0, Number(worldBossPartsHp[k] || 0));
     const totalHp = keys.reduce((s, k) => s + hpOf(k), 0);
     const doneCount = keys.filter((k) => hpOf(k) <= 0).length;
-    // 牙狼：每部位標當前弱點(物/法)＋翻面倒數（options.hellfangPartInfo 由 handler 依 state 算好）
-    const hpInfo = options.hellfangPartInfo || null;
-    const partSuffix = (k) => {
-      const info = hpInfo && hpInfo[k];
-      if (!info) return "";
-      const flip = Number(info.flipRemainMs) > 0 ? `·翻面 ${formatRemainingTime(info.flipRemainMs)}` : "";
-      return `（${info.weakZh}${flip}）`;
-    };
     worldBossPartsLine = [
-      ...keys.map((k) => `${getWorldBossPartLabel(zoneKey, k)}${partSuffix(k)}：${Math.round(hpOf(k))}${hpOf(k) <= 0 ? " ✅" : ""}`),
+      ...(zoneKey === christmas.MIDNIGHT ? ["🎁 午夜禮物雨 · 15 秒收齊 15 個禮物可打斷第一次終鳴，小心石頭。"] : []),
+      ...keys.map((k) => `${getWorldBossPartLabel(zoneKey, k)}：${Math.round(hpOf(k))}${hpOf(k) <= 0 ? " ✅" : ""}`),
       `總計：${Math.round(totalHp)}（已擊破 ${doneCount}/${keys.length}）`
     ].join("\n");
   }
@@ -161,11 +154,11 @@ async function createMonsterZonePanelMessage(monster, currentHp, participantCoun
     if (worldBossStatus.cooldownRemainingMs > 0) {
       descLines.push(`⏳ 世界BOSS 冷卻中（剩餘 ${formatRemainingTime(worldBossStatus.cooldownRemainingMs)} 再現身）`);
     } else if (worldBossStatus.battleStartedAt) {
-      descLines.push(`⚠️ 世界BOSS戰進行中（剩餘 ${formatRemainingTime(worldBossStatus.battleRemainingMs)}）`);
+      descLines.push(zoneKey === "metal_throne" ? "⚔️ 赫鋼持續共鬥中" : `⚠️ 世界BOSS戰進行中（剩餘 ${formatRemainingTime(worldBossStatus.battleRemainingMs)}）`);
     } else {
       descLines.push("✅ 世界BOSS 可挑戰");
     }
-    descLines.push("限制：開戰後 30 分鐘內未擊殺視為失敗");
+    if (zoneKey !== "metal_throne") descLines.push("限制：開戰後 30 分鐘內未擊殺視為失敗");
     const isDragonKing = zoneKey === "dragon_king_lair";
     const isHellfang = zoneKey === "hellfire_depths" || !!(worldBossPartsHp && Object.prototype.hasOwnProperty.call(worldBossPartsHp, "tail"));
     if (isDragonKing) {
@@ -182,13 +175,10 @@ async function createMonsterZonePanelMessage(monster, currentHp, participantCoun
     } else if (isHellfang) {
       descLines.push(
         "",
-        "**部位機制（五部位俱破才算贏 — 3 物 2 法，弱點會翻面）**",
-        "🎯 頭部 ・ 🦵 下軀幹 ・ 🦵 下盤（物）→ 吃「物理」傷害（法系打上去只剩 30%）",
-        "🔮 上軀幹 ・ 🐾 尾巴（法）→ 吃「法系」傷害（物理打上去只剩 30%）",
-        "🗡️ 流派判定：法杖＝法系；劍／斧／槌／匕／弓＝物理",
-        "🔁 翻面：每個部位被打掉 1/3 血時，會反過來抵禦你「用比較多的那系」10 分鐘（弱點暫時翻面、下方部位名稱會標示與倒數）→ 逼你換流派；10 分鐘後復原、之後不再翻。",
-        "💢 剩 3 要害：狼焰陷入狂亂——迴避大增、極難命中，但爪牙威力減半。",
-        "🖤 剩 1 要害：狼王收束心神、迴避與攻勢回正常；此最終核心物法皆可傷、不再翻面，然已淬成鐵石（你的傷害僅餘七成）。"
+        "**五部位共用屬性・開場火 4**",
+        "70% 獄牙三連後與 30% 血量時，轉成剋制本階段全隊有效傷害最高屬性的屬性，並重新統計。",
+        "無屬性不計，並列或沒有有效屬性傷害時維持原屬性。變換後日月相遇由狼王優先剋制，來襲傷害降低 40%。",
+        "剩 3 個部位時迴避提高、攻擊減弱。剩 1 個部位時迴避與攻擊恢復，受到的傷害降低 30%。"
       );
     } else {
       descLines.push(
@@ -277,10 +267,10 @@ async function createMonsterZonePanelMessage(monster, currentHp, participantCoun
   if (isWorldBossZone(zoneKey) && canEnter) {
     // 依實際部位渲染攻擊鈕(3 或 4 個);已破壞部位標 ✅ 並停用
     const keys = worldBossPartsHp ? worldBossPartKeysOf(worldBossPartsHp) : [];
-    const partKeys = keys.length ? keys : defaultWorldBossPartKeys(zoneKey);
+    const partKeys = isSingleBodyBoss(zoneKey) ? ["body"] : keys.length ? keys : defaultWorldBossPartKeys(zoneKey);
     const btns = partKeys.map((k) => {
       const meta = worldBossPartMeta(zoneKey, k) || { btnLabel: getWorldBossPartLabel(zoneKey, k), style: ButtonStyle.Secondary };
-      const broken = Math.max(0, Number(worldBossPartsHp?.[k] || 0)) <= 0 && worldBossPartsHp;
+      const broken = isSingleBodyBoss(zoneKey) ? hp <= 0 : worldBossPartsHp && Number(worldBossPartsHp[k] || 0) <= 0;
       return new ButtonBuilder()
         .setCustomId(`${BUTTON_IDS.enterBattle}:${k}`)
         .setLabel(broken ? `${meta.btnLabel} ✅` : meta.btnLabel)

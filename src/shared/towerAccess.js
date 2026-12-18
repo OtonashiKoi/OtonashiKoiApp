@@ -11,7 +11,7 @@ function getTowerTesterIds() {
 }
 
 function isTowerTester(discordId) {
-  return getTowerTesterIds().has(String(discordId || "").trim());
+  return !require("./towerFeature").TOWER_SEALED && getTowerTesterIds().has(String(discordId || "").trim());
 }
 
 module.exports = { TOWER_OWNER_TESTER_ID, getTowerTesterIds, isTowerTester };

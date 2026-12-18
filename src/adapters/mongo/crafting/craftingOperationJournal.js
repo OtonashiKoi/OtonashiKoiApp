@@ -63,7 +63,7 @@ async function writeCraftingLog(db, operation) {
  */
 async function recoverCraftingOperations(db, playerId) {
   const operations = await db.collection("craftingOperations")
-    .find({ playerId: String(playerId), status: { $nin: ["completed", "aborted"] } })
+    .find({ playerId: String(playerId), status: { $nin: ["completed", "aborted", "rolled"] } })
     .sort({ createdAt: 1 })
     .limit(20)
     .toArray();
@@ -121,6 +121,7 @@ async function executeStandaloneCraft({
   expectedSeasonKey,
   expectedUpdatedAt,
   nextInventory,
+  companionChange,
   safeGoldCost,
   transaction
 }) {
@@ -138,7 +139,7 @@ async function executeStandaloneCraft({
   };
   // 同一請求遇到背包 CAS 衝突後已完整退款，允許在持久鎖內重試同一 operation。
   const restarted = await db.collection("craftingOperations").replaceOne(
-    { id: operation.id, playerId: String(playerId), status: "aborted" }, operation
+    { id: operation.id, playerId: String(playerId), status: { $in: ["rolled", "aborted"] } }, operation
   );
   if (!restarted.matchedCount) await db.collection("craftingOperations").insertOne(operation);
 
@@ -173,6 +174,7 @@ async function executeStandaloneCraft({
 
     const progressFilter = {
       ...seasonState.progressFilter(playerId, expectedSeasonKey),
+      ...(companionChange?.guard || {}),
       ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt } : {})
     };
     const progressWrite = await db.collection("progress").updateOne(
@@ -180,6 +182,7 @@ async function executeStandaloneCraft({
       {
         $set: {
           inventory: slimInventoryArray(nextInventory),
+          ...(companionChange ? { ownedCompanions:companionChange.next } : {}),
           craftingAppliedOperationId: operation.id,
           updatedAt: new Date().toISOString()
         }

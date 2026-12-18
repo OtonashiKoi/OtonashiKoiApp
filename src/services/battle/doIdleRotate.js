@@ -11,6 +11,7 @@ const announceIdleRotate = (...args) => require("./battlePresentation").announce
 const { ZONE_BY_KEY } = require("../../shared/zones");
 
 async function _doIdleRotate(sc, zoneKey) {
+  if (zoneKey === "metal_throne") return; // Persistent co-op resets only on wipe or kill.
   if (ZONE_BY_KEY[zoneKey]?.enabled === false) return;
   try {
     if (process.env.DISABLE_AUTO_ROTATE === '1') {

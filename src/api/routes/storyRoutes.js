@@ -59,6 +59,25 @@ function createStoryRoutes(serviceContext, discordClient) {
     } catch (error) { next(error); }
   });
 
+  const villageEgret = require("../../services/story/villageEgret");
+  router.get("/api/story/companion-access", requireAuth, async (req, res, next) => {
+    try {
+      const progress = await storyService.storyRepository.villageEventProgress(req.playerRecord.discordId);
+      res.json(ok({ unlocked: Boolean(progress?.ownedCompanions?.roster?.length) }));
+    } catch (error) { next(error); }
+  });
+  router.get("/api/story/village-event", requireAuth, async (req, res, next) => {
+    try {
+      if (!serviceContext.companionService) return res.json(ok(null));
+      const [chapter, progress] = await Promise.all([
+        storyService.storyRepository.findChapterById(villageEgret.chapterId),
+        storyService.storyRepository.villageEventProgress(req.playerRecord.discordId)
+      ]);
+      res.json(ok(chapter && chapter.enabled !== false && villageEgret.eligible(progress)
+        ? { id: chapter.id, title: chapter.title, completed: Boolean(progress.ownedCompanions?.villageEgretCompleted) } : null));
+    } catch (error) { next(error); }
+  });
+
   // 登入時預抓：回傳劇情會用到的背景/CG 圖 + BGM 曲目 key，前端背景預先下載
   router.get("/api/story/preload", requireAuth, async (req, res, next) => {
     try {
@@ -75,6 +94,7 @@ function createStoryRoutes(serviceContext, discordClient) {
   router.get("/api/story/chapters/:id", requireAuth, async (req, res, next) => {
     try {
       const { discordId, displayName } = req.playerRecord;
+      if (req.params.id === villageEgret.chapterId && !serviceContext.companionService) return res.status(404).json(fail("NOT_FOUND", "活動未開放。"));
       const avatarUrl = await playerAvatarUrl(discordId);
       const chapter = await storyService.getChapterForPlayer(discordId, req.params.id, {
         name: displayName || null,
@@ -87,7 +107,7 @@ function createStoryRoutes(serviceContext, discordClient) {
   router.post("/api/story/chapters/:id/complete", requireAuth, async (req, res, next) => {
     try {
       const result = await storyService.completeChapter(req.playerRecord.discordId, req.params.id, {
-        skipped: req.body?.skipped === true
+        skipped: req.body?.skipped === true, path: req.body?.path, companionService: serviceContext.companionService
       });
       res.json(ok(result, "story chapter completed"));
     } catch (error) { next(error); }
@@ -115,7 +135,7 @@ function createStoryRoutes(serviceContext, discordClient) {
       const _wd = require("../../shared/windDirection");
       const windDirectionOn = _wd.hasEffect(equipped);
       const windDirectionBefore = windDirectionOn ? _wd.read(progress) : 0;
-      const pStats = calcPlayerStats(attrs, equipped, progress?.activeEffects || [], progress?.inventory || [], { pkRating: progress?.pkRating, petStat: require("../../shared/petDex").statBonusOf(progress?.petDex) });
+      const pStats = calcPlayerStats(attrs, equipped, progress?.activeEffects || [], progress?.inventory || [], { pkRating: progress?.pkRating, ...require("../../shared/petFamilyBonuses").petCombatOptions(progress) });
 
       const result = runCombatLoop(pStats, monster.calc, monster.name, monster.calc.maxHp, battleNode.maxRounds || undefined, {
         // 劇情戰鬥固定攻擊姿態（無姿態系統的職業回 null，不受影響）
@@ -207,6 +227,11 @@ function createStoryRoutes(serviceContext, discordClient) {
       return;
     }
     next();
+  });
+
+  router.get("/admin/story/companions", (_req, res) => {
+    const { CATALOG } = require("../../shared/ownedCompanions");
+    res.json(ok(CATALOG.map(({ key, name }) => ({ key, name })), "companions listed"));
   });
 
   router.get("/admin/story/chapters", async (req, res, next) => {

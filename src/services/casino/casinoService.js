@@ -47,6 +47,7 @@ class CasinoService {
     this.townChatAnnouncer = townChatAnnouncer;
 
     this._tickTimer = null;
+    this.vegas = new (require("./vegasTable").VegasTable)({ rewardService, walletRepository });
     this._listeners = new Set();    // 面板更新訂閱者
   }
 
@@ -111,7 +112,13 @@ class CasinoService {
     this._notify("round:open", { round });
   }
 
-  async _tick() { return withPlayerProgressLock("casino:actions", () => this._tickImpl()); }
+  async _tick() {
+    if (!this._vegasSync) {
+      this._vegasSync = this.vegas.sync().catch(error => console.warn("[vegas] 結算稍後重試", error.message))
+        .finally(() => { this._vegasSync = null; });
+    }
+    return withPlayerProgressLock("casino:actions", () => this._tickImpl());
+  }
   async _tickImpl() {
     const state = await this.casinoRepository.getState();
     const cur = state?.currentRound;

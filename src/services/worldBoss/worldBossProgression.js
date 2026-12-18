@@ -2,7 +2,7 @@
 
 // 第一隻大史王沒有前置；活動王公開前仍受私測白名單限制。
 const PREREQUISITES = Object.freeze({
-  dragon_king: "default", hellfang_king: "dragon_king", steel_crown: "hellfang_king",
+  dragon_king: "default", hellfang_king: "dragon_king", steel_crown: null,
   island_turtle: null, northwind_hutao: null, mantou_rabbit: null,
 });
 const BOSS_NAMES = Object.freeze({

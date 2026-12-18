@@ -204,7 +204,7 @@ function buildT2MechanicLines(lib) {
     out.push(`・血祭（戰鬥畫面按鈕）：開場自傷最大 HP 的 ${branch.sacrifice.hpCostPct}%，換整場攻擊力 +${branch.sacrifice.atkUpPct}%`);
   }
   if (branch.gauge) {
-    out.push(`・戰意集氣（被動）：每打完一場 +1 格，集滿 ${branch.gauge.max} 格的下一戰爆擊率 +${branch.gauge.critRateBonus}，之後歸零重集`);
+    out.push(`・戰意集氣（被動）：命中 ${branch.gauge.chargeRounds} 回合集滿 ${branch.gauge.max} 格，接下來 ${branch.gauge.burstRounds} 個命中回合爆擊率 +${branch.gauge.critRateBonus}%。連擊只算一回合，進度跨場保留`);
   }
 
   // 日之精靈（聖靈師）

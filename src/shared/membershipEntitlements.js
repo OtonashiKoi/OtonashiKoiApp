@@ -1,6 +1,8 @@
 "use strict";
 
 const CHARACTER_SLOTS = Object.freeze([1, 2, 3]);
+const LIVE_FISH_SLOT = 4;
+const PLAYABLE_SLOTS = Object.freeze([...CHARACTER_SLOTS, LIVE_FISH_SLOT]);
 const EQUIP_PRESET_KEYS = Object.freeze(["A", "B", "C", "D", "E", "F", "G"]);
 const TIER_ORDER = Object.freeze(["E", "D", "C", "B", "A", "S", "SS"]);
 const TIER_LABELS = Object.freeze({
@@ -101,7 +103,7 @@ function presetLockReason(preset) {
 }
 
 module.exports = {
-  CHARACTER_SLOTS,
+  CHARACTER_SLOTS, LIVE_FISH_SLOT, PLAYABLE_SLOTS,
   EQUIP_PRESET_KEYS,
   TIER_ORDER,
   TIER_LABELS,

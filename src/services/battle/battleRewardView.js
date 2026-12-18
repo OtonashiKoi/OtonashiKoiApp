@@ -8,6 +8,7 @@ function toWebDrop(o) {
     uuid: o.uuid,
     itemId: o.itemId,
     name: o.itemName,
+    stackCount: Math.max(1, Math.trunc(Number(o.stackCount) || 1)),
     image: o.imageThumbnailUrl || o.imageUrl || null,
     imageUrl: o.imageUrl || null,
     tier: o.tier || null,

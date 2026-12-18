@@ -1,5 +1,6 @@
 "use strict";
 
+const { randomInt } = require("node:crypto");
 const { getMongoDb, withMongoTransaction, supportsMongoTransactions } = require("../createMongoClient");
 const { slimInventoryArray } = require("../../../shared/inventoryStorage");
 const seasonState = require("../../../services/access/seasonStateStore");
@@ -11,7 +12,7 @@ const {
   executeStandaloneCraft
 } = require("./craftingOperationJournal");
 
-function createCraftingRepository({ emitRealtimeInvalidate = () => {} } = {}) {
+function createCraftingRepository({ emitRealtimeInvalidate = () => {}, rollPercent = () => randomInt(100) } = {}) {
   return {
     async recoverPlayerOperations(playerId) {
       const db = await getMongoDb();
@@ -20,9 +21,45 @@ function createCraftingRepository({ emitRealtimeInvalidate = () => {} } = {}) {
       try { await recoverCraftingOperations(db, playerId); }
       finally { await releaseCraftingLock(db, playerId, token); }
     },
+    async winterPotionProgress(playerId, seasonKey) {
+      // Count only committed receipts, including the actual yield of great successes.
+      const db = await getMongoDb();
+      const heal = "3eb1d302-3d04-40a5-8335-1f9ed844dc27";
+      const revive = ["12bfb110-6489-4784-8537-f3f496759f8f", "c4794326-ced1-4efe-983d-17c14ee2f2f8"];
+      const rows = await db.collection("craftingTransactions").aggregate([
+        { $match: { playerId: String(playerId), seasonKey, testOnly: { $ne: true } } },
+        { $unwind: "$outputs" },
+        { $match: { "outputs.itemId": { $in: [heal, ...revive] } } },
+        { $group: { _id: { $cond: [{ $eq: ["$outputs.itemId", heal] }, "heal", "revive"] }, count: { $sum: "$outputs.quantity" } } },
+      ]).toArray();
+      return Object.fromEntries(rows.map(row => [row._id, row.count]));
+    },
     async findPlayerTransaction(playerId, id) {
       const db = await getMongoDb();
       return db.collection("craftingTransactions").findOne({ id, playerId: String(playerId) });
+    },
+    async reserveCraftOutcome({ playerId, id, seasonKey, recipeId, quantity }, chancePct) {
+      const db = await getMongoDb(), operations = db.collection("craftingOperations");
+      const filter = { playerId: String(playerId), id };
+      let order = await operations.findOne(filter, { projection: { transaction: 1 } });
+      if (!order) {
+        // This reservation moves no resources. Keep it across CAS retries, refunds
+        // and process restarts so the same confirmation always has the same roll.
+        const transaction = { seasonKey, recipeId, quantity, greatSuccess: rollPercent() < chancePct };
+        try {
+          order = await operations.findOneAndUpdate(filter, { $setOnInsert: {
+            ...filter, status: "rolled", transaction, createdAt: new Date().toISOString(),
+          } }, { upsert: true, returnDocument: "after", projection: { transaction: 1 } });
+        } catch (error) {
+          if (error.code !== 11000) throw error;
+          order = await operations.findOne(filter, { projection: { transaction: 1 } });
+        }
+      }
+      const saved = order?.transaction;
+      if (saved?.seasonKey !== seasonKey || saved?.recipeId !== recipeId || saved?.quantity !== quantity) {
+        throw Object.assign(new Error("同一合成請求的內容不一致。"), { code: "CRAFTING_REQUEST_CONFLICT", status: 409 });
+      }
+      return saved.greatSuccess === true;
     },
     async listAccessible(discordId) {
       const db = await getMongoDb();
@@ -66,6 +103,7 @@ function createCraftingRepository({ emitRealtimeInvalidate = () => {} } = {}) {
       expectedSeasonKey,
       expectedUpdatedAt,
       nextInventory,
+      companionChange,
       goldCost,
       transaction
     }) {
@@ -95,11 +133,12 @@ function createCraftingRepository({ emitRealtimeInvalidate = () => {} } = {}) {
           result = await withMongoTransaction(async (txDb, session) => {
             const progressFilter = {
               ...seasonState.progressFilter(playerId, expectedSeasonKey),
+              ...(companionChange?.guard || {}),
               ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt } : {})
             };
             const progressWrite = await txDb.collection("progress").updateOne(
               progressFilter,
-              { $set: { inventory: slimInventoryArray(nextInventory), updatedAt: now } },
+              { $set: { inventory: slimInventoryArray(nextInventory), ...(companionChange ? { ownedCompanions: companionChange.next } : {}), updatedAt: now } },
               { session }
             );
             if (progressWrite.matchedCount === 0) return { ok: false, reason: "progress_conflict" };
@@ -123,6 +162,9 @@ function createCraftingRepository({ emitRealtimeInvalidate = () => {} } = {}) {
               { ...transaction, playerId, goldCost: safeGoldCost, createdAt: now },
               { session }
             );
+            await txDb.collection("craftingOperations").updateOne(
+              { id: transaction.id, playerId: String(playerId), status: "rolled" },
+              { $set: { status: "completed", completedAt: now } }, { session });
             return { ok: true, wallet };
           });
         } else {
@@ -132,6 +174,7 @@ function createCraftingRepository({ emitRealtimeInvalidate = () => {} } = {}) {
             expectedSeasonKey,
             expectedUpdatedAt,
             nextInventory,
+            companionChange,
             safeGoldCost,
             transaction
           });

@@ -1,3 +1,6 @@
+const gifts = require("../../shared/christmasGifts");
+const { buildEnhanceGemEntry } = require("../../shared/inventoryStacking");
+const bossWeapons = require('../../shared/bossCompanionWeapons');
 const { isUnavailableEquipment, assertEquipmentAvailable } = require("../../shared/equipmentAvailability");
 const { isEquipmentLevelAllowed, assertEquipmentLevel } = require("../../shared/equipmentLevel");
 const { ANCHORS_ENABLED } = require("../../shared/anchorFeature");
@@ -9,6 +12,7 @@ const { MAX_ENHANCE_LEVEL } = require("../../shared/enhanceConfig");
 const { withPlayerProgressLock } = require("../progress/progressLocks");
 const { isChestCard, hasObtainedChestItem, recordChestItem } = require("../../shared/chestAnnouncement");
 const crypto = require("crypto");
+const { PACK_ID: STARTER_PACK, NPC_CHANCES } = require("../../shared/starterPack");
 
 // 各 tier 裝備販售價格
 const TIER_SELL_PRICE = { D: 200, C: 500, B: 1000, A: 10000, S: 15000 };
@@ -139,9 +143,9 @@ class ShopService {
     return jobEq;
   }
 
-  async _saveProgressWithFallback(progress, prevUpdatedAt) {
+  async _saveProgressWithFallback(progress, prevUpdatedAt, giftReceipt) {
     if (typeof this.progressRepository?.saveIfUnchanged === "function") {
-      return this.progressRepository.saveIfUnchanged(progress, prevUpdatedAt);
+      return this.progressRepository.saveIfUnchanged(progress, prevUpdatedAt, giftReceipt);
     }
 
     if (typeof this.progressRepository?.save === "function") {
@@ -352,7 +356,7 @@ class ShopService {
 
   async listItems({ includeDisabled = false } = {}) {
     const items = await this.shopRepository.findAll();
-    return includeDisabled ? items : items.filter((i) => i.enabled && !isUnavailableEquipment(i));
+    return includeDisabled ? items : items.filter((i) => i.enabled && i.itemLibraryId !== STARTER_PACK && !isUnavailableEquipment(i));
   }
 
   async getItemById(id) {
@@ -495,9 +499,13 @@ class ShopService {
     if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 999) throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "購買數量必須是 1～999 的整數", 400);
 
     const item = await this.getItemById(itemId);
+    if (item.itemLibraryId === STARTER_PACK) throw new AppError(ERROR_CODES.SHOP_ITEM_DISABLED, "新手卡包已移至星願召喚。", 409);
     assertEquipmentAvailable(item);
     const { player } = await this.playerService.ensurePlayer(discordId, displayName);
-    await this.assertLinkedStreamAccount(player, discordId);
+    const guest = require("../access/guestAccount");
+    if (guest.isGuestId(discordId)) {
+      if (item.currency !== "gold" || item.price <= 0 || item.allowedTiers?.length || this._normalizeClaimLimit(item.claimLimit) === "once_per_player") throw guest.memberRequired();
+    } else if (item.itemLibraryId !== require("../../shared/seasonPotions").SMALL) await this.assertLinkedStreamAccount(player, discordId);
     let libraryItem = null;
     let effectiveTier = item.tier || null;
     if (!effectiveTier && item.itemLibraryId && this.itemRepository) {
@@ -515,19 +523,12 @@ class ShopService {
     if (!item.enabled) throw new AppError(ERROR_CODES.SHOP_ITEM_DISABLED, "此商品目前已下架", 400);
 
     const allowedTiers = item.allowedTiers || [];
-    if (allowedTiers.length > 0 && this.playerTierService) {
-      const playerHighestTier = await this.playerTierService.resolveHighestTier(memberRoleIds);
-      const canBuy = allowedTiers.includes(playerHighestTier ?? "");
-      if (!canBuy) throw new AppError(ERROR_CODES.FORBIDDEN, "你目前的等級無法購買此商品", 403);
-
-      const hasVerifiedSupport = await this._hasVerifiedSupportForPlayer(player, discordId);
-      if (playerHighestTier && !hasVerifiedSupport) {
-        throw new AppError(
-          ERROR_CODES.FORBIDDEN,
-          "你的綁定來源目前未偵測到會員 / 訂閱者身分，無法購買此位階限定商品",
-          403
-        );
-      }
+    if (allowedTiers.length) {
+      const membership = require("./membership");
+      const roles = typeof memberRoleIds === "function" ? await memberRoleIds(discordId) : memberRoleIds;
+      if (!Array.isArray(roles) || !this.playerTierService) throw new AppError(ERROR_CODES.FORBIDDEN, membership.unavailable, 503);
+      const tier = await this.playerTierService.resolveHighestTier(roles);
+      if (!membership.canBuyTier(tier, allowedTiers)) throw new AppError(ERROR_CODES.FORBIDDEN, "目前的 Discord 身分組不符合這項商品的資格。", 403);
     }
 
     const claimLimit = this._normalizeClaimLimit(item.claimLimit);
@@ -695,6 +696,32 @@ class ShopService {
     });
   }
 
+  async settleGiftGold(playerId, receipt) {
+    await this.rewardService.grantCurrency({ discordId: playerId, currencyType: "gold", amount: 2000,
+      source: CURRENCY_SOURCES.ITEM_USE, sourceRef: "christmas-gift:" + receipt.id, operator: "shop:christmas-gift", expectedSeasonKey: receipt.seasonKey });
+    await this.progressRepository.clearGiftGold(playerId, receipt.id);
+  }
+
+  scheduleGiftGoldRecovery() {
+    if (this.giftRecoveryTimer) return;
+    this.giftRecoveryTimer = setTimeout(() => {
+      this.giftRecoveryTimer = null;
+      this.recoverGiftGold().catch(error => {
+        console.error("[ChristmasGiftRecovery]", error.message);
+        this.scheduleGiftGoldRecovery();
+      });
+    }, 60000);
+    this.giftRecoveryTimer.unref();
+  }
+
+  async recoverGiftGold() {
+    for (const player of await this.progressRepository.pendingGiftGold()) {
+      for (const [id, seasonKey] of Object.entries(player.christmasGiftGold || {})) {
+        await this.settleGiftGold(player.playerId, { id, seasonKey });
+      }
+    }
+  }
+
   async useItem(discordId, entryUuid, displayName) {
     const ATTR_KEYS = ["str", "agi", "vit", "int", "dex", "luk"];
     const ENHANCE_GEM_IDS = new Set([
@@ -713,10 +740,13 @@ class ShopService {
     let savedChestReward = null;
     let savedStatChange = null; // 屬性重製 / 等級下降 → 供網頁彈窗顯示數值變化
     let casSuccess = false;
+    let pendingGold = null;
 
     // CAS 重試：避免與 grantExp、其他 progress 寫入衝突
     await withPlayerProgressLock(discordId, async () => {
       // 世界王寶箱：抽中的獎勵只擲一次，CAS 重試時沿用同一結果（避免重試重抽不公平）
+      let giftRoll;
+      const receiptId = crypto.randomUUID();
       let chestRolledEntry = undefined;
       let chestRewardInfo = null;
       for (let attempt = 0; attempt < CAS_MAX_RETRIES; attempt++) {
@@ -726,7 +756,10 @@ class ShopService {
       const idx = (progress.inventory || []).findIndex((e) => this._matchesInventoryEntryRef(e, entryUuid));
       if (idx === -1) throw new AppError(ERROR_CODES.ITEM_NOT_FOUND, "背包中找不到此物品", 404);
 
-      const entry = progress.inventory[idx];
+      const stored = progress.inventory[idx];
+      const canonical = [gifts.gift, gifts.cocoa].find(item => item.id === stored.itemId);
+      const entry = canonical ? { ...stored, itemType: canonical.itemType, itemName: canonical.name, itemEffect: canonical.effect, useEffects: canonical.useEffects || [] } : stored;
+      let giftReceipt;
       assertEquipmentAvailable(entry);
       const itemType = entry.itemType || "consumable";
 
@@ -737,6 +770,11 @@ class ShopService {
         throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "降等藥水已移除，無法使用。", 400);
       }
 
+      const christmas = require("../../shared/christmasBosses");
+      if (christmas.materialIds.includes(entry.itemId)) {
+        throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "請到鍊金工房使用聖誕素材。", 400);
+      }
+      require("../../shared/summonTickets").assertUsableOutsideSummon(entry.itemId);
       if (ENHANCE_GEM_IDS.has(entry.itemId)) {
         throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "強化寶石只能用於強化裝備，無法直接使用", 400);
       }
@@ -800,6 +838,24 @@ class ShopService {
         next.allocatedAttrs = {};
         const attrLine = ATTR_KEYS.map(k => `${k.toUpperCase()}:${newAttrs[k]}`).join(" ");
         effectDesc = `🔮 屬性全部重洗！隨機成長已重骰${allocSum > 0 ? `、自主配點 ${allocSum} 點已退回可重新分配` : ""}。新屬性：${attrLine}`;
+      } else if (effect.type === "open_christmas_gift" && entry.itemId === gifts.gift.id) {
+        giftRoll ??= Math.random();
+        const prize = gifts.draw(gifts.hasCard(progress), giftRoll);
+        let item = null;
+        if (prize.id === "gold") {
+          giftReceipt = { gold: receiptId };
+        } else {
+          item = await this.itemRepository.findById(prize.id);
+          if (!item) throw new AppError(ERROR_CODES.ITEM_NOT_FOUND, "獎品未就緒，禮物箱已保留。", 503);
+          next.inventory.push(buildEnhanceGemEntry(item, prize.quantity));
+          if (prize.id === gifts.card.id) giftReceipt = { card: true };
+        }
+        const label = (item?.name || prize.name) + (prize.quantity > 1 ? " ×" + prize.quantity : "");
+        chestRewardInfo = { chestName: entry.itemName, rewardItemId: prize.id, rewardItemName: label,
+          rewardQuantity: prize.quantity, rewardImage: item?.imageUrl || null, rewardTier: item?.tier || null, isCard: prize.id === gifts.card.id };
+        effectDesc = "打開聖誕禮物箱，獲得" + label + (giftReceipt?.card ? "，已放入收藏品。" : "！");
+      } else if (entry.itemId === gifts.cocoa.id) {
+        effectDesc = gifts.cocoa.description;
       } else if (effect.type === "open_world_boss_chest") {
         // 世界王寶箱：依該世界王掉落率比重，隨機獲得一份掉落物（與該王即時掉落表同步）
         if (chestRolledEntry === undefined) {
@@ -827,18 +883,17 @@ class ShopService {
             chestRolledEntry = rolled.entry;
             chestRewardInfo = {
               chestName: entry.itemName,
-              rewardItemName: rolled.entry.itemName,
+              rewardItemName: rolled.entry.itemName + (rolled.entry.stackCount>1?` ×${rolled.entry.stackCount}`:""),
               rewardItemId: rolled.entry.itemId || null,
               rewardImage: rolled.entry.imageUrl || rolled.entry.imageThumbnailUrl || null,
-              rewardTier: rolled.entry.tier || null,
+              rewardTier: rolled.entry.tier || null, rewardQuantity: rolled.entry.stackCount || 1,
               bossName: effect.bossName || "世界王",
               isCard: isChestCard(rolled.entry),
             };
           }
+          require("../enchant/enchantService").rollForDrop(chestRolledEntry);
         }
         const chestEntryToAdd = { ...chestRolledEntry };
-        // 獲得瞬間骰附魔（僅裝備、且尚未有附魔時）
-        try { require("../enchant/enchantService").rollForEntry(chestEntryToAdd); } catch (_) { /* noop */ }
         next.inventory.push(chestEntryToAdd);
         effectDesc = `🎁 開啟 **${entry.itemName}**，獲得 **${chestRewardInfo.rewardItemName}**！`;
       } else if (effect.type === "open_random_weapon") {
@@ -889,7 +944,7 @@ class ShopService {
         effectDesc = `🎁 開啟 **${entry.itemName}**，獲得 **${chestRewardInfo.rewardItemName}**！`;
       }
 
-      if (chestRewardInfo) {
+      if (chestRewardInfo) { chestRewardInfo.sourceEffectType = effect.type;
         chestRewardInfo.isFirstAcquisition = Boolean(chestRewardInfo.rewardItemId)
           && !hasObtainedChestItem(progress, chestRewardInfo.rewardItemId);
         recordChestItem(next, progress, chestRewardInfo.rewardItemId);
@@ -913,8 +968,9 @@ class ShopService {
 
       next.updatedAt = new Date().toISOString();
 
-      const saved = await this._saveProgressWithFallback(next, progress.updatedAt);
+      const saved = await this._saveProgressWithFallback(next, progress.updatedAt, giftReceipt);
       if (saved) {
+        if (giftReceipt?.gold) pendingGold = { id: giftReceipt.gold, seasonKey: progress.seasonKey };
         savedEntry = entry;
         savedEffect = effect;
         savedUseEffects = useEffects;
@@ -945,6 +1001,15 @@ class ShopService {
       throw new AppError(ERROR_CODES.INTERNAL_ERROR, `useItem CAS failed after ${CAS_MAX_RETRIES} retries for ${discordId}`, 500);
     }
 
+    if (pendingGold) {
+      try { await this.settleGiftGold(discordId, pendingGold); }
+      catch (error) {
+        console.error("[ChristmasGiftGold]", error.message);
+        this.scheduleGiftGoldRecovery();
+        savedEffectDesc += " 金幣入帳確認中。";
+      }
+    }
+
     // 開箱/開包 → 個人小鈴鐺通知（進通知中心；每次開箱都有，不論階級）
     if (savedChestReward && savedChestReward.rewardItemName) {
       try {
@@ -964,7 +1029,7 @@ class ShopService {
     }
 
     // 記憶錨定卡包：抽到「卡片」且 B 級以上(S/A/B) → 全服廣播；C/D 卡與 C/D 裝備只留個人獲得紀錄，不廣播。
-    if (savedChestReward && savedChestReward.isCard
+    if (savedEffect?.type === "open_anchor_pack" && savedChestReward && savedChestReward.isCard
       && ["S", "A", "B"].includes(String(savedChestReward.rewardTier || "").toUpperCase())) {
       try {
         const tc = require("../../shared/announceTownChat");
@@ -1173,16 +1238,10 @@ class ShopService {
   }
 
   async _rollWorldBossChest(monsterId) {
-    const { getMongoDb } = require("../../adapters/mongo/createMongoClient");
+    const { getMongoDb } = require("../../adapters/mongo/createMongoClient"), { rollDropQuantity } = require("../battle/dropQuantity");
     const db = await getMongoDb();
     const mon = await db.collection("monsters").findOne({ id: monsterId });
-    // 與實戰共用掉落表（含王卡）；舊 chestDrops 不再縮減寶箱獎池。
-    const chestPool = await require("../battle/battleRewardRules").buildMonsterDropPool(this, mon);
-    const rawDrops = Array.isArray(chestPool)
-      ? chestPool.filter((d) => d && d.itemId && (Number(d.chance) > 0) && !isUnavailableEquipment(d.itemId))
-      : [];
-    const candidates = await Promise.all(rawDrops.map(async (drop) => ({ drop, item: await this.itemRepository.findById(drop.itemId).catch(() => null) })));
-    const drops = candidates.filter(({ item }) => item && !isUnavailableEquipment(item)).map(({ drop }) => drop);
+    const drops = await require('../battle/worldBossChestWeights').buildWorldBossChestPool(this,mon);
     if (!drops.length) return null;
 
     const total = drops.reduce((s, d) => s + (Number(d.chance) || 0), 0);
@@ -1194,7 +1253,7 @@ class ShopService {
     }
 
     const item = await this.itemRepository.findById(picked.itemId).catch(() => null);
-    if (isUnavailableEquipment(item)) return null;
+    if (!item || isUnavailableEquipment(item)) return null;
     const equipStats = item?.equipStats ? { ...item.equipStats } : {};
     const entry = {
       uuid: crypto.randomUUID(),
@@ -1215,7 +1274,7 @@ class ShopService {
       atkStat: item?.atkStat || null,
       tier: item?.tier || null,
       monsterCardSkill: item?.monsterCardSkill || null,
-      enhanceLevel: 0,
+      enhanceLevel: 0, stackCount: rollDropQuantity(picked, item),
       source: "world_boss_chest",
       sourceRef: monsterId,
       purchasedAt: new Date().toISOString(),
@@ -1234,7 +1293,7 @@ class ShopService {
     const { getMongoDb } = require("../../adapters/mongo/createMongoClient");
     const db = await getMongoDb();
     const weapons = await db.collection("items")
-      .find({ itemType: "equipment", tier, weaponType: { $ne: null } })
+      .find({ itemType: "equipment", tier, weaponType: { $ne: null }, companionOnly: { $exists: false } })
       .toArray();
     if (!weapons.length) return null;
     const item = weapons[Math.floor(Math.random() * weapons.length)];
@@ -1306,14 +1365,7 @@ class ShopService {
     const { getMongoDb } = require("../../adapters/mongo/createMongoClient");
     const db = await getMongoDb();
     const TABLE = [
-      { kind: "card", id: "npc-card-npc-ch1-examiner",   w: 10 },  // A 1.0%
-      { kind: "card", id: "npc-card-npc-player-sister",  w: 40 },  // B 4.0%
-      { kind: "card", id: "npc-card-npc-ikea-koi",       w: 40 },  // B 4.0%
-      { kind: "card", id: "npc-card-npc-ch1-registrar",  w: 80 },  // C 8.0%
-      { kind: "card", id: "npc-card-npc-ch1-student",    w: 90 },  // D 9.0%
-      { kind: "card", id: "npc-card-npc-ch1-passerby-a", w: 90 },  // D 9.0%
-      { kind: "card", id: "npc-card-npc-ch1-passerby-b", w: 90 },  // D 9.0%
-      { kind: "card", id: "npc-card-npc-ch1-staff",      w: 90 },  // D 9.0%
+      ...Object.entries(NPC_CHANCES).map(([id, chance]) => ({ kind: "card", id, w: chance * 10 })),
       { kind: "equip", tier: "C", w: 170 },                        // C 階裝備 17.0%
       { kind: "equip", tier: "D", w: 300 },                        // D 階裝備 30.0%
     ];
@@ -1389,6 +1441,7 @@ class ShopService {
 
     const refEntry = this._findInventoryEntryForAction(progress, entryUuid);
     if (!refEntry) throw new AppError(ERROR_CODES.ITEM_NOT_FOUND, "背包中找不到此物品", 404);
+    if (refEntry.itemId === gifts.card.id) throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "紀念明信片為帳號收藏。", 400);
     if (refEntry.itemType === "job_badge" || refEntry.equipSlot === "job_eq") {
       throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "職業徽章不可販售", 400);
     }
@@ -1596,6 +1649,9 @@ class ShopService {
         throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "只有裝備可以鎖定", 400);
       }
       const next = (want === null || want === undefined) ? !entry.locked : Boolean(want);
+      if (!next && progress.firstAdventure?.stage === "inventory" && progress.firstAdventure.swordUuid === entry.uuid) {
+        throw new AppError(ERROR_CODES.PRECONDITION_FAILED, "完成新手村教學後即可解除木劍鎖定。", 409);
+      }
       if (equippedSlot) progress.equipment[equippedSlot] = { ...entry, locked: next };
       else progress.inventory[idx] = { ...entry, locked: next };
       progress.updatedAt = new Date().toISOString();
@@ -1900,6 +1956,7 @@ class ShopService {
     const libItem = entry.itemId && this.itemRepository ? await this.itemRepository.findById(entry.itemId) : null;
     if (libItem) entry = { ...entry, tier: libItem.tier ?? entry.tier, equipSlot: libItem.equipSlot || entry.equipSlot };
     assertEquipmentAvailable(entry);
+    if (bossWeapons.byItem.has(entry.itemId)) throw new AppError(ERROR_CODES.INVALID_ARGUMENT, '世界王專武請從夥伴的交付頁裝備。', 409);
     assertEquipmentLevel(entry, progress.level);
     if (entry.itemType !== "equipment" && entry.itemType !== "job_badge" && entry.itemType !== "monster_card") {
       throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "此物品不是裝備", 400);
@@ -2074,6 +2131,7 @@ class ShopService {
 
       const candidates = hydratedRecords.filter(({ entry }) => (
         entry
+        && !bossWeapons.byItem.has(entry.itemId)
         && !isUnavailableEquipment(entry)
         && isEquipmentLevelAllowed(entry, progress.level)
         && entry.itemType === "equipment"
@@ -2246,7 +2304,7 @@ class ShopService {
       const candidate = inventory[invIdx];
       const libItem = candidate.itemId && this.itemRepository ? await this.itemRepository.findById(candidate.itemId) : null;
       const equipRules = libItem ? { ...candidate, tier: libItem.tier ?? candidate.tier, equipSlot: libItem.equipSlot || candidate.equipSlot } : candidate;
-      if (isUnavailableEquipment(equipRules, slot) || !isEquipmentLevelAllowed(equipRules, progress.level, slot)) continue;
+      if (bossWeapons.byItem.has(candidate.itemId) || isUnavailableEquipment(equipRules, slot) || !isEquipmentLevelAllowed(equipRules, progress.level, slot)) continue;
       progress.equipment[slot] = inventory.splice(invIdx, 1)[0];
     }
 

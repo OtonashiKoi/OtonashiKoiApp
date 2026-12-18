@@ -28,16 +28,27 @@ async function ensureStreamBindingDiscordPlatformUniqueIndex(db) {
 
 async function ensureIndexes(db) {
   if (indexReady) return;
+  await require("./createDivinationRepository").ensureDivinationIndexes(db);
 
   try {
     await Promise.all([
+      ...["raffle","queue","poll"].map(kind => db.collection("liveFishCoinWallets").createIndex({["activities."+kind+".round"]:1},{sparse:true})),
+      db.collection("liveFishCoinWallets").createIndex({"activities.billboard.endsAt":1},{sparse:true}),
+      db.collection("liveFishCoinWallets").createIndex({"ticketOrders.slot":1},{unique:true,sparse:true}),
+      db.collection("liveFishCoinWallets").createIndex({"ticketOrders.pending":1},{sparse:true}),
+      db.collection("liveFishCoinWins").createIndex({recipients:1}),
+      db.collection("liveFishCoinSessions").createIndex({expiresAt:1},{expireAfterSeconds:0}),
+      db.collection("liveFishCoinSessions").createIndex({code:1},{unique:true,partialFilterExpression:{code:{$type:"string"}}}),
       db.collection("normalLiveSettlements").createIndex({status:1,zone:1,createdAt:1}),
       db.collection("normalLiveRewardReceipts").createIndex({playerId:1,seasonKey:1,id:1}),
       db.collection("progressReceipts").createIndex({playerId:1,seasonKey:1,field:1}),
       db.collection("questOperationReceipts").createIndex({discordId:1,cadence:1,periodKey:1}),
       db.collection("partyTowerRooms").createIndex({ activePlayers: 1 }, { unique: true, partialFilterExpression: { active: true } }),
       db.collection("partyTowerRooms").createIndex({ active: 1, status: 1, nextAt: 1 }),
+      db.collection("vegasRounds").createIndex({ settled: 1, _id: 1 }),
+      db.collection("vegasWagers").createIndex({ roundId: 1, status: 1, discordId: 1 }),
       // 玩家和錢包（保持不變）
+      db.collection("guestDiscordIntents").createIndex({expiresAt:1},{expireAfterSeconds:0}),
       db.collection("players").createIndex({ discordId: 1 }, { unique: true }),
       db.collection("wallets").createIndex({ playerId: 1 }, { unique: true }),
       db.collection("streamAccountBindings").createIndex({ platform: 1, platformUserId: 1 }, { unique: true }),
@@ -48,9 +59,15 @@ async function ensureIndexes(db) {
       db.collection("progress").createIndex({ level: 1, updatedAt: -1 }),
       db.collection("progress").createIndex({ updatedAt: -1 }),
 
+      db.collection("summonOrders").createIndex({ playerId: 1, completedAt: -1, _id: -1 }, { partialFilterExpression: { pending: false } }),
+
+      db.collection("summonOrders").createIndex({ completedAt: -1, _id: -1 }, { partialFilterExpression: { pending: false }, name: "admin_completed_summons" }),
+
       // 交易和日誌
       db.collection("transactions").createIndex({ playerId: 1, createdAt: -1 }),
       db.collection("transactions").createIndex({ createdAt: -1 }),
+      db.collection("transactions").createIndex({ currencyType: 1, createdAt: -1, _id: -1 },
+        { partialFilterExpression: { currencyType: "diamond" }, name: "diamond_spending_time" }),
       db.collection("transactions").createIndex(
         { source: 1, sourceRef: 1 },
         {

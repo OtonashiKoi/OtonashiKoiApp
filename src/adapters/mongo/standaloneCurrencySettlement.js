@@ -52,8 +52,8 @@ function createStandaloneCurrencySettlement({ getDb, isStrict = () => false, onC
       return;
     }
     const balance = { $ifNull: [`$${currencyType}`, 0] };
-    const sameSeason = currencyType !== "gold" ? true
-      : { $eq: [{ $ifNull: ["$seasonKey", null] }, { $literal: operation.expectedSeasonKey ?? null }] };
+    const sameSeason = currencyType !== "gold" && !input.expectedSeasonKey ? true
+      : { $eq: [{ $ifNull: ["$seasonKey", null] }, { $literal: input.expectedSeasonKey ?? operation.expectedSeasonKey ?? null }] };
     const allowed = { $and: [sameSeason, amount >= 0 ? true : { $gte: [balance, -amount] }] };
     const nextBalance = { $add: [balance, { $cond: [allowed, amount, 0] }] };
     const log = { _id: gate.id, ...createTransactionLog({ playerId, currencyType, amount, source, sourceRef,
@@ -63,6 +63,9 @@ function createStandaloneCurrencySettlement({ getDb, isStrict = () => false, onC
     const updated = await db.collection("wallets", DURABLE).findOneAndUpdate({ playerId,
       "_currencySettlement.id": gate.id, "_currencySettlement.token": gate.token, "_currencySettlement.resolved": false
     }, [{ $set: {
+      ...(input.purchasedBackpackSlots && { bonusBackpackSlots: { $add: [
+        { $ifNull: ["$bonusBackpackSlots", 0] }, { $cond: [allowed, input.purchasedBackpackSlots, 0] }
+      ] } }),
       [currencyType]: nextBalance, updatedAt: new Date().toISOString(),
       "_currencySettlement.resolved": true,
       "_currencySettlement.error": { $cond: [sameSeason, ERROR_CODES.INSUFFICIENT_BALANCE, "STALE_SEASON_WRITE"] },

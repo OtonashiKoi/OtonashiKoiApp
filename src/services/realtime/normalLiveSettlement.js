@@ -49,7 +49,7 @@ async function capture(sc,room,state){
     const rewardProgress=sc.progressRepository.findRewardProgressByPlayerIds?await sc.progressRepository.findRewardProgressByPlayerIds(pids):null;
     job=await sc.liveSettlementRepository.create({key,zone:room.zone,state:snapshot,monster:room.monster,discordId:first?.actorId||null,displayName:first?.actorName||null,deathAt:room.deathAt,encounterId:room.encounterId,catalog,rewardProgress});
   }
-  await handoff(sc,job);
+  if(job.status!=='complete')await handoff(sc,job);
   return job;
 }
 function settle(sc,job,onRewardsReady){

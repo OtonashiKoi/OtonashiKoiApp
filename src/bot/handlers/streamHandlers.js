@@ -315,6 +315,30 @@ async function sendDiscordDm(discordId, content) {
   }
 }
 
+// OneComme can forward one chat post through multiple subscriptions, sometimes
+// assigning different message IDs. Keep this gate local to the check-in command.
+const seenCheckinMessages = new Map();
+const recentCheckinTexts = new Map();
+function rememberCheckin(map,key,now,ttl) {
+  for (const [old,expires] of map) {
+    if (expires>now) break;
+    map.delete(old);
+  }
+  if (map.has(key)) return false;
+  map.set(key,now+ttl);
+  return true;
+}
+function acceptCheckin(comment,platform) {
+  const raw=comment.raw || {};
+  if (raw._onecommeHistory || raw._onecommeReplay ||
+      (raw._onecommeEventType && raw._onecommeEventType!=="comments")) return false;
+  if (comment.service==="external" && /^comment-\d+-\d+$/.test(comment.id) && /^user-\d+-\d+$/.test(comment.userId)) return false;
+  const account = String(comment.userId || "").replace(/^(?:yt-|youtube-|tw-|twitch-)/i,"") || comment.name;
+  const now=Date.now();
+  if (comment.id && !rememberCheckin(seenCheckinMessages,JSON.stringify([platform,account,comment.id]),now,10*60_000)) return false;
+  return rememberCheckin(recentCheckinTexts,JSON.stringify([platform,account,comment.text.trim().toLowerCase()]),now,2000);
+}
+
 /**
  * 處理打卡指令
  * 先以平台 userId 查玩家；找不到則退而求其次用 displayName，並自動綁定 userId
@@ -325,6 +349,8 @@ async function handleCheckin(comment) {
   const service = comment.service;
   const platformUserId = comment.userId || "";
   const platform = normalizePlatform(service, platformUserId);
+
+  if (!acceptCheckin(comment,platform)) return;
 
   try {
     let matched = null;
@@ -408,6 +434,9 @@ async function handleCheckin(comment) {
         platformUserId
       });
 
+      // The successful receipt survives a restart and identifies a redelivery of
+      // the original post even after the in-memory window has passed.
+      if (!result.ok && comment.id && result.last?.messageId===comment.id && result.last.platform===platform) return;
       if (result.ok) {
         const grantAmount = result.checkin.rewardDetail.amount;
         // SSE 推送打卡獎勵到 web 端通知

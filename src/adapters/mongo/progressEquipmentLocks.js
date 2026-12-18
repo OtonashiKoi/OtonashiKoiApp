@@ -30,9 +30,21 @@ function reconcileEquipmentLocks(next, current, baseline) {
       }])
     )
   };
+  const transferred = new Set(current.ownedCompanions?.transferred || []);
+  // Permanent ownership tombstones also reject stale unequip/preset restores after discard.
+  if (ownedEntries(next).some(item => transferred.has(item.uuid)))
+    throw new AppError('COMPANION_OWNERSHIP_CHANGED', '裝備已永久交付給夥伴，請重新整理後操作。', 409);
   const currentLocks = lockSnapshot(current);
   const nextEntries = ownedEntries(next);
   const nextIds = new Set(nextEntries.map(e => String(e.uuid)));
+  if (current.firstAdventure?.stage === "inventory") {
+    // Keep the sole quest reward reachable even when an older caller saves the whole bag.
+    const swordUuid = current.firstAdventure.swordUuid;
+    const reachable = [...(next.inventory || []), next.equipment?.weapon].filter(e => e?.uuid === swordUuid);
+    if (reachable.length !== 1 || !reachable[0].locked || nextEntries.filter(e => e.uuid === swordUuid).length !== 1) {
+      throw new AppError("FIRST_ADVENTURE_SWORD_REQUIRED", "請保留並裝備小史掉落的木劍，完成新手村教學。", 409);
+    }
+  }
   for (const [uuid, locked] of Object.entries(currentLocks)) {
     // A newer lock invalidates destruction computed from an unlocked snapshot.
     // Throw before saving any part of the mutation (including dismantle rewards).

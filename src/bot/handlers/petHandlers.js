@@ -60,10 +60,10 @@ function isPetModal(customId) {
 }
 
 const STAGE_LABEL = { egg: "🥚 蛋", grown: "🐾 已孵化" };
-const EGG_EMOJI = { dragon: "🐉", slime: "🟢", wolf: "🐺" };
-const EGG_NAME = { dragon: "神秘龍蛋", slime: "神秘史萊姆蛋", wolf: "神秘狼牙蛋" };
+const EGG_EMOJI = { dragon: "🐉", slime: "🟢", wolf: "🐺", wild: "🐾" };
+const EGG_NAME = { dragon: "神秘龍蛋", slime: "神秘史萊姆蛋", wolf: "神秘狼牙蛋", wild: "原野奇獸蛋" };
 const eggEmoji = (p) => EGG_EMOJI[p?.eggType] || "🥚";
-const eggName = (p) => EGG_NAME[p?.eggType] || "神秘寵物蛋";
+const eggName = (p) => EGG_NAME[p?.eggType] || (p?.eggType?.endsWith("蛋") ? p.eggType : "神秘寵物蛋");
 
 // 寵物在選單/訊息的顯示名（蛋階段不揭曉種類）
 function petDisplayName(p) {
@@ -278,7 +278,7 @@ async function _handlePetButtonImpl(interaction) {
     // 列出背包的蛋
     const progress = await sc.progressRepository.findByPlayerId(discordId);
     const eggs = (progress?.inventory || []).filter((x) => x && x.itemType === "pet_egg");
-    if (eggs.length === 0) { await refreshDashboard(interaction, "🥚 背包沒有寵物蛋。去龍族之領打怪有機會掉落。"); return; }
+    if (eggs.length === 0) { await refreshDashboard(interaction, "🥚 背包沒有寵物蛋。擊敗野兔、甲蟹等怪物有機會取得該物種的專屬蛋。"); return; }
     const options = eggs.slice(0, 25).map((e) => new StringSelectMenuOptionBuilder()
       .setLabel(`${e.itemName}${e.stackCount > 1 ? ` ×${e.stackCount}` : ""}`)
       .setValue(`hatch|${e.uuid}`));
@@ -304,7 +304,7 @@ async function _handlePetButtonImpl(interaction) {
   if (interaction.customId === PET_DEX_ID) {
     const state = await sc.petService.getPetState(discordId);
     const embed = new EmbedBuilder().setTitle("📋 我的寵物圖鑑").setColor(0x9d174d);
-    if (state.pets.length === 0) embed.setDescription("（尚無寵物，打怪掉蛋：史萊姆家族→史萊姆蛋、龍族之領→龍蛋、地獄火焰→狼牙蛋）");
+    if (state.pets.length === 0) embed.setDescription("（尚無寵物，打怪掉蛋：史萊姆家族→史萊姆蛋、龍族之領→龍蛋、地獄火焰→狼牙蛋、十二種原野怪物→各自的專屬蛋）");
     else embed.setDescription(state.pets.map((p) => (p.uuid === state.activePetUuid ? "⭐ " : "・") + petLine(p)).join("\n"));
     await interaction.editReply({ content: "", embeds: [embed], components: [backRow()] });
     return;
@@ -316,7 +316,7 @@ async function _handlePetButtonImpl(interaction) {
     try {
       const r = await sc.petService.releasePet(discordId, uuid);
       const name = petDisplayName(r.released);
-      await refreshDashboard(interaction, `🕊️ 已放生「**${name}**」。牠回到龍族之領自由了（無任何回饋）。`);
+      await refreshDashboard(interaction, `🕊️ 已放生「**${name}**」。牠回到野外自由了（無任何回饋）。`);
     } catch (e) {
       await refreshDashboard(interaction, `❌ ${e.message || "放生失敗"}`);
     }

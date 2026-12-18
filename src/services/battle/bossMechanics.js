@@ -1,4 +1,5 @@
 "use strict";
+const { isSingleBodyBoss } = require("../../shared/worldBossParts");
 const { HELLFANG_ZONE } = require("./zoneBattleState");
 const { TURTLE_ZONE } = require("./zoneBattleState");
 const { HUTAO_PREVIEW_ZONE } = require("./zoneBattleState");
@@ -16,7 +17,7 @@ const { HELLFANG_FLIP_DURATION_MS } = require("./zoneBattleState");
 const { HELLFANG_PART_LABELS } = require("./zoneBattleState");
 
 function getWorldBossPartKeys(zoneKey) {
-  if (["metal_throne", "event_boss_rabbit_preview"].includes(zoneKey)) return ["body"];
+  if (isSingleBodyBoss(zoneKey)) return ["body"];
   if (zoneKey === HELLFANG_ZONE) return ["head", "upper_body", "lower_body", "tail", "legs"];
   if (zoneKey === TURTLE_ZONE) return ["head", "body", "wings", "legs"]; // 龜首/島背/左鰭/右鰭
   if (zoneKey === HUTAO_PREVIEW_ZONE) return ["body"];
@@ -31,7 +32,7 @@ function parseWorldBossTargetPart(customId) {
 }
 
 function getWorldBossTargetProfile(part, zoneKey = null) {
-  if (["metal_throne", "event_boss_rabbit_preview"].includes(zoneKey)) return { label: "本體" };
+  if (isSingleBodyBoss(zoneKey)) return { label: "本體" };
   // 島島龜王：難度全由潮汐/海嘯機制驅動（turtleTide.battleMods），部位本身不加料
   if (zoneKey === TURTLE_ZONE) {
     return { label: getWorldBossPartLabel(zoneKey, part) };
@@ -110,7 +111,7 @@ function applyWorldBossTargetToMonster(monsterStats, monsterEquipped, part, zone
 
 function createWorldBossPartHpTemplate(totalMaxHp = 0, zoneKey = null) {
   const maxHp = Math.max(1, Math.round(Number(totalMaxHp) || 1));
-  if (zoneKey === HUTAO_PREVIEW_ZONE || ["metal_throne", "event_boss_rabbit_preview"].includes(zoneKey)) return { body: maxHp };
+  if (isSingleBodyBoss(zoneKey)) return { body: maxHp };
   if (zoneKey === HELLFANG_ZONE) {
     // 牙狼 5 部位：頭 20% / 上軀幹 20% / 下軀幹 20% / 尾巴 15% / 腿 25%
     const head = Math.max(1, Math.round(maxHp * 0.20));
@@ -264,6 +265,15 @@ function applyDragonKingBreakWeaken(monsterStats, monsterEquipped, partsHp) {
 function ensureWorldBossPartState(state, monsterMaxHp, zoneKey = null) {
   const defaultMax = createWorldBossPartHpTemplate(monsterMaxHp, zoneKey);
   const hasCurrentHp = !!(state && state.worldBossPartsHp && typeof state.worldBossPartsHp === "object" && Object.keys(state.worldBossPartsHp).length);
+  if (isSingleBodyBoss(zoneKey)) {
+    const max = defaultMax.body;
+    const remaining = Number.isFinite(state?.currentHp) ? state.currentHp :
+      hasCurrentHp ? sumWorldBossPartHp(state.worldBossPartsHp) : max;
+    const hp = Math.max(0, Math.min(max, remaining));
+    const same = (map, value) => map?.body === value && Object.keys(map).length === 1;
+    return { worldBossPartsHp: { body: hp }, worldBossPartsMaxHp: { body: max }, currentHp: hp,
+      changed: state?.currentHp !== hp || !same(state?.worldBossPartsHp, hp) || !same(state?.worldBossPartsMaxHp, max) };
+  }
   // 部位清單:沿用既有 state(自動支援 3 / 4 部位),否則用該區模板
   const keys = hasCurrentHp ? Object.keys(state.worldBossPartsHp) : Object.keys(defaultMax);
   const maxSrc = (state && state.worldBossPartsMaxHp && typeof state.worldBossPartsMaxHp === "object") ? state.worldBossPartsMaxHp : null;
@@ -286,6 +296,13 @@ function freshHellfangFields() {
   return { hellfangFlipUntil: {}, hellfangFlipWeak: {}, hellfangFlipped: {}, hellfangDmgPhys: {}, hellfangDmgMagic: {} };
 }
 
+async function resolvePartBattlePhase(service, state) {
+  if (!service) return null;
+  const maximum = sumWorldBossPartHp(state.worldBossPartsMaxHp);
+  const percent = maximum > 0 ? 100 * sumWorldBossPartHp(state.worldBossPartsHp) / maximum : 100;
+  return service.resolvePhase(await service.getConfig(), percent);
+}
+
 function applyWorldBossPhaseModifiers(monsterStats, phase) {
   if (!monsterStats || !phase) return monsterStats;
   return {
@@ -294,4 +311,4 @@ function applyWorldBossPhaseModifiers(monsterStats, phase) {
     def: Math.max(0, Math.min(75, (monsterStats.def || 0) * Math.max(0.1, Number(phase.defMultiplier || 1))))
   };
 }
-module.exports = { getWorldBossPartKeys, parseWorldBossTargetPart, getWorldBossTargetProfile, applyWorldBossTargetToPlayerStats, applyWorldBossTargetToMonster, createWorldBossPartHpTemplate, hellfangPlayerSchool, hellfangAlivePartCount, hellfangBossPhaseMods, getWorldBossPartWeakness, getHellfangFlipRemainingMs, hellfangPartCurrentWeak, hellfangDamageMult, hellfangPartAccrue, hellfangFlipLines, sumWorldBossPartHp, isWorldBossAllPartsDefeated, applyDragonKingBreakWeaken, ensureWorldBossPartState, freshHellfangFields, applyWorldBossPhaseModifiers };
+module.exports = { getWorldBossPartKeys, parseWorldBossTargetPart, getWorldBossTargetProfile, applyWorldBossTargetToPlayerStats, applyWorldBossTargetToMonster, createWorldBossPartHpTemplate, hellfangPlayerSchool, hellfangAlivePartCount, hellfangBossPhaseMods, getWorldBossPartWeakness, getHellfangFlipRemainingMs, hellfangPartCurrentWeak, hellfangDamageMult, hellfangPartAccrue, hellfangFlipLines, sumWorldBossPartHp, isWorldBossAllPartsDefeated, applyDragonKingBreakWeaken, ensureWorldBossPartState, freshHellfangFields, resolvePartBattlePhase, applyWorldBossPhaseModifiers };

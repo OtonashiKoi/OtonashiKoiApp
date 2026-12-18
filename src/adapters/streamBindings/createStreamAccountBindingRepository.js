@@ -37,6 +37,12 @@ function normalizeBinding(binding) {
 
 function createLocalStreamAccountBindingRepository({ collection }) {
   return {
+    async listFishBindings(platform, bareId) {
+      const short = platform === "twitch" ? "tw-" : "yt-";
+      return (await collection("streamAccountBindings")).find({platform,
+        platformUserId:{$in:[bareId,short + bareId,platform + "-" + bareId]}},
+        {projection:{platform:1,platformUserId:1,discordId:1,displayName:1}}).toArray();
+    },
     async findByPlatformAndUserId(platform, platformUserId) {
       if (!platform || !platformUserId) return null;
       return (await collection("streamAccountBindings")).findOne({ platform, platformUserId });

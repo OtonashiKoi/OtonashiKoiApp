@@ -35,10 +35,14 @@ function createCurrencySettlement({ withTransaction, isStrict = () => false, onC
         throw new AppError("SEASON_RESET_WRITE_LOCKED", "賽季維護中，暫停金幣異動。", 503);
       }
       const filter = amount < 0 ? { playerId, [currencyType]: { $gte: -amount } } : { playerId };
+      if (input.expectedSeasonKey) filter.seasonKey = input.expectedSeasonKey;
       const wallet = await wallets.findOneAndUpdate(filter, {
-        $inc: { [currencyType]: amount }, $set: { updatedAt: new Date().toISOString() }
+        $inc: { [currencyType]: amount, ...(input.purchasedBackpackSlots && { bonusBackpackSlots: input.purchasedBackpackSlots }) }, $set: { updatedAt: new Date().toISOString() }
       }, { ...options, returnDocument: "after" });
       if (!wallet) {
+        if (input.expectedSeasonKey && !(await wallets.findOne({ playerId, seasonKey: input.expectedSeasonKey }, options))) {
+          throw new AppError("STALE_SEASON_WRITE", "交易所屬賽季已結束", 409);
+        }
         throw new AppError(ERROR_CODES.INSUFFICIENT_BALANCE, `${currencyType} balance is not enough`, 400);
       }
       const transaction = { _id: id, ...createTransactionLog({

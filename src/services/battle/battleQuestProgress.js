@@ -19,11 +19,11 @@ function recordQuestForPlayersInBackground(questService, playerIds, type, amount
   });
 }
 
-async function recordQuestBattleProgress(sc, discordId, outcome, totalDamage, combatStats = null, weaponType = null, zoneKey = null, jobEq = null, damageTaken = 0, healDone = 0, lifestealDone = 0) {
+async function recordQuestBattleProgress(sc, discordId, outcome, totalDamage, combatStats = null, weaponType = null, zoneKey = null, jobEq = null, damageTaken = 0, healDone = 0, lifestealDone = 0, seasonKey) {
   // 通行證點數：打怪(非落敗)依地圖階級加點
   if (outcome !== "lose" && sc?.passService?.addPointsForKill) {
-    const PASS_TIER = { beginner: "D", normal: "D", mid: "C", ancient_city: "B", mistwood: "B", ancient_city_deep: "A", dragon_realm: "A", hellfire: "A", elite: "A", event_1: "A", dragon_king_lair: "S", hellfire_depths: "S" };
-    sc.passService.addPointsForKill(discordId, PASS_TIER[zoneKey] || "D").catch(() => {});
+    const PASS_TIER = { beginner: "D", normal: "D", mid: "C", ancient_city: "B", mistwood: "B", ancient_city_deep: "A", dragon_realm: "A", hellfire: "A", snow_mountain: "A", elite: "A", event_1: "A", dragon_king_lair: "S", hellfire_depths: "S" };
+    sc.passService.addPointsForKill(discordId, PASS_TIER[zoneKey] || "D", 1, seasonKey).catch(() => {});
   }
   const questService = sc?.questService || sc?.weeklyQuestService;
   if (!questService || typeof questService.recordProgress !== "function") return;

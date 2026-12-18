@@ -8,7 +8,7 @@ class RewardService {
     this.transactionRepository = transactionRepository;
   }
 
-  async grantCurrency({ discordId, displayName, currencyType, amount, source, sourceRef = "", operator, existingProgress = null }) {
+  async grantCurrency({ discordId, displayName, currencyType, amount, source, sourceRef = "", operator, expectedSeasonKey, existingProgress = null }) {
     if (!Number.isSafeInteger(amount) || amount === 0) {
       throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "amount must be a non-zero integer", 400);
     }
@@ -28,7 +28,7 @@ class RewardService {
     }
     const result = await this.transactionRepository.grantCurrencyAtomic({
       playerId: player.discordId, currencyType, amount, source,
-      sourceRef: normalizedSourceRef, operator
+      sourceRef: normalizedSourceRef, operator, ...(expectedSeasonKey ? { expectedSeasonKey } : {})
     });
     require("../../adapters/mongo/requestCache").clearCurrentCache();
     return { player, ...result };

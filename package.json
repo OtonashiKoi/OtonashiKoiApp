@@ -80,14 +80,15 @@
     "workflow:finalize": "node scripts/workflow-finalize.js",
     "test:system-hardening": "node scripts/test-system-hardening.js && node scripts/test-standalone-currency-settlement.js && node scripts/test-shared-battle-service.js && node scripts/test-normal-coop-rewards.js && node scripts/test-normal-coop-scaling.js && node scripts/test-runtime-boot.js",
     "test:anchor-disabled": "node scripts/test-anchor-disabled.js",
-    "test:security-dependencies": "node scripts/test-security-dependency-compatibility.js"
+    "test:security-dependencies": "node scripts/test-security-dependency-compatibility.js",
+    "test:security-runtime": "node scripts/test-security-runtime.js"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": "^26.12.1"
   },
   "dependencies": {
     "cloudinary": "^2.9.0",
-    "compression": "^1.8.1",
+    "compression": "^1.8.2",
     "cors": "^2.8.6",
     "discord.js": "^14.19.3",
     "dotenv": "^16.6.1",
@@ -118,6 +119,8 @@
     "pm2": {
       "chokidar": "^4.0.3"
     },
-    "body-parser": "^1.20.6"
+    "body-parser": "^1.20.6",
+    "proxy-addr": "^2.0.8",
+    "follow-redirects": "^1.16.1"
   }
 }

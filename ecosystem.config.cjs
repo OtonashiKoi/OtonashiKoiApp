@@ -1,5 +1,6 @@
 const os = require("os");
 const path = require("path");
+const { resolveGameNodeRuntime } = require("./scripts/lib/game-node-runtime");
 
 const isWindows = process.platform === "win32";
 
@@ -14,6 +15,7 @@ module.exports = {
     {
       name: "equipmentGAME",
       script: "src/index.js",
+      interpreter: resolveGameNodeRuntime(),
       exec_mode: "fork",
       instances: 1,
       cwd: ".",
@@ -32,7 +34,8 @@ module.exports = {
         NODE_ENV: "production",
         STORAGE_DRIVER: "mongo",
         GAME_GATEWAY_SOCKET: path.join(os.homedir(), ".otonashikoi-runtime", "gateway.sock"),
-        ENABLE_STARTUP_PANEL_REPUBLISH: "0"
+        ENABLE_STARTUP_PANEL_REPUBLISH: "0",
+        ENABLE_OWNED_COMPANIONS: "1"
       }
     },
     {

@@ -79,7 +79,17 @@ function view(grids, luckStacks = 0) {
   };
 }
 
+// A personal companion roll supplies one multiplier for the whole attack.
+function segmentMultiplier(index, personalRoll, rolls, faceMultipliers, override, luckMultiplier) {
+  if (personalRoll) return personalRoll.multiplier;
+  if (!rolls || !Array.isArray(faceMultipliers)) return 1;
+  if (override != null) return override * luckMultiplier;
+  const face = rolls[index];
+  return face ? (Number(faceMultipliers[face - 1]) || 1) * luckMultiplier : 1;
+}
+
 module.exports = {
+  segmentMultiplier,
   GAUGE_MAX,
   IDLE_MS,
   LUCK_PER_STACK_PCT,

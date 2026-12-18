@@ -24,7 +24,7 @@ function quests() {
     id: `autumn-202610-season-${r.metric}`, cadence: "season", type: r.metric, target: 1,
     title: `本季首登・${difficulty === "normal" ? "一般30樓" : "挑戰50樓"}`,
     description: `本季首次完整通關${difficulty === "normal" ? "一般" : "挑戰"}組隊爬塔${r.floors}樓，在此領取${r.tier}級武器自選箱×1。帳號本季限領一次，換人物與再次通關不重複領取。`,
-    enabled: true, groupKey: "autumn_202610_v1", resetPolicy: "once", claimOnce: true, hideIfRewardOwned: false,
+    enabled: !require("./towerFeature").TOWER_SEALED, groupKey: "autumn_202610_v1", resetPolicy: "once", claimOnce: true, hideIfRewardOwned: false,
     unlockLevel: r.minLevel, levelLimit: 0, rewardGold: 0, rewardExp: 0, rewardDiamond: 0,
     rewardItemId: null, rewardItems: [{ itemId: r.boxId, qty: 1 }], sortOrder: 230 + i * 10,
   }));

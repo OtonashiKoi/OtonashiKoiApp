@@ -11,18 +11,17 @@ function beginFloor(member, monster) {
   member.floorSkillComboSpent = 0;
   member.floorAttackRounds = 0;
   const badge = member.equipped?.job_eq;
+  const cfg = jobs.getGauge(badge);
   const area = member.partyArea || "party:normal";
   const p = member.progressSnapshot;
   const state = member.partyJobState ||= {
     ...Object.fromEntries(Object.entries(resources).filter(([key]) => key !== "diceLuck").map(([key, value]) => [value, require(`./${key}`).read(p, area)])),
     diceLuckStacks: require("./diceGauge").readLuck(p), sunSpiritHpPct: require("./sunSpirit").read(p, area),
-    berserkGauge: berserk.read(p, jobs.getGauge(badge)), zoneComboCount: require("./zoneCombo").readCombo(p, area) };
+    berserkGauge: berserk.read(p, cfg), warGaugeRemaining: cfg ? berserk.remaining(p, cfg) : 0,
+    zoneComboCount: require("./zoneCombo").readCombo(p, area) };
   if (state.sunSpiritHpPct <= 0) state.sunSpiritHpPct = require("./sunSpirit").RESUMMON_PCT;
   state.spiritOnEntry = state.sunSpiritHpPct > 0;
-  const cfg = jobs.getGauge(badge);
-  state.warGaugeFull = !!cfg && berserk.isFull(state.berserkGauge, cfg);
   member.activeEffects = structuredClone(member.progressSnapshot?.activeEffects || []).filter(e => !["berserk_gauge", "blood_sacrifice"].includes(e.sourceType));
-  if (state.warGaugeFull) member.activeEffects.push(...berserk.buffs(cfg));
   if (member.strategy?.sacrifice && jobs.getSacrifice(badge)) member.activeEffects.push(...berserk.sacrificeBuffs(jobs.getSacrifice(badge)));
   const sage = jobs.getSage(badge);
   const mult = sage ? Number(sage.knowledgeMult) || 2 : 1;
@@ -37,6 +36,12 @@ function syncLiveStrategy(member) {
   if (member.strategy?.sacrifice && cfg) member.activeEffects.push(...berserk.sacrificeBuffs(cfg));
 }
 
+function warGaugeFields(member) {
+  if (!jobs.getGauge(member.equipped?.job_eq)) return {};
+  const state = member.partyJobState;
+  return { warGaugeCount: state?.berserkGauge ?? 0, warGaugeRemaining: state?.warGaugeRemaining ?? 0 };
+}
+
 function battleOptions(member) {
   const state = member.partyJobState || {};
   const badge = member.equipped?.job_eq;
@@ -46,7 +51,7 @@ function battleOptions(member) {
     stance: require("./battleStance").resolveRequestedStance(member.equipped, member.strategy?.stance),
     sacrificeHpCostPct: member.strategy?.sacrifice ? Number(sacrifice?.hpCostPct) || 0 : 0,
     sacrificeAtkUpPct: member.strategy?.sacrifice ? Number(sacrifice?.atkUpPct) || 0 : 0,
-    warGaugeCritBonus: state.warGaugeFull ? Number(jobs.getGauge(badge)?.critRateBonus) || 0 : 0,
+    ...warGaugeFields(member),
     bardDamageMult: member.strategy?.bardResult?.dmgMult || 1,
     bardChordPct: member.strategy?.bardResult?.chordPct || 0,
     bardPerformanceId: member.strategy?.bardPerformanceId,
@@ -65,8 +70,12 @@ function recordAction(member, result) {
   member.floorSkillComboSpent = (member.floorSkillComboSpent || 0) + (Number(result.jobSkillComboSpent) || 0);
   member.floorAttackRounds = (member.floorAttackRounds || 0) + (Number(result.combatStats?.attackRounds) || 0);
   for (const [from, to] of Object.entries(resources)) if (result[from] != null) state[to] = result[from];
+  // Combat owns the hit clock. Enemy actions and floor boundaries never charge it.
+  if (result.warGaugeCount != null) state.berserkGauge = result.warGaugeCount;
+  if (result.warGaugeRemaining != null) state.warGaugeRemaining = result.warGaugeRemaining;
   if (result.sunSpirit) state.sunSpiritHpPct = result.sunSpirit.hpPct;
   member.partyJobView = { shadowGauge: result.shadowGauge, oniGauge: result.oniGauge,
+    ...warGaugeFields(member),
     sniperGauge: result.sniperGauge, sageGauge: result.sageGauge, diceGauge: result.diceGauge, diceLuck: result.diceLuck,
     sunSpirit: result.sunSpirit, sanctum: result.sanctum };
 }
@@ -74,8 +83,6 @@ function recordAction(member, result) {
 function endFloor(member, survived) {
   const state = member.partyJobState;
   if (!state) return;
-  const cfg = jobs.getGauge(member.equipped?.job_eq);
-  if (cfg) state.berserkGauge = berserk.next(state.berserkGauge, cfg, { consumed: state.warGaugeFull }).count;
   state.zoneComboCount = require("./zoneCombo").nextCombo(state.zoneComboCount, member.partyArea || "party:normal",
     member.currentHp > 0 ? "win" : "lose", Date.now(), { spend: member.floorSkillComboSpent || 0,
       hasDeathGuard: !!require("./oniGauge").hasGauge(member.equipped?.job_eq) }).count;
@@ -97,7 +104,7 @@ function persistedState(member, now = Date.now()) {
     if (module.hasGauge(badge)) result[field] = module.next(state[option], area, now);
   }
   if (require("./diceGauge").hasGauge(badge)) result.diceLuck = require("./diceGauge").nextLuck(state.diceLuckStacks, now);
-  if (jobs.getGauge(badge)) result.berserkGauge = { count: state.berserkGauge, updatedAt: now };
+  if (jobs.getGauge(badge)) result.berserkGauge = berserk.save(state.berserkGauge, state.warGaugeRemaining ?? 0, now);
   if (jobs.getSunSpirit(badge)) result.sunSpirit = require("./sunSpirit").next(state.sunSpiritHpPct, area, now);
   if (bard.hasSong(badge)) result.bardStreak = bard.nextStreak(member.bardStreak, area, member.bardLevel, now);
   if (require("./oniGauge").hasGauge(badge)) result.zoneCombo = { zone: area, count: state.zoneComboCount, updatedAt: now, diedOnce: false };

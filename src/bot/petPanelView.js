@@ -16,11 +16,11 @@ const PET_RENAME_MODAL_ID = "pet:rename_modal";
 
 const STAGE_LABEL = { egg: "🥚 蛋", grown: "🐾 已孵化" };
 
-// 蛋種 emoji / 蛋名（三線）
-const EGG_EMOJI = { dragon: "🐉", slime: "🟢", wolf: "🐺" };
-const EGG_NAME = { dragon: "神秘龍蛋", slime: "神秘史萊姆蛋", wolf: "神秘狼牙蛋" };
+// 蛋種 emoji / 蛋名
+const EGG_EMOJI = { dragon: "🐉", slime: "🟢", wolf: "🐺", wild: "🐾" };
+const EGG_NAME = { dragon: "神秘龍蛋", slime: "神秘史萊姆蛋", wolf: "神秘狼牙蛋", wild: "原野奇獸蛋" };
 function eggEmoji(p) { return EGG_EMOJI[p?.eggType] || "🥚"; }
-function eggName(p) { return EGG_NAME[p?.eggType] || "神秘寵物蛋"; }
+function eggName(p) { return EGG_NAME[p?.eggType] || (p?.eggType?.endsWith("蛋") ? p.eggType : "神秘寵物蛋"); }
 // 階級星星
 function tierStars(t) { return { D: "★☆☆☆", C: "★★☆☆", B: "★★★☆", A: "★★★★" }[t] || t || "?"; }
 
@@ -55,10 +55,11 @@ function createPetPanelMessage() {
       "🐾 **寵物採集站**",
       "打怪有機會掉落「寵物蛋」，餵裝備孵化後，寵物會幫你採集或並肩作戰。",
       "",
-      "🥚 **三種蛋**（孵出的階級＝抽到的稀有度，D～A）",
+      "🥚 **寵物蛋種類**（孵出的階級＝抽到的稀有度，D～A）",
       "・🟢 史萊姆蛋（史萊姆家族／大史王）— 採集**金幣袋＋強化石**，偶爾撿到怪東西",
       "・🐉 龍蛋（龍族之領）— 採集**裝備＋強化石**",
       "・🐺 狼牙蛋（地獄火焰／地獄狼牙王）— **戰鬥夥伴**，出戰時給你戰鬥加成",
+      "・🐾 十二種原野怪物各掉專屬蛋，例如野兔掉野兔蛋。每種蛋有五款採集寵物。",
       "",
       "📘 **規則**",
       "・🥚 餵裝備累積孵化（約 20 件 D 裝），孵化瞬間才揭曉品種與階級",
@@ -111,7 +112,7 @@ function createPetDashboardMessage(state, opts = {}) {
   if (!active) {
     embed.setTitle("🐾 我的寵物");
     if (pets.length === 0) {
-      descLines.push("（你目前沒有任何寵物）", "", eggCount > 0 ? `你有 **${eggCount}** 顆寵物蛋，按【🥚 孵蛋】開始孵化。` : "👉 去 **龍族之領** 打怪掉「寵物蛋」，再回來按【🥚 孵蛋】開始孵化。");
+      descLines.push("（你目前沒有任何寵物）", "", eggCount > 0 ? `你有 **${eggCount}** 顆寵物蛋，按【🥚 孵蛋】開始孵化。` : "👉 打怪取得「寵物蛋」，再回來按【🥚 孵蛋】開始孵化。");
     } else {
       descLines.push("（目前沒有出戰中的寵物）", "", `你有 **${pets.length}** 隻寵物，請按【🐾 出戰/更換】選一隻出戰才會開始採集。`);
     }

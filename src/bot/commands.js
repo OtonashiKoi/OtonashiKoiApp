@@ -21,7 +21,9 @@ const { isCasinoButton, isCasinoModal, handleCasinoButton, handleCasinoModal } =
 const { isPetButton, isPetSelect, isPetModal, handlePetButton, handlePetSelect, handlePetModal } = require("./handlers/petHandlers");
 const { isAnnouncementButton, handleAnnouncementButton } = require("./announcementInteractions");
 
+const { divinationMoved } = require("../config").discord;
 const definitions = [
+  ...(divinationMoved ? [] : require("./divinationCommand").definitions),
   new SlashCommandBuilder()
     .setName("連線測試")
     .setDescription("確認 Discord bot 是否已成功連線"),
@@ -83,6 +85,15 @@ async function isAdmin(interaction) {
 }
 
 async function handleCommand(interaction) {
+  if (divinationMoved && ["問卦", "解卦"].includes(interaction.commandName)) {
+    return interaction.reply({ content: "請使用 Discord 工具機器人的同名指令。", flags: MessageFlags.Ephemeral });
+  }
+  if (interaction.commandName === "問卦") {
+    return require("./divinationCommand").handleDivinationCommand(interaction, serviceContext.divinationService);
+  }
+  if (interaction.commandName === "解卦") {
+    return require("./divinationCommand").handleDivinationAdminCommand(interaction, serviceContext.accessControlService);
+  }
   if (interaction.commandName === "連線測試") {
     const latencyMs = Date.now() - interaction.createdTimestamp;
 
@@ -102,7 +113,8 @@ async function handleCommand(interaction) {
         `/管理員扣金幣\n` +
         `/管理員扣鑽石\n` +
         `/管理員加經驗\n\n` +
-        `玩家操作請直接點聊天室內的玩家面板按鈕。`,
+        (divinationMoved ? "" : `/問卦：在指定問卦頻道開啟個人問卦頁面。\n/解卦：管理員開啟解卦工作台。\n`) +
+        "玩家操作請直接點聊天室內的玩家面板按鈕。",
       flags: MessageFlags.Ephemeral
     });
     return;

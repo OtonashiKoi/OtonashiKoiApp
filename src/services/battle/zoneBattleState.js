@@ -16,7 +16,8 @@ const ZONE_PARTICIPATION_GEM_TIER = {
   beginner: 'D', normal: 'D', mid: 'C', hard: 'B', elite: 'A',
   ancient_city: 'B', mistwood: 'B',
   // A 階區域統一給 A 石：秘銀(深處)/龍鱗(龍族)/焚獄(火焰)/期間活動
-  ancient_city_deep: 'A', dragon_realm: 'A', hellfire: 'A', metal_mine: 'A',
+  ancient_city_deep: 'A', dragon_realm: 'A', hellfire: 'A', metal_mine: 'A', snow_mountain: 'A',
+  metal_throne: 'A',
   dragon_king_lair: 'A', hellfire_depths: 'A',
   event_1: 'A', event_boss: 'A', event_boss_hutao_preview: 'A'
 };
@@ -27,10 +28,11 @@ const ENHANCE_GEM_IDS = {
   'D': '72fde92d-e33f-42fb-8d86-2e811d03f84d',
   'C': '556db9e1-b084-4b22-bab5-a66c2b586184',
   'B': '8fdfa7d9-f0fa-4e6a-a291-703b1e354072',
-  'A': 'a6ae293d-52fc-4af5-8770-891ddf842e35'
+  'A': 'a6ae293d-52fc-4af5-8770-891ddf842e35',
+  'S': 'gem-s-tier'
 };
 
-const GEM_PARTICIPATION_RATE = { D: 0.20, C: 0.20, B: 0.12, A: 0.06 };
+const GEM_PARTICIPATION_RATE = { D: 0.20, C: 0.20, B: 0.12, A: 0.06, S: 0.03 };
 
 const GEM_PARTICIPATION_DOUBLE_DROP_RATE = {};
 
@@ -45,6 +47,8 @@ const TURTLE_ZONE = "event_boss";
 const worldBossTimeoutTimers = new Map();
 
 const WORLD_BOSS_CHEST_BY_MONSTER = {
+  "christmas-ribbon-maiden": "chest-christmas-ribbon",
+  "christmas-midnight-maiden": "chest-christmas-midnight",
   "event-northwind-hutao": "chest-northwind-hutao",
   "event-mantou-rabbit": "chest-mantou-rabbit",
   "metal-steel-crown": "chest-steel-crown", // 鎧冕王，沿用貢獻分發箱

@@ -35,7 +35,15 @@ function bestiaryGainFromDamage(damageDealt, monsterMaxHp) {
   return Math.min(1, dmg / maxHp);
 }
 
+function combatBonus(kills, requirement, job) {
+  const sage = require("./jobAdvancement").getSage(job);
+  const multiplier = sage ? Number(sage.knowledgeMult) || 2 : 1;
+  return { bestiaryBonusPct: bestiaryBonusPct(kills, requirement) * multiplier,
+    bestiaryBonusCapPct: sage ? MAX_BONUS_PCT * multiplier : undefined };
+}
+
 module.exports = {
+  combatBonus,
   MAX_BONUS_PCT,
   REQ_NORMAL,
   REQ_BOSS,

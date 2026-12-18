@@ -26,7 +26,8 @@ async function _startMonsterTransition(sc, zoneKey, nextMonster, freshState, { s
   const endsAt = new Date(timing.spawnAt).toISOString();
   const group=require("../../shared/encounterGroup");
   const preparedSpawn=group.NORMAL_ZONES.has(zoneKey)&&!nextMonster.isBoss
-    ? group.spawnState({},nextMonster):null;
+    ? group.spawnState({}, nextMonster, Math.random, { zone: zoneKey, playerCount: freshState.normalLive?.playersAtDefeat })
+    : null;
 
   const transitionState = {
     ...freshState,

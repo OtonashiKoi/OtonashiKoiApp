@@ -1,10 +1,10 @@
 "use strict";
 
-const { CHARACTER_SLOTS } = require("./membershipEntitlements");
+const { CHARACTER_SLOTS, PLAYABLE_SLOTS } = require("./membershipEntitlements");
 
 function activeCharacterSlot(progress) {
   const slot = Number(progress?.activeCharacterSlot);
-  return CHARACTER_SLOTS.includes(slot) ? slot : 1;
+  return PLAYABLE_SLOTS.includes(slot) ? slot : 1;
 }
 
 function reachedMs(value) {
@@ -32,7 +32,7 @@ function characterJobName(snapshot) {
 }
 
 function summarizeCharacterLevels(progress, { earnedOnly = false } = {}) {
-  const characters = CHARACTER_SLOTS
+  const characters = PLAYABLE_SLOTS
     .map((slot) => {
       const snapshot = snapshotForSlot(progress, slot);
       if (!snapshot) return null;

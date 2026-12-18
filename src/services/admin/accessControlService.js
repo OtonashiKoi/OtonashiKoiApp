@@ -100,6 +100,7 @@ class AccessControlService {
         const existingWallet = await this.playerService.walletRepository.findByPlayerId(discordId);
         const existingProgress = await this.playerService.progressRepository.findByPlayerId(discordId);
 
+        if (!existingPlayer && await require("../access/guestAccount").awaitsGuestLink(discordId)) { skipped += 1; continue; }
         await this.playerService.ensurePlayer(discordId, displayName);
         ensured += 1;
         if (!existingPlayer) createdPlayers += 1;

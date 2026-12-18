@@ -15,18 +15,19 @@ const { ok, fail } = require("../../shared/response");
 const { requireAuth } = require("./requireAuth");
 const crypto = require("crypto");
 const {
-  ensureWorldBossPartState, getWorldBossPartKeys, getWorldBossPartWeakness,
+  ensureWorldBossPartState, getWorldBossPartKeys,
   applyWorldBossTargetToPlayerStats, applyWorldBossTargetToMonster,
   isWorldBossAllPartsDefeated,
 } = require("../../bot/handlers/monsterZoneHandlers");
-const { bestiaryGainFromDamage } = require("../../shared/bestiary");
+const { bestiaryGainFromDamage, bestiaryRequirement, combatBonus } = require("../../shared/bestiary");
 const { buildItemEffectLines } = require("../../shared/itemEffectLines");
 const { calculateBattleTickMs, calculateWebBattleCooldownMs } = require("../../shared/battleTiming");
 const { readAccountState } = require("../../services/worldBoss/soloBossAccountState");
 const { mergeContributorMaps, mirrorDamageToOtherParts } = require("../../shared/supportContribution");
 const { checkZoneLevelRequirement, getZoneLevelLimits } = require("../../shared/zones");
 
-const PART_LABELS = { head: "頭部", body: "軀幹", wings: "龍翼", legs: "下盤", upper_body: "上軀幹", lower_body: "下軀幹", tail: "尾巴" };
+const { resolvePartBattlePhase, applyWorldBossPhaseModifiers } = require("../../services/battle/bossMechanics");
+const { PART_LABELS, partsForResp } = require('../../services/worldBoss/soloBossParts');
 
 const SOLO_BOSSES = {
   daishi: {
@@ -38,15 +39,6 @@ const SOLO_BOSSES = {
 };
 
 const calculateTickDelay = calculateBattleTickMs;
-
-function partsForResp(boss, partsHp, partsMaxHp) {
-  const keys = getWorldBossPartKeys(boss.zone) || Object.keys(partsHp);
-  return keys.filter((k) => Object.prototype.hasOwnProperty.call(partsHp, k)).map((k) => {
-    const hp = Math.max(0, Number(partsHp[k] || 0));
-    const max = Math.max(1, Number((partsMaxHp || {})[k] || hp || 1));
-    return { key: k, name: PART_LABELS[k] || k, currentHp: Math.round(hp), maxHp: Math.round(max), broken: hp <= 0, weak: getWorldBossPartWeakness(boss.zone, k) };
-  });
-}
 
 const soloInFlight = new Set();
 
@@ -86,8 +78,9 @@ function createSoloBossRoutes(serviceContext) {
           respawnCooldownMinutes: 0, cooldownRemainingMs: 0, cooldownRemainingMinutes: 0,
           canChallenge: killsLeft > 0 && !levelError, lockedReason: levelError, minLevel: getZoneLevelLimits(boss.zone).minLevel,
           lastKilledAt: null, battleTimeLimitMinutes: 15,
-          parts, partEffects: [],
+          parts, partEffects: require("../../shared/worldBossParts").PART_EFFECTS[boss.zone] || [],
           hints: { title: "單人挑戰（每個帳號獨立）", lines: [
+            "由你與已編隊的夥伴挑戰。",
             `入場等級：Lv.${getZoneLevelLimits(boss.zone).minLevel} 以上。`,
             `血量 ${boss.maxHp.toLocaleString()}、入場費 ${boss.entryFee.toLocaleString()} 🪙/場，不限場次累積磨。`,
             `破 3 部位＝擊殺一隻 → 掉落 ＋ ${boss.chestName} ×1。`,
@@ -161,13 +154,16 @@ function createSoloBossRoutes(serviceContext) {
       const _wd = require("../../shared/windDirection");
       const windDirectionOn = _wd.hasEffect(equipped);
       const windDirectionBefore = windDirectionOn ? _wd.read(progress) : 0;
-      const petStat = require("../../shared/petDex").statBonusOf(progress.petDex);
-      let pStats = calcPlayerStats(progress.attributes || {}, equipped, progress.activeEffects || [], progress.inventory || [], { pkRating: progress.pkRating, zone: boss.zone, petStat });
+      const petOptions = require("../../shared/petFamilyBonuses").petCombatOptions(progress);
+      let pStats = calcPlayerStats(progress.attributes || {}, equipped, progress.activeEffects || [], progress.inventory || [], { pkRating: progress.pkRating, zone: boss.zone, ...petOptions });
 
       // 部位調整（同現行）
       pStats = applyWorldBossTargetToPlayerStats(pStats, part, boss.zone).stats || pStats;
-      const adjM = applyWorldBossTargetToMonster(monster.calc, monster.equipment || {}, part, boss.zone);
-      const battleMonsterStats = adjM.monsterStats || monster.calc;
+      const turnBattle = require("../../services/battle/turnBattlePotions");
+      const monsterEquipment = await turnBattle.monsterEquipment(monster);
+      const adjM = applyWorldBossTargetToMonster(monster.calc, monsterEquipment, part, boss.zone);
+      const worldBossPhase = await resolvePartBattlePhase(serviceContext.worldBossServiceFor?.(boss.zone), st);
+      const battleMonsterStats = applyWorldBossPhaseModifiers(adjM.monsterStats || monster.calc, worldBossPhase);
       const battleMonsterEquipped = adjM.monsterEquipped || monster.equipment || {};
 
       // 戰鬥：以「該部位當前血量」為基準（同現行）
@@ -216,9 +212,8 @@ function createSoloBossRoutes(serviceContext) {
       const _ja = require("../../shared/jobAdvancement");
       const gaugeCfg = _ja.getGauge(equipped?.job_eq);
       const sacrificeCfg = _ja.getSacrifice(equipped?.job_eq);
-      const gaugeBefore = gaugeCfg ? _bg.read(progress, gaugeCfg) : 0;
-      const gaugeFull = Boolean(gaugeCfg && _bg.isFull(gaugeBefore, gaugeCfg));
-      const berserkEffects = gaugeFull ? _bg.buffs(gaugeCfg) : [];
+      const warStart = _bg.view(progress, gaugeCfg);
+      const berserkEffects = [];
       let sacrificeOn = false;
       if (req.body?.sacrifice === true) {
         if (!sacrificeCfg) {
@@ -268,15 +263,17 @@ function createSoloBossRoutes(serviceContext) {
         chargedEntryFee = { amount: boss.entryFee, sourceRef: `${sourceRef}:refund` };
       }
 
-      const { runCombatLoop } = require("../../shared/combatLoop");
-      const r = runCombatLoop(pStats, battleMonsterStats, monster.name, Math.max(1, partHpNow), undefined, {
+      const combatOptions = {
+        ...combatBonus(progress.bestiary?.[monster.id], bestiaryRequirement(monster, true), equipped.job_eq),
+        part,
         stance: battleStanceKey,
         teamStunRounds: (teamStunOn || zoneFrozenOn) ? 999 : 0,
         teamStunStyle: (!teamStunOn && zoneFrozenOn) ? "freeze" : undefined,
         teamControlContributors,
         monsterEquipped: battleMonsterEquipped, playerLevel: progress.level, monsterLevel: battleMonsterStats.level,
         monsterIsBoss: Boolean(monster?.isBoss),
-        isWorldBoss: true,
+        isWorldBoss: true, worldBossPhase, recordCompanionFrames: true,
+        playerName: displayName,
         zone: boss.zone,
         equipped, inventory: progress.inventory || [],
         playerActiveEffects: [...(progress.activeEffects || []), ...berserkEffects],
@@ -284,7 +281,7 @@ function createSoloBossRoutes(serviceContext) {
         monsterElementLevel: monster?.element ? (monster?.elementLevel || 1) : 0,
         sacrificeHpCostPct: sacrificeOn ? sacrificeCfg.hpCostPct : 0,
         sacrificeAtkUpPct: sacrificeOn ? sacrificeCfg.atkUpPct : 0,
-        warGaugeCritBonus: gaugeFull ? gaugeCfg.critRateBonus : 0,
+        warGaugeCount: warStart?.count, warGaugeRemaining: warStart?.remaining,
         shadowGaugeGrids: shadowGridsBefore, // 連擊氣條（影舞者）
         oniGaugeGrids: oniGridsBefore,       // 氣力格（劍鬼）
         sunSpiritHpPct: spiritOn ? spiritPctBefore : undefined, // 日之精靈（聖靈師）
@@ -300,7 +297,9 @@ function createSoloBossRoutes(serviceContext) {
         sanctuaryCutPct: zoneSanctumOn ? (Number(_SANCTUM_DEF?.sanctumDamageCutPct) || 50) : 0,
         sanctuaryHealPct: zoneSanctumOn ? (Number(_SANCTUM_DEF?.sanctumHealPct) || 3) : 0,
         sanctuaryContributors: zoneSanctumOn ? sanctumStateBefore?.windowContributors : null,
-      });
+      };
+      const r = await turnBattle.fight(serviceContext, discordId, boss.zone, progress, pStats,
+        battleMonsterStats, monster.name, partHpNow, undefined, combatOptions);
       battleResolved = true;
       if (windDirectionOn && r?.windDirectionStep != null) {
         const _nextWindDirection = _wd.normalizeStep(r.windDirectionStep);
@@ -362,7 +361,7 @@ function createSoloBossRoutes(serviceContext) {
       }
       // 戰後存氣（updateFields 只動這個欄位）
       if (gaugeCfg) {
-        const _nextGauge = _bg.next(gaugeBefore, gaugeCfg, { consumed: gaugeFull });
+        const _nextGauge = _bg.settle(r, warStart);
         progress.berserkGauge = _nextGauge;
         await serviceContext.progressRepository.updateFields(discordId, { berserkGauge: _nextGauge }).catch(() => {});
       }
@@ -464,9 +463,21 @@ function createSoloBossRoutes(serviceContext) {
       if (allDefeated) {
         await require("../../services/worldBoss/worldBossProgression").recordClears(repo, boss.zone, [discordId]);
         killsToday += 1;
+        const recruit = require('../../shared/bossCompanions').byMonster.get(monster.id);
+        if (recruit) {
+          const spawn = ['solo',boss.key,st.dateKey,killsToday].join(':');
+          const awards = await require('../../services/battle/bossCompanionDrops').grant(serviceContext,recruit,spawn,[{playerId:discordId,seasonKey:progress.seasonKey}]);
+          for (const {entry} of awards) {
+            drops.push(require('../../services/battle/battleRewardView').toWebDrop(entry));
+            rewardLines.push('討伐夥伴碎片：' + entry.itemName + ' ×' + entry.stackCount);
+          }
+        }
         // 擊殺獎勵：經驗 + 金錢（同現行大史王）
-        const expReward = Math.max(0, Number(monster.expReward) || 0);
-        const goldReward = Math.max(0, Number(monster.goldReward) || 0);
+        const titleBonus = require("../../shared/holyBellsTitle").holyBellsBonus(equipped);
+        const expReward = Math.round(Math.max(0, Number(monster.expReward) || 0) * (1 + titleBonus.expPct / 100));
+        const cocoaActive = progress.activeEffects?.some(effect => effect.sourceId === require("../../shared/christmasGifts").cocoa.id && effect.expiresAt > Date.now());
+        const goldReward = Math.round(Math.max(0, Number(monster.goldReward) || 0) * (1 + (titleBonus.goldPct + (cocoaActive ? 10 : 0)) / 100));
+        if (r.ownedCompanionIds?.length && expReward > 0) await serviceContext.companionService.awardExp(discordId,r.ownedCompanionIds,expReward,['solo',boss.key,st.dateKey,killsToday,'companions'].join(':'));
         if (expReward > 0 && serviceContext.progressService?.grantExp) {
           try { await serviceContext.progressService.grantExp({ discordId, displayName, amount: expReward, source: "solo_boss_kill" }); } catch (_) { /* noop */ }
         }
@@ -491,7 +502,7 @@ function createSoloBossRoutes(serviceContext) {
               atkStat: item.atkStat || null, tier: item.tier || null, monsterCardSkill: item.monsterCardSkill || null,
               enhanceLevel: 0, source: "solo_boss_drop", sourceRef: monster.name, purchasedAt: new Date().toISOString(),
             };
-            try { require("../../services/enchant/enchantService").rollForEntry(entry); } catch (_) { /* noop */ }
+            try { require("../../services/enchant/enchantService").rollForDrop(entry); } catch (_) { /* noop */ }
             try {
               await repo.addOrStackInventoryItem(discordId, item.id, entry);
               drops.push({
@@ -556,6 +567,8 @@ function createSoloBossRoutes(serviceContext) {
         monsterElement: monster?.element || null,
         monsterElementLevel: monster?.element ? (monster?.elementLevel || 1) : 0,
         weaponType: pStats.weaponType || null, logs: r.roundLogs || [], diceEvents: r.diceEvents || [], rewardLines, drops,
+        partyReport: r.partyReport,
+        companionFrames: r.companionFrames,
         totalDamage: r.totalDamage, finalPlayerHp: Math.max(0, r.finalPlayerHp || 0),
         playerMaxHp: Math.max(1, Math.round(Number(pStats.maxHp) || 0)),
         // 血條顯示「本場所打部位」的血量（同現行世界王）
@@ -569,7 +582,7 @@ function createSoloBossRoutes(serviceContext) {
         // 單人王狀態
         soloBoss: { key: boss.key, killsToday, killsLeft, killedFull: allDefeated, chestGranted: allDefeated },
         // 戰意集氣（狂戰士）：戰後最新氣量；非狂戰士回 null
-        berserkGauge: gaugeCfg ? { ..._bg.view(progress, gaugeCfg), unleashed: gaugeFull, sacrificed: sacrificeOn } : null,
+        berserkGauge: gaugeCfg ? { ..._bg.view(progress, gaugeCfg), unleashed: r.warGaugeTriggered === true, history: r.warGaugeHistory, sacrificed: sacrificeOn } : null,
         // 連擊氣條（影舞者）：戰後氣量
         shadowGauge: shadowOn ? _sg.view(r?.shadowGauge ?? shadowGridsBefore) : null,
         // 氣力格（劍鬼）：戰後氣量

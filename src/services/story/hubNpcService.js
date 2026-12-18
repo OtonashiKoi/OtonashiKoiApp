@@ -6,7 +6,7 @@ async function listHubNpcs(storyService) {
     .filter((npc) => {
       const id = String(npc?.id || "");
       const name = String(npc?.name || "").trim();
-      return Boolean(npc?.portraitUrl)
+      return npc?.hubVisible !== false && Boolean(npc?.portraitUrl)
         && !id.startsWith("npc-otonashi-koi")
         && name !== "音無恋";
     })

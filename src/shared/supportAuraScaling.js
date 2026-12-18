@@ -164,6 +164,9 @@ function scaleSupportPartyEffect(effect, {
   zone = null,
 } = {}) {
   if (!effect || effect.target !== "party" || !effect.key) return effect;
+  if (providerStats.petHealingMultiplier && ["party_heal", "heal_over_time"].includes(effect.key)) {
+    effect = { ...effect, params: { ...effect.params, petHealingMultiplier: providerStats.petHealingMultiplier } };
+  }
   const resolvedJobKey = getSupportJobKey({ jobKey, jobName, equipped });
   if (!resolvedJobKey) return effect;
 

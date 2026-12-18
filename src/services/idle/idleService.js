@@ -47,8 +47,14 @@ function safeIso(input, fallback = null) {
 
 // 掛機收益 = 手動收益的 10%
 const { IDLE_REWARD_RATIO, NORMAL_ZONE_HOURLY_REWARDS, ECONOMY_VERSION } = require("../../shared/normalEconomy");
-const { normalZoneExpMultiplier } = require("../../shared/normalZoneExp");
+const { normalZoneExpMultiplier, zoneTrainingBonus } = require("../../shared/normalZoneExp");
 const NON_MEMBER_DAILY_IDLE_LIMIT_MINUTES = 6 * 60;
+
+function idleTitleBonuses(progress, now) {
+  const autumn = require("../../shared/autumnTitleRules").idleBonuses(progress);
+  const bells = require("../../shared/holyBellsTitle").holyBellsBonus(progress?.equipment, now);
+  return { expPct: autumn.expPct + bells.expPct, goldPct: autumn.goldPct + bells.goldPct };
+}
 
 class IdleService {
   constructor({
@@ -98,7 +104,7 @@ class IdleService {
       return {
         zoneKey, monsterCount: nonBossMonsters.length,
         avgGold: standard.goldPerHour * IDLE_REWARD_RATIO / 12,
-        avgExp: standard.expPerHour * IDLE_REWARD_RATIO / 12
+        avgExp: standard.expPerHour * zoneTrainingBonus(zoneKey) * IDLE_REWARD_RATIO / 12
           * normalZoneExpMultiplier(zoneKey, level ?? standard.referenceLevel),
         rewardModelVersion: ECONOMY_VERSION
       };
@@ -359,7 +365,7 @@ class IdleService {
       nonMemberClaimedMinutes: dailyClaim.nonMemberClaimedMinutes
     });
     const reward = { gold: summary.totalGold, exp: summary.totalExp };
-    const titleBonus = require("../../shared/autumnTitleRules").idleBonuses(await this.progressRepository.findByPlayerId(discordId));
+    const titleBonus = idleTitleBonuses(await this.progressRepository.findByPlayerId(discordId), now);
     // 全服 Buff（直播連動事件）：掛機金幣/經驗也吃全服加成
     try {
       const gb = require("../stream/globalBuffService").getActiveModifiers();
@@ -777,7 +783,7 @@ class IdleService {
       exp: Math.max(0, Math.round(preview.effectiveMinutes * preview.rewardTier.expPerMinute)),
       items: []
     };
-    const titleBonus = require("../../shared/autumnTitleRules").idleBonuses(progress);
+    const titleBonus = idleTitleBonuses(progress, now);
     // 全服 Buff（直播連動事件）：網頁掛機金幣/經驗也吃全服加成
     try {
       const gb = require("../stream/globalBuffService").getActiveModifiers();

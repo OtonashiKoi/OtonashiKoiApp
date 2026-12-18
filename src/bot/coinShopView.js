@@ -46,11 +46,7 @@ function getTaipeiDate() {
 const TIER_ORDER = ["E", "D", "C", "B", "A", "S", "SS"];
 
 /** 玩家等級是否符合商品要求（空陣列 = 全員可買；等級必須完全符合 allowedTiers 之一） */
-function canBuyTier(playerTier, allowedTiers) {
-  if (!allowedTiers || allowedTiers.length === 0) return true;
-  if (!playerTier) return false;
-  return allowedTiers.includes(playerTier);
-}
+const { canBuyTier } = require("../services/shop/membership");
 
 function createCoinShopPanelMessage() {
   const row = new ActionRowBuilder().addComponents(

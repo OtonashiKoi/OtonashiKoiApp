@@ -46,6 +46,15 @@ async function bootstrap() {
   const config = require("./config");
 
   installRestartAudit();
+  // Resume only interrupted, season-bound pass orders after acquiring the runtime lease.
+  await serviceContext.shopService.recoverGiftGold().catch(error => {
+    console.error("[ChristmasGiftRecovery]", error.message);
+    serviceContext.shopService.scheduleGiftGoldRecovery();
+  });
+  await serviceContext.passService.recoverPending().catch(error => console.error("[PassRecovery]", error.message));
+
+  await require("./services/collection/cardDexClaims").recoverCardDexClaims(serviceContext)
+    .catch(error => console.error("[CardDexRecovery]", error.message));
 
   try {
     await serviceContext.effectDefinitionService.syncDefaults();
@@ -112,6 +121,13 @@ async function bootstrap() {
       console.warn("[Enchant] init 失敗（不影響啟動）：", e?.message || e);
     }
 
+    let memoryDiagnostics;
+    try {
+      memoryDiagnostics = require("./services/runtime/memoryDiagnostics").startMemoryDiagnostics({
+        engine: require("./services/realtime/normalLiveCombat").normalLiveCombat,
+        bus: require("./services/realtime/playerEventBus").playerEventBus
+      });
+    } catch (error) { console.warn("[MemoryTrace] startup failed:", error.message); }
     await require("./services/realtime/normalLiveCombat").normalLiveCombat.ready(serviceContext);
     const app = createApiServer(client);
 
@@ -143,6 +159,7 @@ async function bootstrap() {
     const shutdown = async (signal) => {
       if (shuttingDown) return;
       shuttingDown = true;
+      memoryDiagnostics?.sample("shutdown-signal");
       clearTimeout(discordRetry);
       await require("./api/runtimeGatewayControl").notifyGateway("pause").catch(error => console.error("[RuntimeGateway] pause:", error.message));
       const getActiveWrites = () => Math.max(0, Number(app.locals.getActiveWriteRequestCount?.()) || 0);

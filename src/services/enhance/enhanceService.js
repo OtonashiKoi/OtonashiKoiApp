@@ -196,26 +196,8 @@ class EnhanceService {
     }
 
     // 計算強化成功率加成（enhance_success_up）
-    let enhanceBonusPct = 0;
-    try {
-      const equippedAll = activeEquipment(progress?.equipment);
-      const allEffectRefs = [];
-      for (const entry of Object.values(equippedAll)) {
-        if (!entry || typeof entry !== "object") continue;
-        if (Array.isArray(entry.passiveEffects)) allEffectRefs.push(...entry.passiveEffects);
-        if (Array.isArray(entry.combatEffects)) allEffectRefs.push(...entry.combatEffects);
-      }
-      if (Array.isArray(progress?.activeEffects)) allEffectRefs.push(...progress.activeEffects);
-      for (const eff of allEffectRefs) {
-        if (eff?.key === 'enhance_success_up') {
-          const v = Number(eff.params?.value ?? eff.value ?? 0);
-          if (Number.isFinite(v)) enhanceBonusPct += Math.abs(v);
-        }
-      }
-    } catch (e) {}
-
     // 計算是否強化成功(免費強化必定成功)
-    const effectiveSuccessRate = isFree ? 100 : Math.min(100, successRate + enhanceBonusPct);
+    const effectiveSuccessRate = isFree ? 100 : this.effectiveSuccessRate(progress, successRate);
     const isSuccess = isFree ? true : Math.random() * 100 < effectiveSuccessRate;
     const isExploded = !isSuccess && isGamble && Math.random() < 0.5;
 
@@ -425,6 +407,28 @@ class EnhanceService {
   /**
    * 統計背包中特定寶石的數量（考慮堆疊）
    */
+  effectiveSuccessRate(progress, successRate) {
+    let enhanceBonusPct = 0;
+    try {
+      const equippedAll = activeEquipment(progress?.equipment);
+      const allEffectRefs = [];
+      for (const entry of Object.values(equippedAll)) {
+        if (!entry || typeof entry !== "object") continue;
+        if (Array.isArray(entry.passiveEffects)) allEffectRefs.push(...entry.passiveEffects);
+        if (Array.isArray(entry.combatEffects)) allEffectRefs.push(...entry.combatEffects);
+      }
+      if (Array.isArray(progress?.activeEffects)) allEffectRefs.push(...progress.activeEffects);
+      for (const eff of allEffectRefs) {
+        if (eff?.key === 'enhance_success_up') {
+          const v = Number(eff.params?.value ?? eff.value ?? 0);
+          if (Number.isFinite(v)) enhanceBonusPct += Math.abs(v);
+        }
+      }
+    } catch (e) {}
+
+    return Math.min(100, successRate + enhanceBonusPct);
+  }
+
   _countGemsInInventory(inventory, gemItemId) {
     let total = 0;
     for (const item of inventory) {
@@ -548,7 +552,7 @@ class EnhanceService {
    */
   _getWeaponMainStat(equipment) {
     const weaponType = String(equipment?.weaponType || "");
-    const byType = WEAPON_MAIN_STAT_BY_TYPE[weaponType];
+    const byType = require('../../shared/bossCompanionWeapons').combatTypes.get(weaponType)?.stat || WEAPON_MAIN_STAT_BY_TYPE[weaponType];
     if (byType) return byType;
 
     const equipStats = equipment?.equipStats;

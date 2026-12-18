@@ -1,0 +1,2675 @@
+{
+  "maren": {
+    "skill": {
+      "iconUrl": "/rpg-icons/pixel-v1/shield.png",
+      "name": "渡索援護",
+      "kind": "buff",
+      "description": "主人受到非致命一擊時，代為承受該次失血的 40%，最多承受到自身剩 1 HP。冷卻 8 秒。",
+      "cooldownMs": 8000,
+      "multiplier": null,
+      "threshold": null,
+      "durationMs": null,
+      "value": null,
+      "healingIntScale": null,
+      "healingLevelScale": null,
+      "minimumHeal": null,
+      "scope": "owner_squad",
+      "effects": [
+        {
+          "id": "companion_intercept",
+          "key": "companion_intercept",
+          "target": "owner",
+          "trigger": "on_take_damage",
+          "chance": 100,
+          "duration": {
+            "mode": "instant",
+            "value": 0
+          },
+          "stackMode": "highest",
+          "maxStacks": 1,
+          "condition": {
+            "type": "always",
+            "value": null
+          },
+          "params": {
+            "value": 40,
+            "intScale": null,
+            "levelScale": null,
+            "minimum": null,
+            "element": "none",
+            "interval": null,
+            "cap": null
+          }
+        }
+      ]
+    },
+    "skillLibrary": [
+      {
+        "id": "maren_bollard",
+        "iconUrl": "/rpg-icons/pixel-v1/swords.png",
+        "name": "繫柱斬",
+        "kind": "attack",
+        "description": "劍尖繞過盾緣，打出 120% 攻擊力的一擊。 冷卻 5 秒。",
+        "cooldownMs": 5000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-companion_attack",
+            "key": "companion_attack",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 1.2,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "maren_brace",
+        "iconUrl": "/rpg-icons/pixel-v1/boots.png",
+        "name": "岸樁步",
+        "kind": "buff",
+        "description": "自身血量低於 75% 時站穩腳步，減傷 12%，持續 8 秒。 冷卻 16 秒。",
+        "cooldownMs": 16000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-damage_reduction",
+            "key": "damage_reduction",
+            "target": "self",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 8
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "self_hp_below",
+              "value": 75
+            },
+            "params": {
+              "value": 12,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "maren_line",
+        "iconUrl": "/uploads/companion-skills/v1/maren_line.png",
+        "name": "收緊渡索",
+        "kind": "buff",
+        "description": "自家有人血量低於 70% 時，全隊減傷 8%，持續 8 秒。 冷卻 22 秒。",
+        "cooldownMs": 22000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-party_damage_reduction",
+            "key": "party_damage_reduction",
+            "target": "owner_squad",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 8
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "target_hp_below",
+              "value": 70
+            },
+            "params": {
+              "value": 8,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "maren_hook",
+        "iconUrl": "/rpg-icons/pixel-v1/shard.png",
+        "name": "解纜鉤",
+        "kind": "buff",
+        "description": "鉤開敵方防具，對自家小隊降低 8% 防禦，持續 6 秒。 冷卻 18 秒。",
+        "cooldownMs": 18000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-def_down",
+            "key": "def_down",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 6
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 8,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "maren_oar",
+        "iconUrl": "/rpg-icons/pixel-v1/hammer.png",
+        "name": "逆流一槳",
+        "kind": "attack",
+        "description": "迎著水勢反手劈擊，打出 210% 攻擊力的一擊。 冷卻 14 秒。",
+        "cooldownMs": 14000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-companion_attack",
+            "key": "companion_attack",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 2.1,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "maren_breath",
+        "iconUrl": "/rpg-icons/pixel-v1/heart.png",
+        "name": "靠岸喘息",
+        "kind": "heal",
+        "description": "自身血量低於 40% 時回復最大生命的 15%。 冷卻 28 秒。",
+        "cooldownMs": 28000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-companion_self_heal",
+            "key": "companion_self_heal",
+            "target": "self",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "self_hp_below",
+              "value": 40
+            },
+            "params": {
+              "value": 15,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "maren_bell",
+        "iconUrl": "/rpg-icons/pixel-v1/bell.png",
+        "name": "渡口警鐘",
+        "kind": "buff",
+        "description": "鳴鐘擾亂敵勢，敵方對自家小隊的攻擊降低 10%，持續 8 秒。 冷卻 24 秒。",
+        "cooldownMs": 24000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-atk_down",
+            "key": "atk_down",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 8
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 10,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "maren_last_ferry",
+        "iconUrl": "/rpg-icons/pixel-v1/flag.png",
+        "name": "末班渡船",
+        "kind": "buff",
+        "description": "自家有人血量低於 55% 時，全隊減傷 14%，持續 8 秒。 冷卻 30 秒。",
+        "cooldownMs": 30000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-party_damage_reduction",
+            "key": "party_damage_reduction",
+            "target": "owner_squad",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 8
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "target_hp_below",
+              "value": 55
+            },
+            "params": {
+              "value": 14,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      }
+    ],
+    "learnset": [
+      {
+        "id": "maren-learn-1",
+        "level": 1,
+        "skillId": "signature"
+      },
+      {
+        "id": "maren-learn-9",
+        "level": 3,
+        "skillId": "maren_brace"
+      },
+      {
+        "id": "maren-learn-15",
+        "level": 7,
+        "skillId": "maren_line"
+      },
+      {
+        "id": "maren-learn-4",
+        "level": 12,
+        "skillId": "maren_bollard"
+      },
+      {
+        "id": "maren-learn-38",
+        "level": 18,
+        "skillId": "maren_breath"
+      },
+      {
+        "id": "maren-learn-22",
+        "level": 25,
+        "skillId": "maren_hook"
+      },
+      {
+        "id": "maren-learn-46",
+        "level": 33,
+        "skillId": "maren_bell"
+      },
+      {
+        "id": "maren-learn-30",
+        "level": 42,
+        "skillId": "maren_oar"
+      },
+      {
+        "id": "maren-learn-50",
+        "level": 50,
+        "skillId": "maren_last_ferry"
+      }
+    ],
+    "images": {
+      "portrait": "/companions/portraits/maren-fourstar-v1.png",
+      "base": "/companions/portraits/maren-fourstar-v1.png"
+    }
+  },
+  "brant": {
+    "skill": {
+      "iconUrl": "/rpg-icons/pixel-v1/hammer.png",
+      "name": "回聲返槌",
+      "kind": "attack",
+      "description": "自身實際受傷後蓄勢，下次冷卻就緒的攻擊以 180% 攻擊力反擊。蓄勢最多一次。冷卻 6 秒。",
+      "cooldownMs": 6000,
+      "multiplier": null,
+      "threshold": null,
+      "durationMs": null,
+      "value": null,
+      "healingIntScale": null,
+      "healingLevelScale": null,
+      "minimumHeal": null,
+      "scope": "enemy",
+      "effects": [
+        {
+          "id": "companion_riposte",
+          "key": "companion_riposte",
+          "target": "enemy",
+          "trigger": "on_take_damage",
+          "chance": 100,
+          "duration": {
+            "mode": "instant",
+            "value": 0
+          },
+          "stackMode": "highest",
+          "maxStacks": 1,
+          "condition": {
+            "type": "always",
+            "value": null
+          },
+          "params": {
+            "value": 1.8,
+            "intScale": null,
+            "levelScale": null,
+            "minimum": null,
+            "element": "none",
+            "interval": null,
+            "cap": null
+          }
+        }
+      ]
+    },
+    "skillLibrary": [
+      {
+        "id": "brant_tap",
+        "iconUrl": "/uploads/companion-skills/v1/brant_tap.png",
+        "name": "探壁輕敲",
+        "kind": "attack",
+        "description": "以槌頭輕敲石壁般出手，打出 120% 攻擊力的一擊。 冷卻 5 秒。",
+        "cooldownMs": 5000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-companion_attack",
+            "key": "companion_attack",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 1.2,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "brant_helmet",
+        "iconUrl": "/rpg-icons/pixel-v1/helmet.png",
+        "name": "壓低盔沿",
+        "kind": "buff",
+        "description": "自身血量低於 75% 時減傷 14%，持續 7 秒。 冷卻 18 秒。",
+        "cooldownMs": 18000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-damage_reduction",
+            "key": "damage_reduction",
+            "target": "self",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 7
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "self_hp_below",
+              "value": 75
+            },
+            "params": {
+              "value": 14,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "brant_wedge",
+        "iconUrl": "/rpg-icons/pixel-v1/dagger.png",
+        "name": "鑿入石楔",
+        "kind": "buff",
+        "description": "石楔撐開敵甲，敵方對自家小隊的防禦降低 10%，持續 7 秒。 冷卻 20 秒。",
+        "cooldownMs": 20000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-def_down",
+            "key": "def_down",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 7
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 10,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "brant_swing",
+        "iconUrl": "/rpg-icons/pixel-v1/ring.png",
+        "name": "沉肩起槌",
+        "kind": "buff",
+        "description": "沉肩蓄力，自身攻擊提高 12%，持續 10 秒。 冷卻 22 秒。",
+        "cooldownMs": 22000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-atk_multiplier_up",
+            "key": "atk_multiplier_up",
+            "target": "self",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 10
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 12,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "brant_fault",
+        "iconUrl": "/rpg-icons/pixel-v1/shard.png",
+        "name": "斷層重槌",
+        "kind": "attack",
+        "description": "看準受力處落槌，打出 250% 攻擊力的一擊。 冷卻 17 秒。",
+        "cooldownMs": 17000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-companion_attack",
+            "key": "companion_attack",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 2.5,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "brant_air",
+        "iconUrl": "/rpg-icons/pixel-v1/heart.png",
+        "name": "風井換氣",
+        "kind": "heal",
+        "description": "自身血量低於 40% 時回復最大生命的 17%。 冷卻 28 秒。",
+        "cooldownMs": 28000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-companion_self_heal",
+            "key": "companion_self_heal",
+            "target": "self",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "self_hp_below",
+              "value": 40
+            },
+            "params": {
+              "value": 17,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "brant_dust",
+        "iconUrl": "/rpg-icons/pixel-v1/mask.png",
+        "name": "揚塵掩護",
+        "kind": "buff",
+        "description": "揚起礦塵，敵方對自家小隊的命中降低 8 點，持續 6 秒。 冷卻 24 秒。",
+        "cooldownMs": 24000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-hit_down",
+            "key": "hit_down",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 6
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 8,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "brant_third_knock",
+        "iconUrl": "/rpg-icons/pixel-v1/bell.png",
+        "name": "井下第三響",
+        "kind": "attack",
+        "description": "循著回音敲出決定性的一槌，造成 320% 攻擊力的一擊。 冷卻 28 秒。",
+        "cooldownMs": 28000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-companion_attack",
+            "key": "companion_attack",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 3.2,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      }
+    ],
+    "learnset": [
+      {
+        "id": "brant-learn-1",
+        "level": 1,
+        "skillId": "signature"
+      },
+      {
+        "id": "brant-learn-9",
+        "level": 4,
+        "skillId": "brant_helmet"
+      },
+      {
+        "id": "brant-learn-22",
+        "level": 8,
+        "skillId": "brant_swing"
+      },
+      {
+        "id": "brant-learn-4",
+        "level": 14,
+        "skillId": "brant_tap"
+      },
+      {
+        "id": "brant-learn-15",
+        "level": 20,
+        "skillId": "brant_wedge"
+      },
+      {
+        "id": "brant-learn-30",
+        "level": 27,
+        "skillId": "brant_fault"
+      },
+      {
+        "id": "brant-learn-38",
+        "level": 35,
+        "skillId": "brant_air"
+      },
+      {
+        "id": "brant-learn-46",
+        "level": 44,
+        "skillId": "brant_dust"
+      },
+      {
+        "id": "brant-learn-50",
+        "level": 50,
+        "skillId": "brant_third_knock"
+      }
+    ],
+    "images": {
+      "portrait": "/companions/portraits/brant-fourstar-v1.png",
+      "base": "/companions/portraits/brant-fourstar-v1.png"
+    }
+  },
+  "ilse": {
+    "skill": {
+      "iconUrl": "/rpg-icons/pixel-v1/bow.png",
+      "name": "越嶺穿楊",
+      "kind": "attack",
+      "description": "每 10 秒對當前敵人射出一箭，以 210% 攻擊力結算。",
+      "cooldownMs": 10000,
+      "multiplier": 2.1,
+      "threshold": null,
+      "durationMs": null,
+      "value": null,
+      "healingIntScale": null,
+      "healingLevelScale": null,
+      "minimumHeal": null,
+      "scope": "enemy",
+      "effects": [
+        {
+          "id": "legacy-attack",
+          "key": "companion_attack",
+          "target": "enemy",
+          "trigger": "on_cooldown_ready",
+          "chance": 100,
+          "duration": {
+            "mode": "instant",
+            "value": 0
+          },
+          "stackMode": "highest",
+          "maxStacks": 1,
+          "condition": {
+            "type": "always",
+            "value": null
+          },
+          "params": {
+            "value": 2.1,
+            "intScale": null,
+            "levelScale": null,
+            "minimum": null,
+            "element": "none",
+            "interval": null,
+            "cap": null
+          }
+        }
+      ]
+    },
+    "skillLibrary": [
+      {
+        "id": "ilse_fletch",
+        "iconUrl": "/uploads/companion-skills/v1/ilse_fletch.png",
+        "name": "青羽速射",
+        "kind": "attack",
+        "description": "迅速補射一枚青羽箭，造成 112% 攻擊力的一擊。 冷卻 4 秒。",
+        "cooldownMs": 4000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-companion_attack",
+            "key": "companion_attack",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 1.12,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "ilse_trail",
+        "iconUrl": "/rpg-icons/pixel-v1/compass.png",
+        "name": "標記山徑",
+        "kind": "buff",
+        "description": "指出射線上的空隙，敵方對自家小隊的防禦降低 8%，持續 8 秒。 冷卻 20 秒。",
+        "cooldownMs": 20000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-def_down",
+            "key": "def_down",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 8
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 8,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "ilse_ridge",
+        "iconUrl": "/rpg-icons/pixel-v1/quill.png",
+        "name": "山脊強弓",
+        "kind": "attack",
+        "description": "從高處拉滿弓弦，造成 220% 攻擊力的一擊。 冷卻 14 秒。",
+        "cooldownMs": 14000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-companion_attack",
+            "key": "companion_attack",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 2.2,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "ilse_sight",
+        "iconUrl": "/rpg-icons/pixel-v1/ring.png",
+        "name": "屏息定弦",
+        "kind": "buff",
+        "description": "調整呼吸，自身攻擊提高 12%，持續 8 秒。 冷卻 20 秒。",
+        "cooldownMs": 20000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-atk_multiplier_up",
+            "key": "atk_multiplier_up",
+            "target": "self",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 8
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 12,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "ilse_snow",
+        "iconUrl": "/rpg-icons/pixel-v1/orb.png",
+        "name": "飛雪障目",
+        "kind": "buff",
+        "description": "射散粉雪，敵方對自家小隊的命中降低 8 點，持續 6 秒。 冷卻 22 秒。",
+        "cooldownMs": 22000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-hit_down",
+            "key": "hit_down",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 6
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 8,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "ilse_signal",
+        "iconUrl": "/rpg-icons/pixel-v1/flag.png",
+        "name": "傳驛鳴鏑",
+        "kind": "buff",
+        "description": "鳴鏑為隊友指路，全隊傷害提高 10%，持續 8 秒。 冷卻 24 秒。",
+        "cooldownMs": 24000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-party_damage_up",
+            "key": "party_damage_up",
+            "target": "owner_squad",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 8
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 10,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "ilse_seal",
+        "iconUrl": "/rpg-icons/pixel-v1/shard.png",
+        "name": "破蠟一矢",
+        "kind": "buff",
+        "description": "標出破綻，自家小隊對目標的傷害提高 12%，持續 6 秒。 冷卻 26 秒。",
+        "cooldownMs": 26000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-companion_exposed",
+            "key": "companion_exposed",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 6
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 12,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "ilse_delivery",
+        "iconUrl": "/rpg-icons/pixel-v1/dove.png",
+        "name": "信抵長嶺",
+        "kind": "attack",
+        "description": "跨越山嶺射出長箭，造成 325% 攻擊力的一擊。 冷卻 28 秒。",
+        "cooldownMs": 28000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-companion_attack",
+            "key": "companion_attack",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 3.25,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      }
+    ],
+    "learnset": [
+      {
+        "id": "ilse-learn-1",
+        "level": 1,
+        "skillId": "signature"
+      },
+      {
+        "id": "ilse-learn-4",
+        "level": 2,
+        "skillId": "ilse_fletch"
+      },
+      {
+        "id": "ilse-learn-22",
+        "level": 6,
+        "skillId": "ilse_sight"
+      },
+      {
+        "id": "ilse-learn-9",
+        "level": 11,
+        "skillId": "ilse_trail"
+      },
+      {
+        "id": "ilse-learn-15",
+        "level": 17,
+        "skillId": "ilse_ridge"
+      },
+      {
+        "id": "ilse-learn-38",
+        "level": 24,
+        "skillId": "ilse_signal"
+      },
+      {
+        "id": "ilse-learn-30",
+        "level": 32,
+        "skillId": "ilse_snow"
+      },
+      {
+        "id": "ilse-learn-46",
+        "level": 41,
+        "skillId": "ilse_seal"
+      },
+      {
+        "id": "ilse-learn-50",
+        "level": 50,
+        "skillId": "ilse_delivery"
+      }
+    ],
+    "images": {
+      "portrait": "/companions/portraits/ilse-fourstar-v1.png",
+      "base": "/companions/portraits/ilse-fourstar-v1.png"
+    }
+  },
+  "egret": {
+    "skill": {
+      "name": "破曉斬",
+      "kind": "attack",
+      "description": "源自守城斷後的劍術。自動對目前敵人施放破曉斬，該次攻擊 ATK 為普攻的 180%，冷卻 8 秒。沿用玩家命中、暴擊、防禦與裝備計算，不是固定真實傷害；未冷卻完成時正常普攻。",
+      "cooldownMs": 8000,
+      "multiplier": 1.8,
+      "threshold": null,
+      "durationMs": null,
+      "value": null,
+      "healingIntScale": null,
+      "healingLevelScale": null,
+      "minimumHeal": null,
+      "scope": "enemy",
+      "effects": [
+        {
+          "id": "legacy-attack",
+          "key": "companion_attack",
+          "target": "enemy",
+          "trigger": "on_cooldown_ready",
+          "chance": 100,
+          "duration": {
+            "mode": "instant",
+            "value": 0
+          },
+          "stackMode": "highest",
+          "maxStacks": 1,
+          "condition": {
+            "type": "always",
+            "value": null
+          },
+          "params": {
+            "value": 1.8,
+            "intScale": null,
+            "levelScale": null,
+            "minimum": null,
+            "element": "none",
+            "interval": null,
+            "cap": null
+          }
+        }
+      ]
+    },
+    "skillLibrary": [
+      {
+        "id": "egret_gate_thrust",
+        "name": "守門刺",
+        "kind": "attack",
+        "description": "短促突刺，單體 ATK×1.15。 冷卻4秒。同類效果取最高、不疊加。",
+        "cooldownMs": 4000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-companion_attack",
+            "key": "companion_attack",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 1.15,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "egret_night_watch",
+        "name": "夜哨",
+        "kind": "buff",
+        "description": "自身 HP＜75% 時受到傷害降低12%，持續8秒。 冷卻18秒。同類效果取最高、不疊加。",
+        "cooldownMs": 18000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-damage_reduction",
+            "key": "damage_reduction",
+            "target": "self",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 8
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "self_hp_below",
+              "value": 75
+            },
+            "params": {
+              "value": 12,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "egret_rearguard_flash",
+        "name": "斷後一閃",
+        "kind": "attack",
+        "description": "單體 ATK×2.25。 冷卻14秒。同類效果取最高、不疊加。",
+        "cooldownMs": 14000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-companion_attack",
+            "key": "companion_attack",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 2.25,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "egret_comrade_oath",
+        "name": "同袍之誓",
+        "kind": "buff",
+        "description": "自身 ATK提高12%，持續10秒。 冷卻22秒。同類效果取最高、不疊加。",
+        "cooldownMs": 22000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-atk_multiplier_up",
+            "key": "atk_multiplier_up",
+            "target": "self",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 10
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 12,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "egret_breach_thrust",
+        "name": "缺口突刺",
+        "kind": "buff",
+        "description": "敵方防禦降低10%，持續8秒；僅自家小隊攻擊受益，不附帶攻擊。 冷卻20秒。同類效果取最高、不疊加。",
+        "cooldownMs": 20000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-def_down",
+            "key": "def_down",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 8
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 10,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "egret_daybreak_call",
+        "name": "天光號令",
+        "kind": "buff",
+        "description": "主人與自己的夥伴增傷10%，持續8秒。 冷卻24秒。同類效果取最高、不疊加。",
+        "cooldownMs": 24000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-party_damage_up",
+            "key": "party_damage_up",
+            "target": "owner_squad",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 8
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 10,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "egret_hold_until_dawn",
+        "name": "守至破曉",
+        "kind": "attack",
+        "description": "守住最後一班夜哨，單體 ATK×3.3。 冷卻28秒。同類效果取最高、不疊加。",
+        "cooldownMs": 28000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-companion_attack",
+            "key": "companion_attack",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 3.3,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "egret_reunion_vow",
+        "name": "重逢之約",
+        "kind": "heal",
+        "description": "自身 HP＜35% 時回復最大HP的18%，不復活。 冷卻35秒。同類效果取最高、不疊加。",
+        "cooldownMs": 35000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-companion_self_heal",
+            "key": "companion_self_heal",
+            "target": "self",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "self_hp_below",
+              "value": 35
+            },
+            "params": {
+              "value": 18,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      }
+    ],
+    "learnset": [
+      {
+        "id": "egret-learn-1",
+        "level": 1,
+        "skillId": "signature"
+      },
+      {
+        "id": "egret-learn-4",
+        "level": 4,
+        "skillId": "egret_gate_thrust"
+      },
+      {
+        "id": "egret-learn-9",
+        "level": 9,
+        "skillId": "egret_night_watch"
+      },
+      {
+        "id": "egret-learn-15",
+        "level": 15,
+        "skillId": "egret_rearguard_flash"
+      },
+      {
+        "id": "egret-learn-22",
+        "level": 22,
+        "skillId": "egret_comrade_oath"
+      },
+      {
+        "id": "egret-learn-30",
+        "level": 30,
+        "skillId": "egret_breach_thrust"
+      },
+      {
+        "id": "egret-learn-38",
+        "level": 38,
+        "skillId": "egret_daybreak_call"
+      },
+      {
+        "id": "egret-learn-46",
+        "level": 46,
+        "skillId": "egret_hold_until_dawn"
+      },
+      {
+        "id": "egret-learn-50",
+        "level": 50,
+        "skillId": "egret_reunion_vow"
+      }
+    ],
+    "images": {
+      "portrait": "/companions/portraits/egret-fourstar-v7.png",
+      "base": "/companions/portraits/egret-fourstar-v7.png"
+    }
+  },
+  "tactician": {
+    "skill": {
+      "name": "同心策",
+      "kind": "buff",
+      "description": "源自讓所有同伴平安歸來的戰術。自動使主人與自己的存活夥伴傷害提高 15%，持續 8 秒、冷卻 12 秒。相同來源的同心策不疊加，多個同心策取最高效果；增益仍有效且全員已有時不重放。不影響其他玩家。",
+      "cooldownMs": 12000,
+      "multiplier": null,
+      "threshold": null,
+      "durationMs": 8000,
+      "value": 15,
+      "healingIntScale": null,
+      "healingLevelScale": null,
+      "minimumHeal": null,
+      "scope": "owner_squad",
+      "effects": [
+        {
+          "id": "legacy-buff",
+          "key": "party_damage_up",
+          "target": "owner_squad",
+          "trigger": "on_cooldown_ready",
+          "chance": 100,
+          "duration": {
+            "mode": "seconds",
+            "value": 8
+          },
+          "stackMode": "highest",
+          "maxStacks": 1,
+          "condition": {
+            "type": "always",
+            "value": null
+          },
+          "params": {
+            "value": 15,
+            "intScale": null,
+            "levelScale": null,
+            "minimum": null,
+            "element": "none",
+            "interval": null,
+            "cap": null
+          }
+        }
+      ]
+    },
+    "skillLibrary": [
+      {
+        "id": "tactician_probe_move",
+        "name": "試探落子",
+        "kind": "attack",
+        "description": "單體ATK×1.05，讀局試探。 冷卻5秒。同類效果取最高、不疊加。",
+        "cooldownMs": 5000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-companion_attack",
+            "key": "companion_attack",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 1.05,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "tactician_steady_plan",
+        "name": "穩陣小策",
+        "kind": "buff",
+        "description": "有自家存活成員HP＜70%時，自家小隊受到傷害降低8%，持續8秒。 冷卻22秒。同類效果取最高、不疊加。",
+        "cooldownMs": 22000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-party_damage_reduction",
+            "key": "party_damage_reduction",
+            "target": "owner_squad",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 8
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "target_hp_below",
+              "value": 70
+            },
+            "params": {
+              "value": 8,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "tactician_cracked_piece",
+        "name": "裂棋提醒",
+        "kind": "buff",
+        "description": "自身HP＜60%時受到傷害降低15%，持續6秒。 冷卻20秒。同類效果取最高、不疊加。",
+        "cooldownMs": 20000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-damage_reduction",
+            "key": "damage_reduction",
+            "target": "self",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 6
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "self_hp_below",
+              "value": 60
+            },
+            "params": {
+              "value": 15,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "tactician_break_the_game",
+        "name": "破局一手",
+        "kind": "buff",
+        "description": "敵方防禦降低12%，持續8秒；僅自家小隊攻擊受益。 冷卻20秒。同類效果取最高、不疊加。",
+        "cooldownMs": 20000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-def_down",
+            "key": "def_down",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 8
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 12,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "tactician_regroup_order",
+        "name": "歸陣號令",
+        "kind": "buff",
+        "description": "敵方ATK降低10%，持續8秒；僅影響對自家小隊的傷害。 冷卻22秒。同類效果取最高、不疊加。",
+        "cooldownMs": 22000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-atk_down",
+            "key": "atk_down",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 8
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 10,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "tactician_leave_no_one",
+        "name": "虛實之局",
+        "kind": "buff",
+        "description": "敵方命中數值降低8點，持續6秒；仍沿用共用命中公式與上下限，僅影響對自家小隊。 冷卻24秒。同類效果取最高、不疊加。",
+        "cooldownMs": 24000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-hit_down",
+            "key": "hit_down",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 6
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 8,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "tactician_everyone_returns",
+        "name": "全員歸來",
+        "kind": "heal",
+        "description": "自家最低血量比例成員HP＜35%時回復INT×2.2＋自身等級×2；不復活。 冷卻24秒。同類效果取最高、不疊加。",
+        "cooldownMs": 24000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-companion_heal",
+            "key": "companion_heal",
+            "target": "lowest_hp_owner_squad",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "target_hp_below",
+              "value": 35
+            },
+            "params": {
+              "value": 0,
+              "intScale": 2.2,
+              "levelScale": 2,
+              "minimum": 1,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "tactician_people_beyond_board",
+        "name": "棋外之人",
+        "kind": "buff",
+        "description": "揭露敵方破綻6秒，自家小隊對該目標的傷害加成提高12%；不改其他玩家及共用怪攻擊時鐘。 冷卻28秒。同類效果取最高、不疊加。",
+        "cooldownMs": 28000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-companion_exposed",
+            "key": "companion_exposed",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 6
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 12,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      }
+    ],
+    "learnset": [
+      {
+        "id": "tactician-learn-1",
+        "level": 1,
+        "skillId": "signature"
+      },
+      {
+        "id": "tactician-learn-5",
+        "level": 5,
+        "skillId": "tactician_probe_move"
+      },
+      {
+        "id": "tactician-learn-11",
+        "level": 11,
+        "skillId": "tactician_steady_plan"
+      },
+      {
+        "id": "tactician-learn-17",
+        "level": 17,
+        "skillId": "tactician_cracked_piece"
+      },
+      {
+        "id": "tactician-learn-24",
+        "level": 24,
+        "skillId": "tactician_break_the_game"
+      },
+      {
+        "id": "tactician-learn-32",
+        "level": 32,
+        "skillId": "tactician_regroup_order"
+      },
+      {
+        "id": "tactician-learn-40",
+        "level": 40,
+        "skillId": "tactician_leave_no_one"
+      },
+      {
+        "id": "tactician-learn-48",
+        "level": 48,
+        "skillId": "tactician_everyone_returns"
+      },
+      {
+        "id": "tactician-learn-50",
+        "level": 50,
+        "skillId": "tactician_people_beyond_board"
+      }
+    ],
+    "images": {
+      "portrait": "/companions/portraits/tactician-fourstar-v7.png",
+      "base": "/companions/portraits/tactician-fourstar-v7.png"
+    }
+  },
+  "healer": {
+    "skill": {
+      "name": "歸息",
+      "kind": "heal",
+      "description": "源自行醫手札累積的救護經驗。主人或自己的存活夥伴 HP 低於 70% 時，自動治療血量比例最低的一位；回復量＝四捨五入（INT×2＋自身等級×3），最低 1，不超過缺少的 HP，冷卻 6 秒。不復活、不照顧其他玩家，不符合條件不耗冷卻。",
+      "cooldownMs": 6000,
+      "multiplier": null,
+      "threshold": 0.7,
+      "durationMs": null,
+      "value": null,
+      "healingIntScale": 2,
+      "healingLevelScale": 3,
+      "minimumHeal": 1,
+      "scope": "owner_squad",
+      "effects": [
+        {
+          "id": "legacy-heal",
+          "key": "companion_heal",
+          "target": "lowest_hp_owner_squad",
+          "trigger": "on_low_hp",
+          "chance": 100,
+          "duration": {
+            "mode": "instant",
+            "value": 0
+          },
+          "stackMode": "highest",
+          "maxStacks": 1,
+          "condition": {
+            "type": "target_hp_below",
+            "value": 70
+          },
+          "params": {
+            "value": 0,
+            "intScale": 2,
+            "levelScale": 3,
+            "minimum": 1,
+            "element": "none",
+            "interval": null,
+            "cap": null
+          }
+        }
+      ]
+    },
+    "skillLibrary": [
+      {
+        "id": "healer_field_bandage",
+        "name": "止血包紮",
+        "kind": "heal",
+        "description": "自身 HP＜55% 時回復 INT×1.2＋自身等級×2。 冷卻12秒。同類效果取最高、不疊加。",
+        "cooldownMs": 12000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-companion_heal",
+            "key": "companion_heal",
+            "target": "self",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "self_hp_below",
+              "value": 55
+            },
+            "params": {
+              "value": 0,
+              "intScale": 1.2,
+              "levelScale": 2,
+              "minimum": 1,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "healer_staff_tap",
+        "name": "杖柄輕擊",
+        "kind": "attack",
+        "description": "單體 ATK×1.1，行醫途中的自保手法。 冷卻5秒。同類效果取最高、不疊加。",
+        "cooldownMs": 5000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-companion_attack",
+            "key": "companion_attack",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 1.1,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "healer_roadside_rest",
+        "name": "行路歇息",
+        "kind": "heal",
+        "description": "自家最低血量比例成員HP＜85%時，每2秒回復INT×0.4＋自身等級，共3次；施放時保存治療量。 冷卻16秒。同類效果取最高、不疊加。",
+        "cooldownMs": 16000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-companion_regen",
+            "key": "companion_regen",
+            "target": "lowest_hp_owner_squad",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 6
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "target_hp_below",
+              "value": 85
+            },
+            "params": {
+              "value": 0,
+              "intScale": 0.4,
+              "levelScale": 1,
+              "minimum": 1,
+              "element": "none",
+              "interval": 2,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "healer_herbal_aid",
+        "name": "草藥急救",
+        "kind": "heal",
+        "description": "自家最低血量比例成員HP＜40%時，回復INT×3.4＋自身等級×3。 冷卻18秒。同類效果取最高、不疊加。",
+        "cooldownMs": 18000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-companion_heal",
+            "key": "companion_heal",
+            "target": "lowest_hp_owner_squad",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "target_hp_below",
+              "value": 40
+            },
+            "params": {
+              "value": 0,
+              "intScale": 3.4,
+              "levelScale": 3,
+              "minimum": 1,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "healer_travel_words",
+        "name": "同行勉勵",
+        "kind": "buff",
+        "description": "自身INT提高12%，持續10秒，增加後續治療量。 冷卻24秒。同類效果取最高、不疊加。",
+        "cooldownMs": 24000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-companion_int_up",
+            "key": "companion_int_up",
+            "target": "self",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 10
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 12,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "healer_rainy_clinic",
+        "name": "雨夜診療",
+        "kind": "buff",
+        "description": "有自家存活成員HP＜60%時，自家小隊受到傷害降低10%，持續6秒。 冷卻24秒。同類效果取最高、不疊加。",
+        "cooldownMs": 24000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-party_damage_reduction",
+            "key": "party_damage_reduction",
+            "target": "owner_squad",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 6
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "target_hp_below",
+              "value": 60
+            },
+            "params": {
+              "value": 10,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "healer_names_in_notebook",
+        "name": "苦藥制敵",
+        "kind": "buff",
+        "description": "敵方ATK降低8%，持續6秒；僅影響對自家小隊的傷害。 冷卻22秒。同類效果取最高、不疊加。",
+        "cooldownMs": 22000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "enemy",
+        "effects": [
+          {
+            "id": "tactical-atk_down",
+            "key": "atk_down",
+            "target": "enemy",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "seconds",
+              "value": 6
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "always",
+              "value": null
+            },
+            "params": {
+              "value": 8,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      },
+      {
+        "id": "healer_light_on_the_way",
+        "name": "歸途有燈",
+        "kind": "buff",
+        "description": "解除自家存活成員一項可淨化負面狀態，優先可解除狀態最多者，同數先低血量比例。不解除控制、王機制或永久效果。 冷卻24秒。同類效果取最高、不疊加。",
+        "cooldownMs": 24000,
+        "multiplier": null,
+        "threshold": null,
+        "durationMs": null,
+        "value": null,
+        "healingIntScale": null,
+        "healingLevelScale": null,
+        "minimumHeal": null,
+        "scope": "owner_squad",
+        "effects": [
+          {
+            "id": "tactical-companion_cleanse",
+            "key": "companion_cleanse",
+            "target": "owner_squad",
+            "trigger": "on_cooldown_ready",
+            "chance": 100,
+            "duration": {
+              "mode": "instant",
+              "value": 0
+            },
+            "stackMode": "highest",
+            "maxStacks": 1,
+            "condition": {
+              "type": "target_has_debuff",
+              "value": null
+            },
+            "params": {
+              "value": 1,
+              "intScale": null,
+              "levelScale": null,
+              "minimum": null,
+              "element": "none",
+              "interval": null,
+              "cap": null
+            }
+          }
+        ]
+      }
+    ],
+    "learnset": [
+      {
+        "id": "healer-learn-1",
+        "level": 1,
+        "skillId": "signature"
+      },
+      {
+        "id": "healer-learn-3",
+        "level": 3,
+        "skillId": "healer_field_bandage"
+      },
+      {
+        "id": "healer-learn-8",
+        "level": 8,
+        "skillId": "healer_staff_tap"
+      },
+      {
+        "id": "healer-learn-14",
+        "level": 14,
+        "skillId": "healer_roadside_rest"
+      },
+      {
+        "id": "healer-learn-21",
+        "level": 21,
+        "skillId": "healer_herbal_aid"
+      },
+      {
+        "id": "healer-learn-29",
+        "level": 29,
+        "skillId": "healer_travel_words"
+      },
+      {
+        "id": "healer-learn-37",
+        "level": 37,
+        "skillId": "healer_rainy_clinic"
+      },
+      {
+        "id": "healer-learn-45",
+        "level": 45,
+        "skillId": "healer_names_in_notebook"
+      },
+      {
+        "id": "healer-learn-50",
+        "level": 50,
+        "skillId": "healer_light_on_the_way"
+      }
+    ],
+    "images": {
+      "portrait": "/companions/portraits/healer-fourstar-v7.png",
+      "base": "/companions/portraits/healer-fourstar-v7.png"
+    }
+  }
+}

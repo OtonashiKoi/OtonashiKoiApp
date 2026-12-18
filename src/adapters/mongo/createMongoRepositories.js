@@ -11,10 +11,10 @@ const { isMergeableEntry, stackCountsByItemId, reconcileStackableInventory, inve
 const { slimProgressForStorage, slimInventoryEntry, slimInventoryArray } = require("../../shared/inventoryStorage");
 const seasonState = require("../../services/access/seasonStateStore");
 const maintenance = require("../../services/access/maintenanceStore");
+const { mergeCardDexFields, omitReceipts } = require("./progressReceiptLedger");
 const { claimMonsterKill } = require("./claimMonsterKill");
 const { saveActiveMonsterState } = require("./saveActiveMonsterState");
 const { createWorldBossEventRepository } = require("./createWorldBossEventRepository");
-
 function emitRealtimeInvalidate(type, discordId) {
   if (!discordId) return;
   try {
@@ -33,7 +33,6 @@ function emitRealtimeInvalidate(type, discordId) {
     // event bus not available（例如測試環境）→ 安靜忽略
   }
 }
-
 function createMongoRepositories() {
   seasonState.ensureLoaded().catch(() => {});
   const collection = async (name) => (await getMongoDb()).collection(name);
@@ -63,6 +62,10 @@ function createMongoRepositories() {
 
   const normalizeProgressItemEntry = (entry) => {
     if (!entry || typeof entry !== "object") return entry;
+    if (entry.itemId === require("../../shared/christmasBosses").giftId && entry.itemEffect?.type !== "open_christmas_gift") {
+      const {gift} = require("../../shared/christmasGifts");
+      entry = { ...entry, itemName: gift.name, name: gift.name, itemType: gift.itemType, itemEffect: gift.effect };
+    }
     const itemName = String(entry.itemName || entry.name || entry.itemId || entry.uuid || "未知道具");
     const itemId = entry.itemId || entry.id || null;
     return {
@@ -193,6 +196,9 @@ function createMongoRepositories() {
   };
 
   const repos = {
+    liveCoins: require("./liveCoins").createLiveCoins(collection,emitRealtimeInvalidate,maintenance.isStrict),
+    obsFishRepository: require("./obsFishCharacters").createObsFishRepository(collection, emitRealtimeInvalidate, maintenance.isStrict),
+    companionRepository: require("./createCompanionRepository").createCompanionRepository(collection),
     accessControlRepository: {
       async get() {
         const row = await (await collection("accessControl")).findOne({ _id: "default" });
@@ -224,6 +230,14 @@ function createMongoRepositories() {
       }
     },
     playerRepository: {
+      async createIfAbsent(player) {
+        return (await collection("players")).findOneAndUpdate({ discordId: player.discordId },
+          { $setOnInsert: player }, { upsert: true, returnDocument: "after" });
+      },
+      async finishFirstAdventureEnrollment(discordId, uuid) {
+        await (await collection("players")).updateOne({ discordId, pendingFirstAdventure: uuid },
+          { $unset: { pendingFirstAdventure: "" } });
+      },
       async findByDiscordId(discordId) {
         return (await collection("players")).findOne({ discordId });
       },
@@ -255,9 +269,10 @@ function createMongoRepositories() {
         return null;
       },
       async save(player) {
+        const { pendingFirstAdventure: _pending, _id, ...data } = player;
         await (await collection("players")).updateOne(
           { discordId: player.discordId },
-          { $set: player },
+          { $set: data },
           { upsert: true }
         );
         return player;
@@ -269,6 +284,14 @@ function createMongoRepositories() {
     streamAccountBindingRepository: createStreamAccountBindingRepository({ collection }),
     creatorTokenRepository: createCreatorTokenRepository({ collection }),
     walletRepository: {
+      async diamondHoldings() {
+        return require("./diamondSpending").readDiamondHoldings(await collection("wallets"));
+      },
+      async createIfAbsent(wallet) {
+        if (maintenance.isStrict()) throw new Error("SEASON_RESET_WRITE_LOCKED");
+        return (await collection("wallets")).findOneAndUpdate({ playerId: wallet.playerId },
+          { $setOnInsert: { ...wallet, seasonKey: await seasonState.ensureLoaded() } }, { upsert: true, returnDocument: "after", projection: { _currencySettlement: 0 } });
+      },
       async findByPlayerId(playerId) {
         return (await collection("wallets")).findOne({ playerId }, { projection: { _currencySettlement: 0 } });
       },
@@ -308,15 +331,16 @@ function createMongoRepositories() {
       // 鑽石不足 → 回傳 null（不會扣成負數，也不會加格）。
       async purchaseBackpackSlots(playerId, diamondCost, slotsAdd) {
         if (maintenance.isStrict()) return null;
-        const col = await collection("wallets");
-        const updated = await col.findOneAndUpdate(
-          { playerId, diamond: { $gte: diamondCost } },
-          { $inc: { diamond: -diamondCost, bonusBackpackSlots: slotsAdd }, $set: { updatedAt: new Date().toISOString() } },
-          { returnDocument: "after" }
-        );
-        if (!updated) return null; // 鑽石不足
-        emitRealtimeInvalidate("wallet", playerId);
-        return updated;
+        try {
+          const result = await repos.transactionRepository.grantCurrencyAtomic({
+            playerId, currencyType: "diamond", amount: -diamondCost, purchasedBackpackSlots: slotsAdd,
+            source: "backpack:expand", operator: "backpack"
+          });
+          return result.wallet;
+        } catch (error) {
+          if (error.code === "INSUFFICIENT_BALANCE") return null;
+          throw error;
+        }
       },
       // 純發放「賽季背包格」（不扣鑽，供消耗品/圖鑑獎勵用；換季會清零，與花鑽的永久格分開）
       async grantBackpackSlots(playerId, slotsAdd) {
@@ -335,13 +359,34 @@ function createMongoRepositories() {
       }
     },
     progressRepository: {
+      ...require("./firstAdventureProgress").createFirstAdventureProgress({ collection, emitRealtimeInvalidate }),
+      async getFiveDayGiftRecord(playerId) {
+        return (await collection("progress")).findOne({ playerId }, { projection: { seasonKey: 1, fiveDayGifts: 1 } });
+      },
+      async claimFiveDayGift(playerId, seasonKey, count, next, entry) {
+        if (maintenance.isStrict()) throw new Error("SEASON_RESET_WRITE_LOCKED");
+        const result = await (await collection("progress")).updateOne({
+          ...seasonState.progressFilter(playerId, seasonKey || seasonState.LEGACY_KEY),
+          "fiveDayGifts.count": count === 0 ? { $in: [null, 0] } : count,
+          "fiveDayGifts.date": { $ne: next.date },
+        }, { $set: { fiveDayGifts: next, updatedAt: new Date().toISOString() }, $push: { inventory: entry } });
+        if (result.matchedCount) emitRealtimeInvalidate("progress", playerId);
+        return result.matchedCount === 1;
+      },
+      async createIfAbsent(initial) {
+        if (maintenance.isStrict()) throw new Error("SEASON_RESET_WRITE_LOCKED");
+        const seasonKey = await seasonState.ensureLoaded();
+        await (await collection("progress")).updateOne({ playerId: initial.playerId },
+          { $setOnInsert: { ...slimProgressForStorage(initial), seasonKey } }, { upsert: true });
+        return this.findByPlayerId(initial.playerId);
+      },
       ...require("./normalLiveRewardInventory").createNormalLiveRewardInventory({collection,normalizeLowLevelJobBadge,emitRealtimeInvalidate}),
       async findByPlayerId(playerId, { includeLiveRewardReceipts = false } = {}) {
         // Historical reward payloads grow with every kill. Gameplay reads need
         // current inventory/state, never megabytes of old awarded item copies.
         // $set-based saves leave these omitted fields intact in MongoDB.
         const progress = await (await collection("progress")).findOne({ playerId },
-          includeLiveRewardReceipts ? {} : {projection:{normalLiveDropReceipts:0,normalLiveExpResults:0,expGrantReceipts:0,normalLiveSessionReceipts:0,inventorySaveReceipts:0}});
+          includeLiveRewardReceipts ? {} : {projection:{liveTicketGrants:0,obsFishImports:0,normalLiveDropReceipts:0,normalLiveExpResults:0,expGrantReceipts:0,normalLiveSessionReceipts:0,inventorySaveReceipts:0,ownedCompanions:0}});
         if (!progress) return progress;
         if (!progress.seasonKey) progress.seasonKey = seasonState.LEGACY_KEY;
         const normalized = normalizeProgressDocumentWithGemStacks(progress);
@@ -427,8 +472,8 @@ function createMongoRepositories() {
         // 儲存前瘦身 inventory(去除可從道具庫還原的肥欄位),避免 progress 文件撐爆 16MB
         // 通關記錄只透過原子欄位更新，舊戰鬥快照不得覆蓋其他並行結算。
         // MongoDB owns _id; cloned BSON ObjectIds must never be written back as mutable fields.
-        const { _id: _mongoId, accountWorldBossClears: _accountClears, chestAnnouncementKnownItemIds: _chestAnnouncementKnownItemIds, inventorySaveReceipts: _saveReceipts, ...mutableProgress } = slimProgressForStorage(normalizeProgressDocumentWithGemStacks(progress));
-        progress = require("./progressReceiptLedger").omitReceipts(mutableProgress);
+        const { _id: _mongoId, accountWorldBossClears: _accountClears, chestAnnouncementKnownItemIds: _chestAnnouncementKnownItemIds, starterPotionSeason: _giftSeason, starterPotionsLeft: _giftLeft, livePotionReceipts: _potionReceipts, inventorySaveReceipts: _saveReceipts, ownedCompanions: _ownedCompanions, summonCounters: _summonCounters, summonReceipt: _summonReceipt, firstAdventure: _firstAdventure, liveTicketGrants: _liveTicketGrants, fiveDayGifts: _fiveDayGifts, companionShards: _companionShards, ...mutableProgress } = slimProgressForStorage(normalizeProgressDocumentWithGemStacks(progress));
+        progress = omitReceipts(mutableProgress);
         const expectedSeasonKey = String(progress.seasonKey || baseline?.seasonKey || seasonState.getActiveKey());
         progress.seasonKey = expectedSeasonKey;
         const guarded = (extra = {}) => ({ ...seasonState.progressFilter(progress.playerId, expectedSeasonKey), ...extra });
@@ -446,8 +491,7 @@ function createMongoRepositories() {
             let savedAt = now;
             let result;
 
-            // Even an EXP-only save can contain stale equipment. Read the latest
-            // item locations/locks and CAS them together with the inventory merge.
+            // CAS item locations and locks even when saving an EXP-only change.
             const { inventory: _omit, ...rest } = progress;
             if (!baseline || baseline.activePetUuid === progress.activePetUuid) delete rest.activePetUuid;
             if (baseline?.equipmentSig === JSON.stringify(progress.equipment)) delete rest.equipment;
@@ -457,9 +501,10 @@ function createMongoRepositories() {
             for (let casTry = 0; casTry < 5; casTry++) {
               const cur = await coll.findOne(guarded(), { projection: {
                 inventory: 1, equipment: 1, characterSlots: 1, activeCharacterSlot: 1,
-                pets: 1, activePetUuid: 1, updatedAt: 1, seasonKey: 1, inventorySaveReceipts: 1
+                "firstAdventure.stage": 1, "firstAdventure.swordUuid": 1, combatPotionPlan: 1, combatPotionSettings: 1, pets: 1, activePetUuid: 1, updatedAt: 1, seasonKey: 1, inventorySaveReceipts: 1, "ownedCompanions.transferred": 1
               } });
               if (!cur) break;
+              require("../../shared/seasonPotions").keepNewerPreferences(rest, cur);
               casMatched = true;
               if (cur.inventorySaveReceipts?.includes(inventorySaveId)) {
                 progress.inventory = cur.inventory; progress.equipment = cur.equipment;
@@ -474,13 +519,13 @@ function createMongoRepositories() {
               // Exact item-state guards also catch two writes within the same millisecond.
               const itemGuard = Object.fromEntries(["inventory", "equipment", "characterSlots", "activeCharacterSlot", "pets", "activePetUuid"]
                 .map(key => [key, cur[key] === undefined ? { $exists: false } : cur[key]]));
-              const write = { ...rest, updatedAt: now };
+              const write = { ...mergeCardDexFields(rest), updatedAt: now };
               if (!invUntouched) write.inventory = next.inventory;
               if (Object.hasOwn(rest, "pets")) write.pets = next.pets;
               if (Object.hasOwn(rest, "equipment")) write.equipment = next.equipment;
               if (Object.hasOwn(rest, "characterSlots")) write.characterSlots = next.characterSlots;
               const cas = await coll.updateOne(
-                guarded({ updatedAt: cur.updatedAt, ...itemGuard }),
+                guarded({ updatedAt: cur.updatedAt, "ownedCompanions.transferred": cur.ownedCompanions?.transferred === undefined ? { $exists: false } : cur.ownedCompanions.transferred, ...itemGuard }),
                 { $set: write, ...inventorySaveReceipt(inventorySaveId) }, { upsert: false }
               );
               if (cas.matchedCount > 0) {
@@ -537,7 +582,7 @@ function createMongoRepositories() {
             const isLastAttempt = attempt === maxRetries;
             console.error(`[ProgressRepository] Save failed for ${progress.playerId} (attempt ${attempt}/${maxRetries}):`, err.message);
 
-            if (["STALE_SEASON_WRITE", "INVENTORY_STACK_CONFLICT", "INVENTORY_LOCK_CONFLICT", "PET_WRITE_CONFLICT", "PET_LOCKED"].includes(err?.code)) throw err;
+            if (["STALE_SEASON_WRITE", "INVENTORY_STACK_CONFLICT", "INVENTORY_LOCK_CONFLICT", "FIRST_ADVENTURE_SWORD_REQUIRED", "PET_WRITE_CONFLICT", "PET_LOCKED"].includes(err?.code)) throw err;
             if (!isLastAttempt) {
               // 指數退避：10ms、20ms、40ms、80ms、160ms
               const delay = Math.pow(2, attempt) * 10;
@@ -583,20 +628,20 @@ function createMongoRepositories() {
           const pets = reconcilePets(fields.pets, current.pets, options.expectedPets);
           const result = await coll.updateOne(
             { ...filter, pets: current.pets === undefined ? { $exists: false } : current.pets },
-            { $set: { ...fields, pets, updatedAt: new Date().toISOString() } }
+            { $set: { ...mergeCardDexFields(omitReceipts(fields)), pets, updatedAt: new Date().toISOString() } }
           );
           if (!result.matchedCount) throw new (require("../../shared/errors").AppError)("PET_WRITE_CONFLICT", "寵物資料已更新，請重試", 409);
           emitRealtimeInvalidate("progress", playerId);
           return true;
         }
         if(Array.isArray(fields.normalLiveSessionReceipts)&&fields.normalLiveSessionReceipts.length){
-          const saved=await receiptLedger.commitSession(playerId,fields.normalLiveSessionReceipts.at(-1),fields,expectedSeasonKey);
+          const saved=await receiptLedger.commitSession(playerId,fields.normalLiveSessionReceipts.at(-1),fields,expectedSeasonKey,options.liveBestiary);
           if(saved)emitRealtimeInvalidate("progress",String(playerId));
           return saved;
         }
         const result = await (await collection("progress")).updateOne(
           seasonState.progressFilter(playerId, expectedSeasonKey),
-          { $set: { ...require("./progressReceiptLedger").omitReceipts(fields), updatedAt: new Date().toISOString() } },
+          { $set: { ...mergeCardDexFields(omitReceipts(fields)), updatedAt: new Date().toISOString() } },
           { upsert: false }
         );
         if (result.matchedCount > 0) emitRealtimeInvalidate("progress", String(playerId));
@@ -615,7 +660,13 @@ function createMongoRepositories() {
         return result.matchedCount > 0;
       },
       // CAS 寫入：只有 updatedAt 未被別人改過才成功，回傳是否成功
-      async saveIfUnchanged(progress, prevUpdatedAt) {
+      async pendingGiftGold() {
+        return (await collection("progress")).find({ "christmasGiftGold": { $exists: true, $ne: {} } }, {projection:{playerId:1, christmasGiftGold:1}}).toArray();
+      },
+      async clearGiftGold(playerId, id) {
+        await (await collection("progress")).updateOne({ playerId }, { $unset: { ["christmasGiftGold." + id]: "" } });
+      },
+      async saveIfUnchanged(progress, prevUpdatedAt, giftReceipt) {
         if (maintenance.isStrict()) {
           const error = new Error("SEASON_RESET_WRITE_LOCKED");
           error.code = "SEASON_RESET_WRITE_LOCKED";
@@ -633,17 +684,19 @@ function createMongoRepositories() {
         const petsBaseline = progress?.[INV_BASELINE_KEY]?.pets;
         // 通關記錄只透過原子欄位更新，舊戰鬥快照不得覆蓋其他並行結算。
         // MongoDB owns _id; preserve it even when a caller used structuredClone.
-        const { _id: _mongoId, accountWorldBossClears: _accountClears, inventorySaveReceipts: _saveReceipts, ...mutableProgress } = slimProgressForStorage(normalizeProgressDocumentWithGemStacks(progress));
-        progress = require("./progressReceiptLedger").omitReceipts(mutableProgress);
+        const { _id: _mongoId, accountWorldBossClears: _accountClears, inventorySaveReceipts: _saveReceipts, ownedCompanions: _ownedCompanions, summonCounters: _summonCounters, summonReceipt: _summonReceipt, firstAdventure: _firstAdventure, liveTicketGrants: _liveTicketGrants, fiveDayGifts: _fiveDayGifts, companionShards: _companionShards, ...mutableProgress } = slimProgressForStorage(normalizeProgressDocumentWithGemStacks(progress));
+        progress = omitReceipts(mutableProgress);
         const expectedSeasonKey = String(progress.seasonKey || seasonState.getActiveKey());
         progress.seasonKey = expectedSeasonKey;
-        const now = new Date().toISOString();
+        const now = new Date(Math.max(Date.now(), (Date.parse(prevUpdatedAt) || 0) + 1)).toISOString();
         const filter = prevUpdatedAt
           ? { ...seasonState.progressFilter(progress.playerId, expectedSeasonKey), updatedAt: prevUpdatedAt }
           : seasonState.progressFilter(progress.playerId, expectedSeasonKey);
         const coll = await collection("progress");
-        const current = await coll.findOne(filter, { projection: { inventory: 1, equipment: 1, characterSlots: 1, activeCharacterSlot: 1, pets: 1, activePetUuid: 1 } });
+        if (giftReceipt?.card) filter.christmasPostcardClaimed = { $ne: true };
+        const current = await coll.findOne(filter, { projection: { inventory: 1, equipment: 1, characterSlots: 1, activeCharacterSlot: 1, pets: 1, activePetUuid: 1, "firstAdventure.stage": 1, "firstAdventure.swordUuid": 1, "ownedCompanions.transferred": 1 } });
         if (!current) return false;
+        filter["ownedCompanions.transferred"] = current.ownedCompanions?.transferred === undefined ? { $exists: false } : current.ownedCompanions.transferred;
         const next = reconcileEquipmentLocks({ ...current, ...progress }, current, lockBaseline);
         next.pets = reconcilePets(progress.pets ?? current.pets, current.pets, petsBaseline || current.pets || []);
         for (const key of ["inventory", "equipment", "characterSlots", "activeCharacterSlot", "pets", "activePetUuid"]) {
@@ -652,7 +705,9 @@ function createMongoRepositories() {
         }
         const result = await (await collection("progress")).updateOne(
           filter,
-          { $set: { ...progress, updatedAt: now } },
+          { $set: { ...mergeCardDexFields(progress), updatedAt: now,
+            ...(giftReceipt?.card ? { christmasPostcardClaimed: true } : {}),
+            ...(giftReceipt?.gold ? { ["christmasGiftGold." + giftReceipt.gold]: expectedSeasonKey } : {}) } },
           { upsert: false }
         );
         if (result.matchedCount > 0) {
@@ -805,6 +860,12 @@ function createMongoRepositories() {
       }
     },
     transactionRepository: {
+      async summonHistory(query) {
+        return require("./adminSummonHistory").readAdminSummonHistory(await getMongoDb(), query);
+      },
+      async diamondSpending(query) {
+        return require("./diamondSpending").readDiamondSpending(await collection("transactions"), query);
+      },
       async grantCurrencyAtomic(input) {
         return require("./currencySettlementRuntime").grantCurrencyAtomic(input);
       },
@@ -984,6 +1045,16 @@ function createMongoRepositories() {
     },
     craftingRepository: require("./crafting/createCraftingRepository").createCraftingRepository({ emitRealtimeInvalidate }),
     itemRepository: {
+      async setCollectionArticle(id, previous, article) {
+        const filter = { id, itemType: { $in: ["collectible", "collection"] },
+          collectionArticle: previous === "" ? { $in: [null, ""] } : previous };
+        const result = await (await collection("items")).updateOne(filter, { $set: { collectionArticle: article } });
+        return result.matchedCount === 1;
+      },
+      async setPostcardGreeting(previous, message) {
+        const {card, signature} = require("../../shared/christmasGifts");
+        return this.setCollectionArticle(card.id, previous + "\n\n" + signature, message + "\n\n" + signature);
+      },
       async findByIds(ids) {
         if (!ids.length) return [];
         return (await collection("items")).find({ id: { $in: [...new Set(ids)] } }).toArray();
@@ -1003,9 +1074,11 @@ function createMongoRepositories() {
         return (await collection("items")).find({ monsterCardOf }).toArray();
       },
       async save(item) {
+        // The article editor uses a separate compare-and-set. An older item form may still be open.
+        const {collectionArticle, ...fields} = item;
         await (await collection("items")).updateOne(
           { id: item.id },
-          { $set: item },
+          { $set: fields },
           { upsert: true }
         );
         return item;
@@ -1073,6 +1146,27 @@ function createMongoRepositories() {
       }
     },
     worldBossRepository: {
+      async endEventChoiceRound(bossKey, killedAt, until) {
+        await (await collection("eventWorldBossChoices")).updateMany(
+          { bossKey, enteredAt: { $lte: killedAt }, releaseAt: { $exists: false } },
+          { $set: { releaseAt: until } }
+        );
+      },
+      async getEventChoice(playerId) {
+        return (await collection("eventWorldBossChoices")).findOne({ _id: playerId });
+      },
+      async replaceEventChoice(previous, row) {
+        const coll = await collection("eventWorldBossChoices");
+        if (previous) return Boolean((await coll.replaceOne({ _id: row._id, token: previous.token }, row)).matchedCount);
+        try { await coll.insertOne(row); return true; }
+        catch (error) { if (error.code === 11000) return false; throw error; }
+      },
+      async finishEventChoice(playerId, token, confirmed) {
+        const coll = await collection("eventWorldBossChoices");
+        const filter = { _id: playerId, token, pendingUntil: { $exists: true } };
+        if (confirmed) await coll.updateOne(filter, { $unset: { pendingUntil: "" } });
+        else await coll.deleteOne(filter);
+      },
       // bossKey 區分多隻世界王（default = 大史王；其餘如 dragon_king）
       async getConfig(bossKey = "default") {
         const row = await (await collection("worldBossConfig")).findOne({ _id: bossKey });
@@ -1115,6 +1209,24 @@ function createMongoRepositories() {
         );
         return state;
       }
+    },
+    chatFrameRepository: {
+      async findTitleHolders(ids, itemId) {
+        if (!ids.length) return [];
+        const progress = await collection("progress");
+        const rows = await progress.find({ playerId: { $in: ids }, $or: [
+          { "inventory.itemId": itemId }, { "equipment.title_eq.itemId": itemId },
+          ...require("../../shared/membershipEntitlements").PLAYABLE_SLOTS.map(slot => ({ [`characterSlots.${slot}.equipment.title_eq.itemId`]: itemId })),
+        ] }, { projection: { _id: 0, playerId: 1 } }).toArray();
+        return rows.map(row => row.playerId);
+      },
+      async recordChristmasMessage(messageId, playerId) {
+        const messages = await collection("christmasChatMessages");
+        await messages.updateOne({ _id: messageId }, { $setOnInsert: { playerId } }, { upsert: true });
+      },
+      async findChristmasMessages(ids) {
+        return (await collection("christmasChatMessages")).find({ _id: { $in: ids } }).toArray();
+      },
     },
     weeklyQuestRepository: {
       async listQuests() {
@@ -1342,7 +1454,7 @@ function createMongoRepositories() {
         );
       }
     },
-    mahjongPredictionRepository: createMahjongPredictionRepository({ collection }),
+    mahjongPredictionRepository: createMahjongPredictionRepository({ collection }), divinationRepository: require("./createDivinationRepository").createDivinationRepository({ collection }),
     casinoRepository: {
       async getState() {
         const row = await (await collection("casinoState")).findOne({ _id: "default" });
@@ -1448,6 +1560,11 @@ function createMongoRepositories() {
     },
     // 主線故事：章節（storyChapters）+ NPC（storyNpcs）
     storyRepository: {
+      async villageEventProgress(playerId) {
+        return (await collection("progress")).findOne({ playerId }, {
+          projection: { "firstAdventure.stage": 1, "ownedCompanions.villageEgretCompleted": 1, "ownedCompanions.roster": { $slice: 1 } }
+        });
+      },
       async listChapters() {
         return (await collection("storyChapters")).find({}).toArray();
       },
@@ -1479,6 +1596,15 @@ function createMongoRepositories() {
     }
   };
 
+  const bindings = repos.streamAccountBindingRepository;
+  const saveBinding = bindings.save.bind(bindings);
+  bindings.save = async (binding) => {
+    const saved = await saveBinding(binding);
+    const key = require("./obsFishCharacters").fishIdentity(saved.platform, saved.platformUserId);
+    if (key) require("../../services/chat/fishSchool").reconcileFishBinding(repos, key, saved.discordId)
+      .catch(err => console.warn("[OBS fish] binding import deferred:", err.message));
+    return saved;
+  };
   return repos;
 }
 

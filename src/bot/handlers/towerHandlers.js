@@ -3,7 +3,7 @@
 // 🗼 爬塔總開關：false = 暫停開放。
 //   已經貼在頻道的常駐面板不用刪，玩家點按鈕/選單會收到「暫停開放」的私訊提示。
 //   戰鬥核心、房間、排行等程式碼全部保留（網頁組隊爬塔也共用這裡的核心），
-//   要重新開放把這裡改回 true、並把 app 的 battle.tsx / leaderboard.tsx 的 TOWER_ENABLED 一起改 true。
+//   另受 shared/towerFeature.js 的長期封印控制，測試白名單也不例外。
 const TOWER_ENABLED = false;
 
 const { MessageFlags, ActionRowBuilder, StringSelectMenuBuilder } = require("discord.js");
@@ -148,7 +148,7 @@ async function loadMemberData(discordId) {
   const inventory     = Array.isArray(progress.inventory)     ? progress.inventory     : [];
   const activeEffects = Array.isArray(progress.activeEffects) ? progress.activeEffects : [];
   const pStats = calcPlayerStats(attrs, equipped, activeEffects, inventory,
-    { pkRating: progress.pkRating, petStat: require("../../shared/petDex").statBonusOf(progress?.petDex) });
+    { pkRating: progress.pkRating, ...require("../../shared/petFamilyBonuses").petCombatOptions(progress) });
   return {
     stats: pStats, equipped, inventory, activeEffects,
     level: Math.max(1, Number(progress.level || 1)),
@@ -1047,7 +1047,7 @@ async function awardFloorCardDrops(session, monster) {
     const finalChance = Math.min(100, Math.max(0, Number(drop.chance)));
     if (Math.random() * 100 < finalChance) {
       const equipStats = item.equipStats ? { ...item.equipStats } : {};
-      droppedItems.push({
+      droppedItems.push(require("../../services/enchant/enchantService").rollForDrop({
         uuid: require("crypto").randomUUID(),
         itemId: item.id, itemName: item.name,
         itemEffect: item.effect || { type: "none", value: 0 },
@@ -1061,7 +1061,7 @@ async function awardFloorCardDrops(session, monster) {
         monsterCardSkill: item.monsterCardSkill || null,
         enhanceLevel: 0, source: "tower_drop", sourceRef: monster.name,
         purchasedAt: new Date().toISOString(),
-      });
+      }));
     }
   }
   if (droppedItems.length === 0) return null;
@@ -1949,7 +1949,7 @@ function getTowerPotionDropPool(floor) {
 // 爬塔通關後嘗試掉落藥水給隨機成員
 async function awardFloorPotionDrop(session, floor) {
   const sc = serviceContext;
-  const pool = getTowerPotionDropPool(floor);
+  const pool = getTowerPotionDropPool(floor).filter(p => !require("../../shared/seasonPotions").IDS.has(p.id));
   const dropped = pool.find((p) => Math.random() * 100 < p.chance);
   if (!dropped) return null;
   const potion = TOWER_POTION_IDS[dropped.id];
@@ -2180,7 +2180,7 @@ async function replyTowerClosed(interaction) {
 }
 
 async function handleTowerButton(interaction) {
-  if (!TOWER_ENABLED && !isTowerTester(interaction.user?.id)) return replyTowerClosed(interaction);
+  if (require("../../shared/towerFeature").TOWER_SEALED || !TOWER_ENABLED && !isTowerTester(interaction.user?.id)) return replyTowerClosed(interaction);
   switch (interaction.customId) {
   case TOWER_IDS.openLobby:  return handleOpenLobby(interaction);
   case TOWER_IDS.join:       return handleJoin(interaction);
@@ -2203,7 +2203,7 @@ function isTowerSelectMenu(customId) {
 }
 
 async function handleTowerSelectMenu(interaction) {
-  if (!TOWER_ENABLED && !isTowerTester(interaction.user?.id)) return replyTowerClosed(interaction);
+  if (require("../../shared/towerFeature").TOWER_SEALED || !TOWER_ENABLED && !isTowerTester(interaction.user?.id)) return replyTowerClosed(interaction);
   if (interaction.customId === "tower:role_select:create") {
     return handleOpenLobbyWithRole(interaction, interaction.values?.[0]);
   }

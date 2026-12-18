@@ -6,6 +6,8 @@ const path = require("node:path");
 const v8 = require("node:v8");
 const { Client, GatewayIntentBits, Events, MessageFlags, PermissionsBitField, RESTEvents, Options } = require("discord.js");
 const config = require("../config");
+const { explicitUserMentions } = require("./explicitUserMentions");
+const { isSpamWhitelisted } = require("./spamWhitelist");
 const { isAppError } = require("../shared/errors");
 const { isWorldBossZone } = require("../services/worldBoss/worldBossService");
 const { handleCommand, handleButton, handleSelectMenu, handleModal } = require("./commands");
@@ -51,6 +53,7 @@ async function ensureMemberPlayerProfile(member, reason) {
     if (!allowed) return;
 
     const existing = await serviceContext.playerService.playerRepository.findByDiscordId(member.user.id);
+    if (!existing && await require("../services/access/guestAccount").awaitsGuestLink(member.user.id)) return;
     await serviceContext.playerService.ensurePlayer(
       member.user.id,
       member.displayName || member.user.globalName || member.user.username || member.user.id
@@ -85,7 +88,7 @@ async function ensureWelcomeAnnouncement(member, reason = "unknown") {
 
     await ensureMemberPlayerProfile(member, reason);
     const player = await serviceContext.playerService.playerRepository.findByDiscordId(member.user.id);
-    if (player?.welcomeAnnouncementSentAt) {
+    if (!player || player.welcomeAnnouncementSentAt) {
       return false;
     }
 
@@ -668,9 +671,8 @@ async function checkSpam(message) {
 
   const member = message.member || await message.guild.members.fetch(message.author.id).catch(() => null);
   if (!member) return;
-  if (await isAdminMember(member)) return;
-
-  // 一般玩家身分不豁免防洗版規則，避免被盜的既有玩家帳號繞過保護；只有管理員豁免。
+  if (isSpamWhitelisted(member) || await isAdminMember(member)) return;
+  // 只有管理員及明確設定的帳號白名單豁免；一般玩家身分不豁免防洗版規則。
   // @everyone / @here 標註全體 → 直接禁言。
   if (message.mentions?.everyone) {
     await doMuteAndAnnounce(member, message, "亂用 @everyone／@here 標註全體", `${message.guild.id}:${message.author.id}`);
@@ -725,7 +727,8 @@ async function checkSpam(message) {
   }
 
   // 單則訊息 mention 數量檢查（若超過設定則立即處理）
-  const mentionCount = (message.mentions && message.mentions.users && message.mentions.users.size) || 0;
+  const explicitMentions = explicitUserMentions(message);
+  const mentionCount = explicitMentions.size;
   if (mentionCount >= moderation.mentionPerMsgLimit) {
     const reason = '刷屏：單則訊息標註過多成員';
     await doMuteAndAnnounce(member, message, reason, key);
@@ -734,10 +737,8 @@ async function checkSpam(message) {
 
   // 單則訊息內重複標註同一人（若同一 id 在 content 中重複出現）
   if (mentionCount > 0) {
-    for (const userId of message.mentions.users.keys()) {
-      const regex = new RegExp(`<@!?${userId}>`, "g");
-      const matches = (message.content || "").match(regex) || [];
-      if (matches.length >= moderation.consecutiveMentionLimit) {
+    for (const count of explicitMentions.values()) {
+      if (count >= moderation.consecutiveMentionLimit) {
         const reason = '刷屏：單則訊息重複標註相同成員';
         await doMuteAndAnnounce(member, message, reason, key);
         return;
@@ -747,7 +748,7 @@ async function checkSpam(message) {
 
   // 跨訊息連續標註同一人（只考慮此則訊息包含單一 mention 的情況）
   if (mentionCount === 1) {
-    const targetId = [...message.mentions.users.keys()][0];
+    const targetId = [...explicitMentions.keys()][0];
     if (state.lastMentionedId === targetId) {
       state.consecutiveMentionCount = (state.consecutiveMentionCount || 0) + 1;
     } else {
@@ -902,11 +903,11 @@ function createBotClient() {
     try { require("../services/runtime/runtimeOwnership").assertRuntimeOwnership(); }
     catch (_) { return; }
     try {
-      // ── 賽季結束維護閘門 ──
-      // 維護生效時，非白名單玩家只保留「我的資料 / 裝備欄」兩顆按鈕，其餘互動一律擋下。
+      // 會員問卦獨立於遊戲賽季，由指令本身檢查 guild 與指定頻道。
+      const isDivination = interaction.isChatInputCommand() && interaction.commandName === "問卦";
       {
         const maintenance = require("../services/access/maintenanceStore");
-        if (maintenance.isActive() && !maintenance.isWhitelisted(interaction.user?.id)) {
+        if (!isDivination && maintenance.isActive() && !maintenance.isWhitelisted(interaction.user?.id)) {
           const MAINT_ALLOWED = new Set(["player-panel:profile", "player-panel:equipment"]);
           const allowed = maintenance.getRawState().strict !== true
             && interaction.isButton() && MAINT_ALLOWED.has(interaction.customId);

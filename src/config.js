@@ -16,6 +16,7 @@ function parseCsv(value) {
 const config = {
   // Discord 相關設定
   discord: {
+    divinationMoved: process.env.DISCORD_TOOLS_OWNS_DIVINATION === "1",
     token: process.env.DISCORD_TOKEN || "", // Bot Token
     clientId: process.env.DISCORD_CLIENT_ID || "", // Bot 應用程式 ID
     clientSecret: process.env.DISCORD_CLIENT_SECRET || "", // Discord OAuth Client Secret
@@ -25,7 +26,8 @@ const config = {
     playerRoleIds: parseCsv(process.env.PLAYER_ROLE_IDS), // 玩家角色 ID 陣列
     playerUserIds: parseCsv(process.env.PLAYER_USER_IDS), // 玩家用戶 ID 陣列
     personalRoomChannelId: process.env.PERSONAL_ROOM_CHANNEL_ID || "", // 個人房間頻道 ID
-    worldBossAlarmRoleId: process.env.WORLD_BOSS_ALARM_ROLE_ID || "1514513444899131424", // 世界王鬧鐘身分組 ID（個人房間按鈕訂閱＋開戰通知 TAG）
+    worldBossNoticesEnabled: process.env.DISCORD_WORLD_BOSS_NOTICES === "1",
+    worldBossAlarmRoleId: process.env.WORLD_BOSS_ALARM_ROLE_ID || "1514513444899131424", // 世界王鬧鐘身分組 ID（個人房間與網頁訂閱、開戰私訊）
     pkArenaStartNoticeChannelId: process.env.PK_ARENA_START_NOTICE_CHANNEL_ID || "1498608950671839263", // PK 開戰通知頻道 ID
     pkArenaReportChannelId: process.env.PK_ARENA_REPORT_CHANNEL_ID || "1486423293044068392", // PK 戰報頻道 ID
     pkArenaForumChannelId: process.env.PK_ARENA_FORUM_CHANNEL_ID || "1501890000000913479", // PK 論壇戰報頻道 ID
@@ -63,6 +65,7 @@ const config = {
   ,
   // Moderation / SpamGuard 設定（可由 .env 調整）
   moderation: {
+    whitelistUserIds: parseCsv(process.env.SPAM_WHITELIST_USER_IDS || "518820138363912234"),
     muteDurationMs: Number(process.env.MOD_MUTE_MS || 12 * 60 * 60 * 1000),
     sameMsgLimit: Number(process.env.SAME_MSG_LIMIT || 3),
     burstLimit: Number(process.env.BURST_LIMIT || 6),

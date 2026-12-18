@@ -412,7 +412,7 @@ async function handleProfile(interaction) {
     fallbackUsed = true;
     console.warn("[PlayerPanel] mergeEquippedFromLibrary failed, using snapshot equipment:", err?.message || err);
   }
-  const cs = calcPlayerStats(attrs, equipped, p.activeEffects || [], p.inventory || [], { petStat: require("../shared/petDex").statBonusOf(p?.petDex) });
+  const cs = calcPlayerStats(attrs, equipped, p.activeEffects || [], p.inventory || [], { ...require("../shared/petFamilyBonuses").petCombatOptions(p) });
   const calcHp    = Math.ceil(cs.maxHp);
   const calcAtk   = Math.ceil(cs.atk);
   const calcDef   = Math.ceil(cs.def);
@@ -430,6 +430,7 @@ async function handleProfile(interaction) {
       if (k in bonus) bonus[k] += (v || 0);
     }
   }
+  bonus.luk += require("../shared/holyBellsTitle").holyBellsBonus(equipped).luk;
   const fmt = (base, key) => bonus[key] > 0 ? `${base} (+${bonus[key]})` : `${base}`;
 
   // ── 武器特效說明：只從 combatStats 最新計算結果生成，不使用舊硬寫文字 ──
@@ -886,7 +887,7 @@ async function _loadCardDexData(discordId) {
   const progress = await sc.progressRepository.findByPlayerId(discordId).catch(() => null);
   if (progress) {
     const changed = cardDex.syncCardDexFromInventory(progress, registry);
-    if (changed) { progress.updatedAt = new Date().toISOString(); await sc.progressRepository.save(progress).catch(() => {}); }
+    if (changed) await sc.progressRepository.updateFields(progress.playerId, { cardDex: progress.cardDex }).catch(() => {});
   }
   const state = cardDex.computeCardDexState(progress?.cardDex || {}, progress?.cardDexClaims || {}, registry);
   return { registry, state };
@@ -973,46 +974,18 @@ async function handleCardDexZoneSelect(interaction) {
 async function handleCardDexClaim(interaction) {
   if (!interaction.deferred && !interaction.replied) await interaction.deferUpdate().catch(() => {});
   const sc = getServiceContext();
-  const cardDex = require("../shared/cardDex");
-  const { getMongoDb } = require("../adapters/mongo/createMongoClient");
-  const { pushRewardItemsToInventory } = require("../shared/jobBadgeBonus");
-  const claimKey = String(interaction.customId.split(":").slice(1).join(":") || "");
-  const db = await getMongoDb();
-  const registry = await cardDex.getCardRegistry(db);
-  const discordId = interaction.user.id;
-  const progress = await sc.progressRepository.findByPlayerId(discordId).catch(() => null);
-  if (!progress) { await safeEditReply(interaction, { content: "找不到玩家進度。", components: [] }); return; }
-  const displayName = progress.displayName || progress.playerName || discordId;
-  cardDex.syncCardDexFromInventory(progress, registry);
-  const resolved = cardDex.resolveClaim(progress.cardDex || {}, progress.cardDexClaims || {}, registry, claimKey);
-  if (!resolved.ok) {
-    const { state } = await _loadCardDexData(discordId);
-    await safeEditReply(interaction, { content: `⚠️ ${resolved.reason}\n\n` + _cardDexOverviewText(state), components: _cardDexComponents(state) });
+  const { claimCardDex } = require("../services/collection/cardDexClaims");
+  const key = interaction.customId.split(":").slice(1).join(":");
+  let result;
+  try {
+    result = await claimCardDex(sc, interaction.user.id, key);
+  } catch (error) {
+    const { state } = await _loadCardDexData(interaction.user.id);
+    await safeEditReply(interaction, { content: `⚠️ ${error.message}\n\n` + _cardDexOverviewText(state), components: _cardDexComponents(state) });
     return;
   }
-  const _rewardSrc = require("../shared/sources").CURRENCY_SOURCES.QUEST_REWARD;
-  if (resolved.reward.gold > 0) {
-    await sc.rewardService.grantCurrency({
-      discordId, displayName, currencyType: "gold", amount: resolved.reward.gold,
-      source: _rewardSrc, operator: `card-dex:${claimKey}`,
-    }).catch(() => {});
-  }
-  const fresh = await sc.progressRepository.findByPlayerId(discordId);
-  cardDex.syncCardDexFromInventory(fresh, registry);
-  const rewardItems = [
-    ...(resolved.reward.items || []).map((i) => ({ itemId: i.itemId, qty: i.qty || 1 })),
-    ...(resolved.reward.title ? [{ itemId: resolved.reward.title, qty: 1 }] : []),
-  ];
-  let granted = [];
-  if (rewardItems.length) granted = await pushRewardItemsToInventory({ progress: fresh, itemRepository: sc.itemRepository, rewardItems, source: "card_dex" }).catch(() => []);
-  fresh.cardDexClaims = { ...(fresh.cardDexClaims || {}), [claimKey]: new Date().toISOString() };
-  fresh.updatedAt = new Date().toISOString();
-  await sc.progressRepository.save(fresh);
-  const state = cardDex.computeCardDexState(fresh.cardDex || {}, fresh.cardDexClaims || {}, registry);
-  const got = [];
-  if (resolved.reward.gold) got.push(`+${resolved.reward.gold}💰`);
-  for (const g of granted) got.push(g.name || g.itemName);
-  await safeEditReply(interaction, { content: `🎉 領取成功：${got.join("、")}\n\n` + _cardDexOverviewText(state), components: _cardDexComponents(state) });
+  const got = [`+${result.reward.gold}💰`, ...result.grantedItems];
+  await safeEditReply(interaction, { content: `🎉 領取成功：${got.join("、")}\n\n` + _cardDexOverviewText(result.state), components: _cardDexComponents(result.state) });
 }
 
 async function handleWallet(interaction) {
@@ -2133,7 +2106,7 @@ async function _announceChestOpen(displayName, chestReward) {
     // 傳說錨點（大史王寶箱 3% 唯一）已有專屬廣播「📦✨…得來不易！」，不再發通用開箱公告，避免同一件洗頻。
     if (chestReward.legendary) return;
     const tier = String(chestReward.rewardTier || "").toUpperCase();
-    if (!chestReward.isCard && (!_ANNOUNCE_TIERS.has(tier) || !chestReward.isFirstAcquisition)) return;
+    if ((chestReward.sourceEffectType === "open_anchor_pack" && chestReward.isCard && ["S", "A", "B"].includes(tier)) || (!chestReward.isCard && (!_ANNOUNCE_TIERS.has(tier) || !chestReward.isFirstAcquisition))) return;
     const { getBotClient } = require("./runtimeContext");
     const client = getBotClient();
     if (!client?.isReady?.()) return;
@@ -3052,7 +3025,7 @@ function buildQuestCenterMessage(progressList, cadence = "weekly", claimPage = 0
 }
 
 async function grantQuestRewardDiscord(serviceContext, discordId, displayName, reward) {
-  if (reward.autumn) return require("../services/weeklyQuest/autumnQuestRewards").grantAutumnQuestReward(serviceContext, discordId, displayName, reward);
+  if (reward.autumn || reward.useRewardReceipt) return require("../services/weeklyQuest/autumnQuestRewards").grantAutumnQuestReward(serviceContext, discordId, displayName, reward);
   if (reward.gold > 0) {
     await serviceContext.rewardService.grantCurrency({
       discordId,
@@ -3206,7 +3179,7 @@ function buildProgressBar(current, target, width = 10) {
   return "▓".repeat(filled) + "░".repeat(width - filled);
 }
 
-// 世界王鬧鐘：切換訂閱身分組（已有→取消、未有→訂閱）。開戰通知會 TAG 此身分組。
+// 世界王鬧鐘：切換訂閱身分組（已有→取消、未有→訂閱）。開戰時只私訊訂閱者。
 async function handleWorldBossAlarmToggle(interaction) {
   const roleId = config.discord?.worldBossAlarmRoleId;
   if (!roleId) {
@@ -3217,27 +3190,18 @@ async function handleWorldBossAlarmToggle(interaction) {
     await interaction.reply({ content: "❌ 此功能只能在伺服器內使用。", flags: MessageFlags.Ephemeral });
     return;
   }
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   try {
-    const member = await interaction.guild.members.fetch(interaction.user.id);
-    if (member.roles.cache.has(roleId)) {
-      await member.roles.remove(roleId);
-      await interaction.reply({
-        content: "🔕 已關閉 **世界王鬧鐘**，之後世界王開戰不會再 tag 你。再次點擊可重新開啟。",
-        flags: MessageFlags.Ephemeral
-      });
-    } else {
-      await member.roles.add(roleId);
-      await interaction.reply({
-        content: "⏰ 已開啟 **世界王鬧鐘**！之後有人發起世界王挑戰，開戰通知會 tag 你。再次點擊可關閉。",
-        flags: MessageFlags.Ephemeral
-      });
-    }
+    const member = await interaction.guild.members.fetch({ user: interaction.user.id, force: true });
+    const on = member.roles.cache.has(roleId);
+    if (on) await member.roles.remove(roleId);
+    else await member.roles.add(roleId);
+    await interaction.editReply({ content: on
+      ? "🔕 已關閉世界王鬧鐘。"
+      : "⏰ 已開啟世界王鬧鐘，開戰時會傳 Discord 私訊給你。" });
   } catch (err) {
-    console.warn("[worldBossAlarm] 切換身分組失敗:", err?.message || err);
-    await interaction.reply({
-      content: "❌ 設定失敗，可能是機器人權限不足（需要「管理身分組」，且機器人最高身分組要排在該身分組之上）。請聯絡管理員。",
-      flags: MessageFlags.Ephemeral
-    }).catch(() => {});
+    console.warn("[worldBossAlarm] toggle failed", err.code || err.name);
+    await interaction.editReply({ content: "無法切換世界王鬧鐘，請稍後再試或聯絡管理員。" }).catch(() => {});
   }
 }
 

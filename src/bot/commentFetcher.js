@@ -90,6 +90,7 @@ async function pollServicesOnce(onMeta) {
     if (!res.ok) return;
     const services = await res.json();
     if (!Array.isArray(services)) return;
+    require("../services/stream/fishBroadcast").fishBroadcast.update(services);
     for (const svc of services) {
       const info = extractViewerInfo(svc);
       // 有同接數、或至少判得出平台(Twitch 常無同接數)就更新，讓 overlay 能常駐顯示各平台
@@ -116,7 +117,12 @@ function startFetcher(onComment, onMeta) {
   console.log("[OneComme] 嘗試連線至：", ONECOMME_WS_URL);
   const connectedAt = Date.now();
 
-  const ws = new WebSocket(ONECOMME_WS_URL);
+  const url = new URL(ONECOMME_WS_URL);
+  const defaultTopics = url.pathname.endsWith("/remote") ? "all" : "comments,deleted,clear,meta";
+  const topics = new Set((url.searchParams.get("p") || defaultTopics).split(","));
+  for (const topic of ["systemComment","events"]) topics.add(topic);
+  url.searchParams.set("p",[...topics].join(","));
+  const ws = new WebSocket(url);
 
   ws.on("open", () => {
     console.log("[OneComme] 🟢 連線成功，開始監聽留言...");
@@ -125,7 +131,28 @@ function startFetcher(onComment, onMeta) {
   ws.on("message", (rawData) => {
     try {
       const payload = JSON.parse(rawData);
-      const comments = Array.isArray(payload.data?.comments) ? payload.data.comments : [];
+      // An opening chat can arrive before the next 20-second REST poll.
+      const liveServices = payload.type === "meta" ? [payload.data?.service] :
+        payload.type === "connected" && Array.isArray(payload.data?.services) ? payload.data.services : [];
+      const updates = liveServices.filter(s => s?.url && typeof s.meta?.isLive === "boolean");
+      if (updates.length) require("../services/stream/fishBroadcast").fishBroadcast.update(updates, Date.now(), true);
+      for (const raid of require("../services/chat/oneCommeRaids").readRaids(payload)) {
+        const stamp = parseCommentTimestamp(raid.timestamp);
+        if (!Number.isFinite(stamp) || Math.abs(Date.now()-stamp) < 60000)
+          require("../services/chat/chatOverlayHub").broadcastRaid(raid);
+      }
+      if (payload.type==="events") {
+        const rows=payload.data?.events ?? payload.data;
+        for (const row of Array.isArray(rows)?rows:[rows]) {
+          if (!row?.event || !row.service?.id || !row.user || ["raid","redirect"].includes(row.event.kind)) continue;
+          const stamp=parseCommentTimestamp(row.timestamp);
+          if (Number.isFinite(stamp) && Math.abs(Date.now()-stamp)>60000) continue;
+          const raw={...row,...row.user,service:row.serviceType,_onecommeEventType:"events",_onecommeServiceId:row.service.id};
+          require("../services/chat/chatOverlayHub").publishNotice(require("../services/chat/fishNotices").chatNotice(raw));
+        }
+      }
+      const batch = payload.data?.comments ?? (payload.type === "comments" ? payload.data : null);
+      const comments = Array.isArray(batch) ? batch : [];
 
       if (comments.length > 0) {
         let handledCount = 0;
@@ -148,6 +175,7 @@ function startFetcher(onComment, onMeta) {
               _onecommeServiceId: c.id || null,
               _onecommeServiceName: c.name || null,
               _onecommeEventType: payload.type,
+              _onecommeReplay: !!(c.meta?.isStreak || c.meta?.isUpdate || (Number.isFinite(ts) && ts < Date.now()-60000)),
               _onecommeHistory: isHistory
             }
           };
@@ -183,6 +211,8 @@ function startFetcher(onComment, onMeta) {
         }
         for (const cand of metaCandidates) {
           const info = extractViewerInfo(cand);
+          if (info?.id && (cand.service?.meta || cand.meta || cand).isLive === false)
+            require("../services/stream/fishBroadcast").fishBroadcast.ended(info.id);
           if (info && info.viewer != null) {
             try { onMeta({ ...info, raw: cand }); } catch (_) { /* noop */ }
           }

@@ -77,7 +77,7 @@ function createPartyTowerRooms(sc, options = {}) {
     if (!p) throw error("找不到人物資料", 404);
     const equipped = await mergeEquippedFromLibrary(p.equipment || {}, sc.itemRepository);
     const stats = calcPlayerStats(p.attributes, equipped, p.activeEffects || [], p.inventory || [], {
-      pkRating: p.pkRating, petStat: require("../../shared/petDex").statBonusOf(p.petDex),
+      pkRating: p.pkRating, ...require("../../shared/petFamilyBonuses").petCombatOptions(p),
     });
     const jobEq = equipped.job_eq;
     let avatarUrl = p.avatarUrl || null;
@@ -203,14 +203,14 @@ function createPartyTowerRooms(sc, options = {}) {
       for (const drop of dropPool) {
         const item = await sc.itemRepository.findById(drop.itemId);
         if (!item || isUnavailableEquipment(item)) continue;
-        const chance = Math.min(100, rewardRules.calculateFinalDropChance(drop.chance, mod, item) * 1.5);
+        const chance = Math.min(rewardRules.isMonsterCardItem(item) ? 1 : 100, rewardRules.calculateFinalDropChance(drop.chance, mod, item) * 1.5);
         if (Math.random() * 100 >= chance) continue;
         const entry = { ...item, uuid: randomUUID(), itemId: item.id, itemName: item.name, itemEffect: item.effect,
           equipStats: clone(item.equipStats || {}), enhanceLevel: 0, source: "party_tower_drop", sourceRef: room.runId,
           purchasedAt: new Date(now()).toISOString(), monsterName: monster.name, floor: room.clearedFloor,
         };
         delete entry._id;
-        require("../enchant/enchantService").rollForEntry(entry);
+        require("../enchant/enchantService").rollForDrop(entry);
         if (item.elementDrop || monster.element) require("../../shared/elementDropRoll").rollElementForEntry(entry, {
           element: monster.element, maxLevel: monster.elementLevel || 1,
           zone: monster.zone, monsterLevel: monster.level, override: item.elementDrop || null });

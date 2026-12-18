@@ -45,7 +45,7 @@ async function settleProgress(sc, room, member, reward, time) {
       await quests.autumnTitles?.record(member.discordId, { type: "challenge", difficulty: "challenge", floor: 50, runId: room.runId,
         slot: member.progressSnapshot?.activeCharacterSlot || 1, seasonKey: room.seasonKey, id: `challenge:${receipt}` });
   }
-  if (sc.passService?.addPointsOnce) await sc.passService.addPointsOnce(member.discordId, kills.length * 5, `party:${receipt}`);
+  if (sc.passService?.addPointsOnce) await sc.passService.addPointsOnce(member.discordId, kills.length * 5, `party:${receipt}`, room.seasonKey);
   await withPlayerProgressLock(member.discordId, async () => {
     for (let retry = 0; retry < 8; retry++) {
       const p = await sc.progressRepository.findByPlayerId(member.discordId);

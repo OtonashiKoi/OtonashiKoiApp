@@ -23,13 +23,16 @@ const STACKABLE_CONSUMABLE_IDS = new Set([
   "12bfb110-6489-4784-8537-f3f496759f8f", // 復活藥水（小）
   "c4794326-ced1-4efe-983d-17c14ee2f2f8", // 復活藥水（大）
   "enchant_reroll_potion",                // 附魔重骰藥水
+  "christmas-holy-night-cocoa",
+  "battle-banner",                        // 兵聖八門遁甲陣旗
 ]);
 function isStackableConsumableId(itemId) {
-  return STACKABLE_CONSUMABLE_IDS.has(String(itemId || ""));
+  return STACKABLE_CONSUMABLE_IDS.has(String(itemId || "")) || require("./summonTickets").isSummonTicket(itemId);
 }
 // 可疊加(合併)判斷：強化寶石 + 七種屬性石 + 藥水
 function isStackMergeable(itemId) {
-  return isEnhanceGemItemId(itemId) || ELEMENT_STONE_IDS.has(String(itemId || "")) || isStackableConsumableId(itemId);
+  const { materialIds, giftId } = require("./christmasBosses");
+  return require('./bossCompanions').byShard.has(itemId) || materialIds.includes(itemId) || itemId === giftId || isEnhanceGemItemId(itemId) || ELEMENT_STONE_IDS.has(String(itemId || "")) || isStackableConsumableId(itemId);
 }
 
 function buildEnhanceGemEntry(item, quantity = 1, extraFields = {}) {

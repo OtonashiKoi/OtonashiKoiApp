@@ -35,8 +35,8 @@ function createSeasonResetBackupWriter({ backupDir, runId, seasonKey }) {
     finalPath,
     partialPath,
     async begin() {
-      await fs.promises.mkdir(dir, { recursive: true });
-      stream = fs.createWriteStream(partialPath, { flags: "wx", encoding: "utf8" });
+      await fs.promises.mkdir(dir, { recursive: true, mode: 0o700 });
+      stream = fs.createWriteStream(partialPath, { flags: "wx", mode: 0o600, encoding: "utf8" });
       await writeLine({ kind: "season-reset-backup-header", version: 2, runId, seasonKey, startedAt: new Date().toISOString() });
     },
     async writePlayer(player) {

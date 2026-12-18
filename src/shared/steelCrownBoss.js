@@ -5,10 +5,10 @@ function phaseAt(hp, maxHp) {
   return pct >= 70 ? 1 : pct >= 30 ? 2 : 3;
 }
 function attacks(phase, action) {
-  if (phase === 1) return [{ factor: action % 3 === 0 ? 1.5 : 1, name: action % 3 === 0 ? "鋼槌重擊" : null }];
-  if (phase === 2) return action % 3 === 0 ? [{ factor: .9, name: "浮游兵裝" }, { factor: .9, name: "浮游兵裝" }] : [{ factor: 1, name: null }];
-  const hits = [{ factor: action % 2 === 0 ? 2.5 : 1.2, name: action % 2 === 0 ? "爐心過載" : null }];
-  if (action % 3 === 0) hits.push({ factor: .9, name: "浮游兵裝" }, { factor: .9, name: "浮游兵裝" });
+  if (phase === 1) return [{ factor: action % 3 === 0 ? 2 : 1, name: action % 3 === 0 ? "鋼槌重擊" : null }];
+  if (phase === 2) return action % 3 === 0 ? [{ factor: 1.25, name: "浮游兵裝" }, { factor: 1.25, name: "浮游兵裝" }] : [{ factor: 1, name: null }];
+  const hits = [{ factor: action % 2 === 0 ? 3.5 : 1.5, name: action % 2 === 0 ? "爐心過載" : null }];
+  if (action % 3 === 0) hits.push({ factor: 1.25, name: "浮游兵裝" }, { factor: 1.25, name: "浮游兵裝" });
   return hits;
 }
 function splitAttacks(hits, attack, finalMultiplier, levelMultiplier, reference, maxSegments) {

@@ -1,3 +1,4 @@
+const { holyBellsBonus } = require("./holyBellsTitle");
 const { activeEquipment } = require("./anchorFeature");
 "use strict";
 const { collectEquipmentEffects, applyEffectsToStats } = require("./effectEngine");
@@ -62,6 +63,10 @@ const WEAPON_CONFIG = {
   },
 };
 
+for (const [type, spec] of require('./bossCompanionWeapons').combatTypes) {
+  WEAPON_CONFIG[type] = { ...WEAPON_CONFIG[spec.family], baseStat: spec.stat };
+}
+
 // 副手武器種類（可雙持）
 const OFFHAND_WEAPON_TYPES = new Set(["offhand_sword", "offhand_dagger", "offhand_mace"]);
 const EQUIPPED_TIER_SLOTS = TIER_SET_SLOTS;
@@ -71,22 +76,22 @@ const EQUIPPED_TIER_SLOTS = TIER_SET_SLOTS;
 /**
  * 依玩家基礎屬性與已裝備物品計算戰鬥數值。
  */
-function calcPlayerStats({ str = 1, agi = 1, vit = 1, int: INT = 1, dex = 1, luk = 1 } = {}, equipped = {}, activeEffects = [], inventory = [], { pkRating, zone = null, petStat = 0 } = {}) {
+function calcPlayerStats({ str = 1, agi = 1, vit = 1, int: INT = 1, dex = 1, luk = 1 } = {}, equipped = {}, activeEffects = [], inventory = [], { pkRating, zone = null, petStat = 0, petProgress = null, now = Date.now() } = {}) {
   equipped = activeEquipment(equipped);
   // 🐾寵物圖鑑收集里程碑：全屬性 +N（當作基礎屬性加成，驅動所有衍生數值）
   const _petStat = Math.max(0, Number(petStat) || 0);
   const tierSetBonuses = getEquipmentTierSetBonuses(equipped);
   // 併入具名套裝(秘銀/火焰…)的數值加成，讓下游倍率與顯示一併吃到
   const _setNumeric = getSetNumericBonuses(equipped);
-  tierSetBonuses.stats.str += _setNumeric.stats.str;
-  tierSetBonuses.stats.int += _setNumeric.stats.int;
-  tierSetBonuses.stats.dex += _setNumeric.stats.dex;
+  for (const [stat, value] of Object.entries(_setNumeric.stats)) {
+    if (value) tierSetBonuses.stats[stat] = (tierSetBonuses.stats[stat] || 0) + value;
+  }
   for (const _k of ["hitPct", "dodgePct", "critRatePct", "critDamagePct", "damagePct", "finalDamagePct", "bossDamagePct", "goldPct", "expPct", "dropPct"]) {
     tierSetBonuses[_k] += _setNumeric[_k];
   }
 
   // 裝備加成
-  const bonus = { str: 0, agi: 0, vit: 0, int: 0, dex: 0, luk: 0 };
+  const bonus = { str: 0, agi: 0, vit: 0, int: 0, dex: 0, luk: holyBellsBonus(equipped, now).luk };
   for (const item of Object.values(equipped)) {
     // 職業徽章的屬性值隨徽章等級成長（Lv1~9 半量／Lv10~19 帳面值／Lv20 超越 1.5 倍）。
     // 效果百分比（攻擊+50% 那些）不受等級影響，全程完整生效。見 shared/jobBadgeLevel.js。
@@ -109,7 +114,7 @@ function calcPlayerStats({ str = 1, agi = 1, vit = 1, int: INT = 1, dex = 1, luk
   }
   const S = str + bonus.str + tierSetBonuses.stats.str + _petStat;
   const A = agi + bonus.agi + _petStat;
-  const V = vit + bonus.vit + _petStat;
+  const V = vit + bonus.vit + (tierSetBonuses.stats.vit || 0) + _petStat;
   const I = INT + bonus.int + tierSetBonuses.stats.int + _petStat;
   const D = dex + bonus.dex + tierSetBonuses.stats.dex + _petStat;
   const L = luk + bonus.luk + _petStat;
@@ -158,7 +163,8 @@ function calcPlayerStats({ str = 1, agi = 1, vit = 1, int: INT = 1, dex = 1, luk
   const baseStat = baseStatKey === "int" ? I
     : baseStatKey === "dex" ? D
       : baseStatKey === "agi" ? A
-        : baseStatKey === "luk" ? L
+        : baseStatKey === "vit" ? V
+      : baseStatKey === "luk" ? L
           : S;
 
   // 空手倍率 ×1
@@ -335,7 +341,7 @@ function calcPlayerStats({ str = 1, agi = 1, vit = 1, int: INT = 1, dex = 1, luk
   nextStats.atk = Math.max(1, Math.round(Number(nextStats.atk) || baseStats.atk));
   nextStats.maxHp = Math.max(1, Math.round(Number(nextStats.maxHp) || baseStats.maxHp));
 
-  return nextStats;
+  return require("./petFamilyBonuses").applyFamilyStats(nextStats, petProgress);
 }
 
 function getEquippedTierSet(progressOrEquipped = {}) {

@@ -2,10 +2,10 @@ const { createMistwoodCards } = require("./mistwoodCards");
 const { createMetalCards } = require("./metalCards");
 const { isHutaoHitCard, createHutaoHitCast } = require("./hutaoMonsterCard");
 const { cardDefensiveModifiers } = require("./cardDefensiveModifiers");
+const midnightAura = require('../services/companion/midnightAura');
 const { activeEquipment } = require("./anchorFeature");
 const { effectiveOffensiveStat, offensiveStatGain } = require("./offensiveStatCurve");
 "use strict";
-
 /**
  * 共用戰鬥迴圈
  * 供 playerAppRoutes（quick-battle）與 monsterZoneHandlers（Discord 戰鬥）共用
@@ -41,7 +41,6 @@ const {
 // 吸血總量上限（2026-08-04）：吸血來源可疊加（A階吸血戒 15＋錨點 15＋怪物卡…），
 // 舊制無上限時理論可疊到 75%＝造成傷害的四分之三變回血。
 const LIFESTEAL_CAP_PCT = 25;
-
 // ── 回復型／護盾型原型：治療與護盾吃 INT 斜率（2026-08-05）──
 // 問題：治療量與護盾吸收原本全掛在 `maxHp × 百分比` 上 → 玩家堆 INT、換法杖、升徽章，
 // 生存力一點都不會變強，只有堆血量有用（那是重甲型的玩法）。這是下季四原型只有
@@ -756,7 +755,7 @@ function applyCardProcEffects({
   sourceId = null,
   triggerChance = 100,
   applySpecialEffect = null,
-  deferOwnerEffects = false,
+  deferOwnerEffects = false, targetImmuneToBleed = false,
   // 本函式原本只負責「帶血量門檻」的效果(on_hit 路徑會先把效果拆兩堆,一般效果走別的分支)。
   // on_dodge 路徑沒有那個分支、把全部效果丟進來 → 沒帶血量條件的效果被這裡靜默丟棄
   //   (魅影潛襲者卡【暗影急襲】crit_rate_up 因此完全不生效,實測 60 場 0 觸發)。
@@ -817,7 +816,7 @@ function applyCardProcEffects({
       ? Math.min(100, Math.max(0, Number(rawProcEffect.chance)))
       : 100;
     if (Math.random() * 100 >= procChance) continue;
-    let procEffect = normalizeCardProcEffect(rawProcEffect);
+    let procEffect = normalizeCardProcEffect(rawProcEffect); if (targetImmuneToBleed && procEffect.key === 'bleed') { log.push(`🛡️ ${targetLabel} 免疫流血！`); continue; }
     if (procEffect.target === 'self' && procEffect.key === 'heal_over_time'
         && healingPctByTrigger.length > 0) {
       const pct = Number(healingPctByTrigger[Math.min(previousTriggers, healingPctByTrigger.length - 1)]);
@@ -931,32 +930,17 @@ function upsertActiveEffectBySource(activeEffects = [], effectEntry = {}) {
   return next;
 }
 
-// A party action resumes the same combat instance. Keeping the instance alive preserves
-// every existing class/card flag and resource, rather than rebuilding a battle per hit.
-const actionSessions = new WeakMap();
+// Scale a resolved monster hit once, before shields absorb it. Follow-up hits
+// based on damage already dealt (e.g. the AGI combo) already include the scale.
+const MONSTER_DAMAGE_MULTIPLIER = 1.3;
+function monsterDamage(amount) {
+  return Math.round(amount * MONSTER_DAMAGE_MULTIPLIER);
+}
+
+const { runCombatSession } = require('./combatActionSession');
 function runCombatLoop(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options = {}) {
-  if (!options.actionSession) return combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS, options).next().value;
-  let state = actionSessions.get(options.actionSession);
-  if (!state) {
-    const iterator = combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS, { ...options });
-    iterator.next(); // Initialise once; wait for the first action command.
-    state = { iterator, damage: 0, logs: 0, dice: 0, stats: {}, taken: 0, healed: 0, stolen: 0 };
-    actionSessions.set(options.actionSession, state);
-  }
-  const step = state.iterator.next(options);
-  const value = step.value;
-  if (!value) throw new Error("Combat session has already ended");
-  const result = { ...value, roundLogs: value.roundLogs.slice(state.logs), diceEvents: value.diceEvents.slice(state.dice),
-    totalDamage: value.totalDamage - state.damage, damageTaken: value.damageTaken - state.taken,
-    healDone: value.healDone - state.healed, jobSkillComboSpent: value.jobSkillComboSpent - state.stolen,
-    combatStats: { ...value.combatStats }, actionComplete: step.done, cumulative: value };
-  for (const [key, n] of Object.entries(value.combatStats)) if (typeof n === "number") result.combatStats[key] = n - (state.stats[key] || 0);
-  result.combatStats.supportShotBySource = Object.fromEntries(Object.entries(value.combatStats.supportShotBySource || {}).map(([id, n]) => [id, n - (state.stats.supportShotBySource?.[id] || 0)]));
-  Object.assign(state, { damage: value.totalDamage, taken: value.damageTaken, healed: value.healDone,
-    stolen: value.jobSkillComboSpent, logs: value.roundLogs.length, dice: value.diceEvents.length, stats: structuredClone(value.combatStats) });
-  options.playerActiveEffects = value.playerActiveEffects;
-  if (step.done) actionSessions.delete(options.actionSession);
-  return result;
+  if (options.actionSession) return runCombatSession(combatSequence,pStats,mCalc,mName,mHpInit,MAX_ROUNDS,options);
+  return combatSequence(pStats,mCalc,mName,mHpInit,MAX_ROUNDS,options).next().value;
 }
 
 function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options = {}) {
@@ -1032,9 +1016,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
   const dodgePhrases = DODGE_PHRASES;
   const mDodgePhrases = MONSTER_DODGE_PHRASES;
   const mAtkPhrases = MONSTER_ATK_PHRASES;
-  const steelCrown = options.zone === "metal_throne" && options.monsterIsBoss === true
-    ? require("./steelCrownBoss") : null;
-  let steelCrownActions = 0;
+  const steelCrown = options.zone === "metal_throne" && options.monsterIsBoss === true ? require("./steelCrownBoss") : null;
   const steelCrownEvents = [];
   const blockPhrases = BLOCK_PHRASES;
   const stunPhrases = STUN_PHRASES;
@@ -1045,12 +1027,10 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
   const worldBossPhaseNo = Math.max(0, Math.floor(Number(options?.worldBossPhase?.phase || 0)));
   // 雷擊必須由該王的階段設定明確開啟，不能再把所有二／三階世界王視為會雷擊。
   const worldBossHasLightning = worldBossPhaseNo >= 2 && options?.worldBossPhase?.lightningEnabled === true;
-  const worldBossHasAgiSuppress = worldBossPhaseNo >= 3;
+  let worldBossHasAgiSuppress = worldBossPhaseNo >= 3;
   const worldBossLightningHitChance = Math.max(0, Math.min(100, Number(options?.worldBossPhase?.lightningHitChance ?? 20)));
   const worldBossLightningHpPct = Math.max(0, Number(options?.worldBossPhase?.lightningDamagePct ?? 25));
-  const worldBossAgiBonus = worldBossHasAgiSuppress
-    ? Math.max(0, Math.floor(Number(options?.worldBossPhase?.agiBonus ?? 0)))
-    : 0;
+  let worldBossAgiBonus = worldBossHasAgiSuppress ? Math.max(0, Math.floor(Number(options?.worldBossPhase?.agiBonus ?? 0))) : 0;
   let worldBossAgiAnnounced = false;
 
   // ── AGI 優勢判定 ──
@@ -1135,6 +1115,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
   // 聖域窗口（區域聖域值滿）：options.sanctuaryCutPct/sanctuaryHealPct——任何職業都吃得到。
   let sanctumCfg = null;
   try { sanctumCfg = require("./jobAdvancement").getSanctum(options.equipped?.job_eq); } catch (_) { sanctumCfg = null; }
+  const snowSkill = require("./snowMountainMastery").snowMastery(options.equipped);
   const _sanctumMax = sanctumCfg
     ? Math.max(1, Math.round(
       (pStats.maxHp || 1) * (Number(sanctumCfg.barrierBasePct) || 25) / 100
@@ -1171,18 +1152,19 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
   try { diceGodCfg = require("./jobAdvancement").getDiceGod(options.equipped?.job_eq); } catch (_) { diceGodCfg = null; }
   const _diceGaugeMax = diceGodCfg ? Math.max(1, Number(diceGodCfg.gaugeMax) || 6) : 6;
   const _diceLuckCap = diceGodCfg ? Math.max(1, Number(diceGodCfg.luckMaxStacks) || 25) : 25;
-  const _diceLuckPct = diceGodCfg ? Math.max(0, Number(diceGodCfg.luckPerStackPct) || 2) : 2;
+  const _diceLuckPct = diceGodCfg ? Math.max(0, Number(diceGodCfg.luckPerStackPct) || 2) * snowSkill("dicegod") : 2;
   let _diceGrids = diceGodCfg ? Math.max(0, Math.min(_diceGaugeMax, Math.floor(Number(options.diceGaugeGrids) || 0))) : 0;
   let _diceLuck = diceGodCfg ? Math.max(0, Math.min(_diceLuckCap, Math.floor(Number(options.diceLuckStacks) || 0))) : 0;
   const mistCards = createMistwoodCards(options.equipped, pStats.maxHp);
   const metalCards = createMetalCards(options.equipped, pStats.maxHp);
-  const _hurt = (d, cardEligible = true, physicalBasic = true, combo = false) => {
+  const _hurt = (d, cardEligible = true, physicalBasic = true, combo = false) => { if (options.liveControlActive && cardEligible) return 0; if (options.liveNormalCombat && options.zone === "metal_throne" && options.steelCrownSealImmune === true) return 0;
     let x = Math.max(0, Number(d) || 0);
     if (cardEligible && x > 0) {
       const takenPct = (options.playerActiveEffects || []).filter(e => e?.key === 'damage_taken_up' && effectIsActive(e, _curRound))
         .reduce((sum, e) => sum + Math.abs(Number(e.params?.value) || 0), 0);
       if (takenPct > 0) x = Math.round(x * (1 + takenPct / 100));
     }
+    if (cardEligible && options.midnightBond) x = midnightAura.damageTaken(options.midnightBond,x,options.companionActionAt);
     // 聖域護佑：受傷減免（先減再給結界吃，兩者可疊）
     if (_sanctuaryCutPct > 0 && x > 0) {
       const beforeSanctuary = x;
@@ -1208,8 +1190,15 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     }
     if (cardEligible && physicalBasic) x = metalCards.beforePhysical(x, _curRound, combo);
     if (cardEligible && mistCards.enabled) x = mistCards.beforeDamage(x, _curRound);
+    const bell = options.companionBellShield && cardEligible ? require("../services/companion/personalSkills").receiveWithBell(options.companionBellShield, x, options.companionActionAt, pHp, pStats.maxHp, roundLogs) : null;
+    if (bell) x = bell.damage;
+    if (cardEligible && options.bossWardActor) x = require('../services/companion/bossCombat').absorb(options.bossWardActor,x,options.companionActionAt);
+    if (cardEligible && x > 0 && options.worldBossParty) x = options.worldBossParty.share(pHp,x,roundLogs);
     const actualCardTaken = Math.min(Math.max(0, pHp), x);
-    pHp = pHp - x;
+    pHp = pHp - x + (bell?.heal || 0);
+    if (cardEligible && x > 0 && options.midnightBond) midnightAura.wounded(options.midnightBond,pHp,options.companionActionAt);
+    if (bell?.heal) options.onEffectiveHeal?.(options.companionBellShield.sourceId, bell.heal);
+    _totalHealDone += bell?.heal || 0;
     if (cardEligible) metalCards.checkHealth();
     if (cardEligible && mistCards.enabled) mistCards.onTaken(actualCardTaken, _curRound);
     if (options.actionSession && options.skipPlayerAttack === true && x > 0) _partyWasHitSinceAttack = true;
@@ -1298,6 +1287,16 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
   };
   // Equipment ownership is checked directly: buffs/cards/auras cannot grant magnetic deflection.
   let _reactionLog = null;
+  function checkHitPotion(damage, currentRound, log, flushDamage) {
+    if (!(damage > 0 && pHp > 0 && options.hitPotionHeal)) return;
+    const messages = [];
+    const next = options.hitPotionHeal(pHp, pStats.maxHp, currentRound, messages);
+    if (next > pHp) {
+      flushDamage?.();
+      pHp = next;
+      log.push(...messages);
+    }
+  }
   const _setProcChance = require("./equipmentSetBonuses").getRegionalSetProcChance;
   const _magneticProcChance = Math.max(_setProcChance(options.equipped, "magnetic_p"), _setProcChance(options.equipped, "magnetic_m"));
   const _dragonProcChance = Math.max(_setProcChance(options.equipped, "dragonscale_p"), _setProcChance(options.equipped, "dragonscale_m"));
@@ -1311,10 +1310,11 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     _reactionLog?.push(`🧲 **磁力偏移**！物理攻擊偏離（閃避）！（你剩 ${Math.max(0, pHp)} HP）`);
     return true;
   };
-  const _takePlayerIncomingDamage = (raw, currentRound, { damageType = "magic", useSpirit = true } = {}) => {
+  const _takePlayerIncomingDamage = (raw, currentRound, { damageType = "magic", useSpirit = true } = {}) => { if (options.liveControlActive) return 0; if (options.liveNormalCombat && options.zone === "metal_throne" && options.steelCrownSealImmune === true) return 0;
     let damage = Math.max(0, Math.round(Number(raw) || 0));
     if (damage <= 0) return 0;
     if (useSpirit && _spiritHp > 0) {
+      damage = monsterDamage(damage);
       _spiritAbsorb(damage);
       return damage;
     }
@@ -1323,8 +1323,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     if (active.some((effect) => effect?.key === "invincible_short")) return 0;
 
     if (damageType === "physical" && useSpirit && _tryMagneticDeflection()) return 0;
-
-    let reductionPct = 0;
+    let reductionPct = Number(damageType === "physical" ? pStats.petPhysicalReduction : pStats.petMagicReduction) || 0;
     for (const effect of active) {
       const value = Math.abs(Number(effect?.params?.value) || 0);
       if (effect?.key === "damage_reduction") reductionPct += value;
@@ -1334,7 +1333,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     if (reductionPct > 0) {
       damage = Math.max(1, Math.round(damage * (1 - Math.min(95, reductionPct) / 100)));
     }
-
+    damage = monsterDamage(damage);
     for (const effect of active) {
       if (!effect || !["shield", "barrier"].includes(effect.key) || damage <= 0) continue;
       const params = effect.params || {};
@@ -1351,18 +1350,24 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       damage = Math.max(0, pHp - 1);
       deathPreventUsed = true;
     }
-    return _hurt(damage, true, false);
+    const dealt = _hurt(damage, true, false);
+    if (useSpirit) checkHitPotion(dealt, currentRound, _reactionLog);
+    return dealt;
   };
   const _healPlayer = (h, opts) => {
-    const amt = Math.max(0, Number(h) || 0);
+    const ownHeal = !opts?.lifesteal && !opts?.externalAura;
+    let amt = Math.max(0, ownHeal && pStats.petHealingMultiplier ? Math.round(h * pStats.petHealingMultiplier) : Number(h) || 0);
+    const healerBond = ownHeal && options.midnightBond && !options.midnightBond.actor.isOwner ? options.midnightBond : null;
+    if (healerBond) amt = Math.round(amt * 1.25);
     if (amt <= 0) return pHp;
+    if (options.rabbitSelfHealBlocked && opts?.externalAura !== true) return pHp;
     // KDA 影子血量：外部隊友治療不計入影子軌跡（＝量出「沒有這口奶會怎樣」）；自身回復照加
     const _shadowAdd = (gain) => {
       if (_shadowHp != null && !(opts && opts.externalAura) && gain > 0) {
         _shadowHp = Math.min(pStats.maxHp, _shadowHp + gain);
       }
     };
-    if (opts && opts.lifesteal) { const _b = pHp; pHp = Math.min(pStats.maxHp, pHp + amt); const _actual = pHp - _b; _totalLifestealDone += _actual; _shadowAdd(_actual); return pHp; } // 吸血是自身機制，不受治療攔截影響
+    if (opts && opts.lifesteal) { const _b = pHp; pHp = Math.min(pStats.maxHp, pHp + amt); const _actual = pHp - _b; options.onEffectiveHeal?.(options.partyActorId, _actual); _totalLifestealDone += _actual; _shadowAdd(_actual); return pHp; } // 吸血是自身機制，不受治療攔截影響
     if (_healImmune) return pHp;                          // 對鮮血的渴望：外部治療一律無效
     if (_healToDamage > 0) {
       // 怪已經死了才觸發的回血(擊殺回血/戰後回血)：轉傷害只會灌 totalDamage、汙染世界王傷害榜，
@@ -1371,7 +1376,10 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       const dmg = _mitigateHealDamage(Math.round(amt * _healToDamage));
       mHp -= dmg; totalDamage += dmg; return pHp; // 聖人：回血轉傷後吃敵方防禦、不回血
     }
-    { const _b = pHp; pHp = Math.min(pStats.maxHp, pHp + amt); const _actual = pHp - _b; _totalHealDone += _actual; _shadowAdd(_actual); }
+    { const _b = pHp; pHp = Math.min(pStats.maxHp, pHp + amt); const _actual = pHp - _b; _totalHealDone += _actual; _shadowAdd(_actual);
+      if (_actual > 0) options.onEffectiveHeal?.(opts?.externalAura ? opts.sourceId : options.partyActorId, _actual);
+      if (_actual > 0 && healerBond) midnightAura.support(healerBond,options.companionActionAt);
+    }
     return pHp;
   };
   // 回血 + 戰報（統一出口）。直接寫「回復 N HP」會騙人：聖人(_healToDamage)會把治療轉成傷害、
@@ -1418,7 +1426,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
   let totalDamage = 0;
   // 世界王:玩家 DOT 也要吃世界王 def%(含扣防後的有效值)。跨回合保留上一回合的扣防%,
   // 因為玩家 DOT 在回合最前面結算(早於本回合扣防計算)。
-  const isWorldBossFight = Boolean(options.isWorldBoss);
+  const isWorldBossFight = Boolean(options.isWorldBoss), worldBossBleedImmune = isWorldBossFight || Boolean((options.monsterIsBoss || options.isBoss || mCalc?.isBoss) && require("../services/worldBoss/worldBossService").isWorldBossZone(options.zone));
   let monsterDefDownCarry = 0;
   let livePartyDefIgnoreCarry = 0;
   let playerDefIgnoreCarry = 0; // 上一回合玩家無視防禦%(法師徽章/魔力爆炎等),供 DOT 穿防
@@ -1433,49 +1441,52 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
   // 攻方剋守方看攻方濃度；守方剋攻方看守方（怪物）濃度。
   // 防禦側＝防具與怪物同屬性才提供抗性；防具不走相剋環。
   // 任一方無屬性/等級 0 → 不生效；現有 69 隻怪與 487 件道具都沒有 element 欄位，既有內容零影響。
-  const monsterElement = normalizeElement(options.monsterElement);
-  const monsterElementLevel = monsterElement
-    ? normalizeElementLevel(options.monsterElementLevel ?? 1)
-    : 0;
-  // ── 戰鬥姿態（聖劍士／元素師等二轉）：提前到屬性計算之前解析——
-  //    元素師的姿態自帶屬性（炎圈火2/凍霜水2），要參與下方的武器屬性疊加。
-  //    options.stance 沒給 → battleStance = null → 行為完全同現況。
   let battleStance = null;
   try {
     battleStance = require("./jobAdvancement").resolveStance(options.equipped?.job_eq, options.stance);
   } catch (_) { battleStance = null; }
-  // 武器多屬性並存(水3火2...)，姿態自帶屬性也一起進候選池；自動選最佳關係後才決定本場攻擊屬性。
-  const _stanceElements = battleStance?.stanceElement?.element
-    ? { [battleStance.stanceElement.element]: battleStance.stanceElement.level }
-    : null;
-  const _weaponEl = resolveWeaponElement(options.equipped || {}, monsterElement, _stanceElements);
-  let playerElement = options.playerElement !== undefined
-    ? normalizeElement(options.playerElement)
-    : _weaponEl.element;
-  let playerElementLevel = options.playerElementLevel !== undefined
-    ? normalizeElementLevel(options.playerElementLevel)
-    : _weaponEl.level;
-  let elementMult = getElementMultiplier(playerElement, monsterElement, playerElementLevel, monsterElementLevel);
-
-  // 七屬性抗性（V0.5 生存系統）：防具側「同屬性」濃度 vs 怪物屬性，雙向——
-  // 怪物是什麼屬性，防具就用相同屬性抵抗；其他防具屬性不影響這隻怪的傷害。
-  const sameElementResist = getSameElementResist(options.equipped || {}, monsterElement);
-
-  // 裝備/卡片的「對特定屬性怪物增傷」(bonus_vs_element)。
-  // 只來自裝備被動、整場不變，故在此一次算好；與相剋同層(終傷)相乘，
-  // 讓卡片寫 +20% 就真的是 +20%（放在防禦前那層會被稀釋成約 +10%，兩個屬性機制強度不一致）。
-  let elementBonusPct = 0;
-  if (monsterElement && options.equipped) {
-    try {
-      const _elemCtx = { equipped: options.equipped, inventory: options.inventory || [], zone: options.zone || null };
-      for (const ef of collectEquipmentEffects(options.equipped, "passive", _elemCtx)) {
-        if (!ef || ef.key !== "bonus_vs_element") continue;
-        if (normalizeElement(ef.params?.element) !== monsterElement) continue;
-        elementBonusPct += Math.abs(Number(ef.params?.value) || 0);
+  const wolfFight = options.hellfangAdaptive !== undefined;
+  let monsterElement, monsterElementLevel, playerElement, playerElementLevel, elementMult;
+  let sameElementResist, elementBonusMult, stanceElementMult, stanceGuaranteedLevel;
+  function refreshElements() {
+    monsterElement = normalizeElement(options.monsterElement);
+    monsterElementLevel = monsterElement ? normalizeElementLevel(options.monsterElementLevel ?? 1) : 0;
+    const stance = battleStance?.stanceElement;
+    const weapon = resolveWeaponElement(options.equipped || {}, monsterElement,
+      stance?.element ? { [stance.element]: stance.level } : null, options.hellfangAdaptive);
+    playerElement = options.playerElement !== undefined ? normalizeElement(options.playerElement) : weapon.element;
+    playerElementLevel = options.playerElementLevel !== undefined ? normalizeElementLevel(options.playerElementLevel) : weapon.level;
+    stanceElementMult = null;
+    stanceGuaranteedLevel = 0;
+    const ge = battleStance?.guaranteedElement;
+    if (ge && monsterElement) {
+      stanceGuaranteedLevel = normalizeElementLevel(playerElementLevel >= Number(ge.upgradeFromWeaponLevel || 2)
+        ? Number(ge.upgradedLevel || 4) : Number(ge.baseLevel || 2));
+      if (wolfFight) {
+        const { ELEMENTS, COUNTERS } = require("./elementSystem");
+        playerElement = ELEMENTS.find(key => COUNTERS[key] === monsterElement);
+        playerElementLevel = stanceGuaranteedLevel;
       }
-    } catch (_) { /* 取不到裝備效果時視為 0，不影響戰鬥 */ }
+      if (!options.hellfangAdaptive || !["sun","moon"].includes(monsterElement))
+        stanceElementMult = 1 + stanceGuaranteedLevel * .10;
+    }
+    elementMult = getElementMultiplier(playerElement, monsterElement, playerElementLevel, monsterElementLevel, options.hellfangAdaptive);
+    sameElementResist = getSameElementResist(options.equipped || {}, monsterElement);
+    let bonus = 0;
+    if (monsterElement && options.equipped) {
+      try {
+        const ctx = { equipped: options.equipped, inventory: options.inventory || [], zone: options.zone || null };
+        for (const ef of collectEquipmentEffects(options.equipped, "passive", ctx)) {
+          if (ef?.key === "bonus_vs_element" && normalizeElement(ef.params?.element) === monsterElement)
+            bonus += Math.abs(Number(ef.params?.value) || 0);
+        }
+      } catch (_) { /* No equipment bonus if the equipment snapshot is unavailable. */ }
+    }
+    elementBonusMult = 1 + bonus / 100;
+    return { playerElement, playerElementLevel, monsterElement, monsterElementLevel,
+      relation: getElementRelation(playerElement, monsterElement, options.hellfangAdaptive), multiplier: stanceElementMult ?? elementMult };
   }
-  const elementBonusMult = 1 + elementBonusPct / 100;
+  const openingElement = refreshElements();
 
   // ── 戰鬥姿態的非屬性接點（battleStance 已在上方屬性區之前解析）──────
   // 元素師三姿態：炎圈（每回合 MATK% 火傷）／嵐暴（固定 3 段法術）／凍霜（區域冰凍值，累積在呼叫端）
@@ -1490,21 +1501,9 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     bloodRage = require("./jobAdvancement").getBloodRage(options.equipped?.job_eq);
   } catch (_) { bloodRage = null; }
   let _bloodRageAnnounced = false;
-  let _berserkAnnounced = false;
-
-  // 攻擊姿態：依「對手被剋制的屬性」出手，也就是保證站在相剋優勢方。
-  // 武器已有屬性濃度(>=upgradeFromWeaponLevel) → 直接用 upgradedLevel，否則 baseLevel。
-  // 怪物沒有屬性時不生效（無從判斷誰剋誰），維持 ×1。
-  let stanceElementMult = null;
-  let stanceGuaranteedLevel = 0; // 攻擊姿態實際採用的相剋等級（戰報顯示要用同一個數字）
-  if (battleStance?.guaranteedElement && monsterElement) {
-    const ge = battleStance.guaranteedElement;
-    const lv = playerElementLevel >= Number(ge.upgradeFromWeaponLevel || 2)
-      ? Number(ge.upgradedLevel || 4)
-      : Number(ge.baseLevel || 2);
-    stanceGuaranteedLevel = normalizeElementLevel(lv);
-    stanceElementMult = 1 + stanceGuaranteedLevel * 0.10;
-  }
+  let liveHitRound = 0;
+  const warMeter = options.warGaugeCount == null ? null : require("./berserkGauge").createMeter(
+    options, require("./jobAdvancement").getGauge(options.equipped?.job_eq));
 
   // 玩家每一擊的總倍率 = 世界王部位弱點 × 屬性相剋 × 對屬性增傷。
   // 三者都是「乘進每一擊終傷」的同類機制，合併成一個乘數即可涵蓋主擊/連擊/三元/反擊/各DOT
@@ -1624,13 +1623,8 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     const _br = require("./jobAdvancement").getT2Branch(String(options.equipped?.job_eq?.itemId || options.equipped?.job_eq?.id || ""));
     if (_br && _br.shadowGauge) shadowCfg = require("./shadowGauge");
   } catch (_) { shadowCfg = null; }
-  let _shadowGrids = shadowCfg ? Math.max(0, Math.min(shadowCfg.GAUGE_MAX, Number(options.shadowGaugeGrids) || 0)) : 0;
-  let _shadowBurstNext = false;
-  // 帶著滿格進場（上一場滿在結尾）→ 第一回合就是殘影亂舞
-  if (shadowCfg && _shadowGrids >= shadowCfg.GAUGE_MAX) { _shadowBurstNext = true; _shadowGrids = 0; }
-  let _shadowForcedHits = 0;      // 本回合的固定連擊段數（0 = 無）
-  let _shadowChargeThisRound = true; // 殘影亂舞的回合不累氣
-  let _shadowChargeRoundMark = 0;    // 本回合已累過氣（每回合最多 +1 格；雙持副手連擊不重複吃）
+  const shadowMeter = shadowCfg?.battle(options.shadowGaugeGrids);
+  let _shadowForcedHits = 0;
 
   // ── 氣力格（劍鬼・斬 2026-07-22 改版）────────────────────────────
   // 3 格、戰鬥內累積：每回合有攻擊到對手 +1 格（每回合最多 1 格），
@@ -1652,7 +1646,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
   //   stunRoundsLeft         ＝ 武器 proc／震地重擊／巨神震擊(時間暈眩) 都寫這裡
   //   monsterActiveEffects   ＝ 卡片/技能掛上去的 stun 效果
   // 以前三處判定各寫各的（矮人那條只查後者），導致巨神震擊時矮人吃不到自己的加成。
-  const _targetStunnedNow = (round) => stunRoundsLeft > 0
+  const _targetStunnedNow = (round) => options.liveControlActive || stunRoundsLeft > 0
     || (Array.isArray(monsterActiveEffects) && monsterActiveEffects.some((e) => e && e.key === 'stun' && effectIsActive(e, round)));
 
   const combatStats = {
@@ -1667,18 +1661,18 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     greatHitCount: 0,        // 大成功以上的攻擊次數（盜靈數值驗證用）
     attackCount: 0,
     // 網頁第一人稱 HUD 顯示本場「實際」採用的屬性結果；不能讓前端自己猜裝備。
-    battleElement: {
-      playerElement,
-      playerElementLevel,
-      monsterElement,
-      monsterElementLevel,
-      relation: getElementRelation(playerElement, monsterElement),
-      multiplier: stanceElementMult ?? elementMult,
-    },
+    battleElement: openingElement,
     // 「實際有攻擊到的回合數」（同一回合打幾下都只算 1）——
     // 矮人戰士長敲世界王暈眩條用；attackCount 是每一擊都 +1（雙持/骰子會 +2），不能拿來當回合數
     attackRounds: 0
   };
+  // These are cumulative like the other combat stats. The session exposes
+  // only this action's effective damage, including a hit that breaks a part.
+  function wolfSkillHit(element, damage) {
+    if (!wolfFight || damage <= 0) return;
+    const key = "wolfHit_" + (element || "neutral");
+    combatStats[key] = (combatStats[key] || 0) + Math.min(Math.max(0, mHp), damage);
+  }
   let _attackRoundMark = 0; // 上一次計入 attackRounds 的回合，避免同回合重複累加
   // ── 一次性效果旗標（一場戰鬥只觸發一次）──
   let deathPreventUsed = false;
@@ -1799,6 +1793,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
           if (STAT_FOLDED_KEYS.has(ep.key)) continue;
           // 整場戰鬥都有效（不設過期回合）
           const epParams = { ...(ep.params || {}) }; // 不放 duration，整場有效
+          if (ep.key === "echo_strike" && ep.srcItem) epParams.sourceName = ep.srcItem;
           // 護盾/結界依設計為 %MaxHP，載入時換算成絕對吸收量（與 proc_shield 一致；mode:'flat' 則維持固定值）
           if ((ep.key === "shield" || ep.key === "barrier") && epParams.mode !== "flat") {
             const pct = Math.abs(Number(epParams.value) || 0);
@@ -1873,11 +1868,11 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     ...(options.liveNormalCombat ? { assistLedger: structuredClone(_liveAuraAssist) } : {}),
     encounterCount: enemyCount, remainingEnemies: livingEnemies(), encounterUnitHp: enemyUnitHp,
     finalMonsterHp: Math.max(0, mHp), finalPlayerHp: Math.max(0, pHp), playerMaxHp: pStats.maxHp,
-    playerActiveEffects: options.playerActiveEffects, monsterActiveEffects, stunRoundsLeft,
+    ...warMeter?.snapshot(roundLogs.length), playerActiveEffects: options.playerActiveEffects, monsterActiveEffects, stunRoundsLeft,
     cardCooldowns, cardTriggerCounts, jobSkillCooldowns, jobSkillsUsedThisBattle: [..._skillUsedThisBattle],
     nextRound: round, damageTaken: _totalDmgTaken, healDone: _totalHealDone,
     lifestealDone: _totalLifestealDone, jobSkillComboSpent: _jobSkillComboSpent,
-    shadowGauge: shadowCfg ? (_shadowBurstNext ? shadowCfg.GAUGE_MAX : _shadowGrids) : null,
+    shadowGauge: shadowMeter?.grids ?? null,
     oniGauge: oniCfg ? (_oniBurstNext ? oniCfg.ONI_GAUGE_MAX : _oniGrids) : null,
     sniperGauge: sniperCfg ? _sniperGrids : null, sageGauge: sageCfg ? _sageGrids : null,
     diceGauge: diceGodCfg ? _diceGrids : null, diceLuck: diceGodCfg ? _diceLuck : null,
@@ -1889,12 +1884,13 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     monsterStunImmuneUntil, monsterKnockbackPending: _monsterKnockbackRound > 0,
     sageMistPending: _sageMistRound > 0, forceMonsterCritFailPending: forceMonsterCritFail,
   });
-  const acceptAction = command => {
-    // The resumed core owns effect state, including injected equipment passives.
+  const bossAttacks = require("./bossAttackPattern").bossAttackPattern(options, steelCrownEvents, mName);
+  let _appliedSunSpiritRevision = 0; const acceptAction = command => { // Resumed core owns effect state.
     // A caller's empty/older list must not erase it on the first or later action.
     const playerActiveEffects = options.playerActiveEffects;
     Object.assign(options, command);
-    options.playerActiveEffects = playerActiveEffects;
+    options.playerActiveEffects = options.liveNormalCombat && command.liveBarrierMageShield != null ? require("../services/realtime/liveBarrierMage").syncEffect(playerActiveEffects, command.liveBarrierMageShield) : playerActiveEffects;
+    if (sunSpiritCfg && Number(command.liveSunSpiritRevision) > _appliedSunSpiritRevision && Number.isFinite(command.liveSunSpiritHp)) { _spiritHp = Math.max(0, Math.min(_spiritMaxHp, Math.round(command.liveSunSpiritHp))); _appliedSunSpiritRevision = Number(command.liveSunSpiritRevision); }
     options.equipped = activeEquipment(command.equipped);
     options.skipPlayerAttack = command.skipPlayerAttack === true;
     options.skipMonsterAttack = command.skipMonsterAttack === true;
@@ -1907,25 +1903,16 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
         Object.assign(pStats, command.livePlayerStats, { maxHp: oldMaxHp });
       }
       if (command.liveMonsterStats) Object.assign(mCalc, command.liveMonsterStats);
-      // Resume the same session and ledgers; only the chosen stance changes.
-      if ((battleStance?.key || null) !== (options.stance || null)) {
+      // Re-evaluate the current target without resetting the actor's session.
+      const changedStance = (battleStance?.key || null) !== (options.stance || null);
+      if (changedStance) {
         battleStance = require("./jobAdvancement").resolveStance(options.equipped?.job_eq, options.stance);
         fireCircleCfg = battleStance?.fireCircle || null;
         stormVolleyCfg = battleStance?.stormVolley || null;
-        const elements = battleStance?.stanceElement?.element
-          ? { [battleStance.stanceElement.element]: battleStance.stanceElement.level } : null;
-        const weapon = resolveWeaponElement(options.equipped || {}, monsterElement, elements);
-        playerElement = options.playerElement !== undefined ? normalizeElement(options.playerElement) : weapon.element;
-        playerElementLevel = options.playerElementLevel !== undefined ? normalizeElementLevel(options.playerElementLevel) : weapon.level;
-        elementMult = getElementMultiplier(playerElement, monsterElement, playerElementLevel, monsterElementLevel);
-        stanceElementMult = null; stanceGuaranteedLevel = 0;
-        if (battleStance?.guaranteedElement && monsterElement) {
-          const ge = battleStance.guaranteedElement;
-          stanceGuaranteedLevel = normalizeElementLevel(playerElementLevel >= Number(ge.upgradeFromWeaponLevel || 2)
-            ? Number(ge.upgradedLevel || 4) : Number(ge.baseLevel || 2));
-          stanceElementMult = 1 + stanceGuaranteedLevel * 0.10;
-        }
       }
+      if (changedStance || (wolfFight && (monsterElement !== options.monsterElement || monsterElementLevel !== options.monsterElementLevel)))
+        combatStats.battleElement = refreshElements();
+      if (options.midnightAction) { worldBossHasAgiSuppress = options.worldBossPhase?.phase >= 3; worldBossAgiBonus = worldBossHasAgiSuppress ? Number(options.worldBossPhase?.agiBonus || 0) : 0; }
       playerAgi = pStats.agi || 1; monsterAgi = (mCalc.agi || 1) + worldBossAgiBonus;
       agiDiff = playerAgi - monsterAgi; bossAgiDiff = -agiDiff;
       hasAgiFirstStrike = agiDiff > 5; hasAgiSlowedMonster = agiDiff > 15;
@@ -1964,6 +1951,14 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
   _shadowHp = pHp; // KDA 影子血量起點（與實際血量同步出發，之後只吃「非外部治療」的變化）
   while (true) {
   while (round <= endRound && outcome === null) {
+    const log = [`**【第 ${round} 回合】**`];
+    options.onRoundStart?.(pHp, mHp);
+    if (options.worldBossParty) {
+      const party = options.worldBossParty.begin(pHp,mHp,round,options,pStats,log);
+      totalDamage += mHp-party.monsterHp; mHp=party.monsterHp; pHp=party.playerHp;
+      if (mHp <= 0) { outcome='win'; roundLogs.push(log.join('\n')); break; }
+    }
+    if (options.turnPotionHeal) pHp = options.turnPotionHeal(pHp, pStats.maxHp, round, roundLogs);
     if (options.hutaoRiichiPulse || options.riichiOnly) {
       const pulseLog = [];
       if (options.hutaoRiichiPulse) {
@@ -1992,7 +1987,6 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       damage: totalDamage, heal: new Map(_kdaHealBySource), prevented: new Map(_kdaPreventedBySource),
       highHp: currentTargetHp() > currentTargetMaxHp * 0.5, stunned: _targetStunnedNow(round),
     } : null;
-    const log = [`**【第 ${round} 回合】**`];
     _reactionLog = log;
     const _windDirectionBattleStartStep = _windDirectionCfg?.phaseRounds > 1 ? 0 : _windDirectionStartStep;
     const _windDirectionPhase = _windDirectionCfg
@@ -2021,7 +2015,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     // 屬性判定只在第一回合印一次。攻擊與防禦刻意分行，避免玩家把
     // 「武器/副手的輸出相剋」和「防具的同屬抗性」誤認成同一套規則。
     if (round === (Number(options.startRound) || 1)) {
-      const _rel = getElementRelation(playerElement, monsterElement);
+      const _rel = combatStats.battleElement.relation;
       const _aL = getElementLabel(playerElement);
       const _dL = getElementLabel(monsterElement);
       if (_dL) {
@@ -2085,17 +2079,9 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       jobSkillCooldowns[key] = Math.max(0, Number(jobSkillCooldowns[key] || 0) - 1);
     }
     jobSkillUsedThisRound = false;
-    // ── 連擊氣條：決定本回合的固定連擊 ──
-    if (shadowCfg && (!options.actionSession || !_noPlayerAtk)) {
-      _shadowForcedHits = 0;
-      _shadowChargeThisRound = true;
-      if (_shadowBurstNext) {
-        // 殘影亂舞：滿氣消耗後的固定 5 連擊（不累氣）
-        _shadowBurstNext = false;
-        _shadowForcedHits = shadowCfg.BURST_HITS;
-        _shadowChargeThisRound = false;
-        log.push(`🌀 **殘影亂舞**！氣條盡數釋放——本回合固定 **${_shadowForcedHits} 連擊**！`);
-      }
+    // 即時戰等主擊真的能接連擊再扣氣，封印、落空及提前破部位都保留滿格。
+    if (shadowMeter && (!options.actionSession || !_noPlayerAtk)) {
+      _shadowForcedHits = options.liveNormalCombat ? 0 : shadowMeter.release(round, log);
     }
     // ── 血祭（狂戰士）：開場真的砍自己一刀 ──
     // 以前用 options.startPlayerHp 讓戰鬥「從 70% 開始」，但前端血條是從滿血播的、
@@ -2161,7 +2147,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       }
       return true;
     });
-    const monsterRoundEffects = monsterIsSilenced
+    if (worldBossBleedImmune) monsterActiveEffects = monsterActiveEffects.filter((eff) => eff?.key !== 'bleed'); const monsterRoundEffects = monsterIsSilenced
       ? monsterActiveEffects.filter((eff) => eff?.sourceType !== 'monster_skill')
       : monsterActiveEffects;
 
@@ -2171,6 +2157,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       adjustedMCalc.def = Math.max(0, adjustedMCalc.def - 10);
     }
     const applyMonsterIncomingGuards = (rawDamage, {
+      fixedElement = false,
       damageReduction = true,
       damageTaken = true,
       bossVulnerability = true,
@@ -2190,11 +2177,12 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       if (incomingCap && Number(adjustedMCalc.incomingDamageCap) > 0) {
         damage = Math.min(damage, Number(adjustedMCalc.incomingDamageCap));
       }
+      if (fixedElement) return Math.round(damage * bossVulnMult * elementBonusMult * _bardMult * partyRoleDamageMultiplier);
       return bossVulnerability ? applyBossVuln(damage) : damage;
     };
     metalCards.setContext({ playerHp: () => pHp, silenced: () => (options.playerActiveEffects || []).some(e => e.key === 'silence' && effectIsActive(e, round)),
       enemyHp: () => mHp, deployLog: () => log.push('🛰️ 發動【鋼冕浮游兵裝】！展開4枚浮游鋼刃。'),
-      bladeDamage: () => { const raw = applyDefense((pStats.atk || 1) * .7 * playerAttackLevelMult, adjustedMCalc.flatDef || 0, adjustedMCalc.def || 0, pStats.atk) * getElementMultiplier('metal', monsterElement, 1, monsterElementLevel); const d = applyMonsterIncomingGuards(raw); mHp -= d; totalDamage += d; if (mHp <= 0) outcome = 'win'; return d; },
+      bladeDamage: () => { const raw = applyDefense((pStats.atk || 1) * .7 * playerAttackLevelMult, adjustedMCalc.flatDef || 0, adjustedMCalc.def || 0, pStats.atk) * getElementMultiplier('metal', monsterElement, 1, monsterElementLevel); const d = applyMonsterIncomingGuards(raw, { fixedElement: wolfFight }); wolfSkillHit("metal", d); mHp -= d; totalDamage += d; if (mHp <= 0) outcome = 'win'; return d; },
       bladeLog: (d, left) => { log.push(`🛰️ **鋼冕浮游兵裝**！鋼刃射出，對 ${mName} 造成 **${d}** 點金屬傷害！（怪物剩 ${Math.max(0,mHp)} HP）【鋼刃剩 ${left}/4】`); if (d > 0) mistCards.onCardDamage('metal_card_crown', d); },
       heal: amount => { const before = pHp; pHp = _healPlayer(amount); const h = Math.max(0, pHp - before); if (h > 0) log.push(`💚 緊急焊補！回復 **${h}** HP！（你剩 ${pHp} HP）`); return h; } });
     metalCards.checkHealth();
@@ -2257,10 +2245,12 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     //    走 DOT 同一套修正（等級壓制／世界王防%／部位弱點）；世界王的「其他部位」
     //    由呼叫端用 combatStats.fireCircleDamage 在戰後鏡射結算。
     if (fireCircleCfg && outcome === null && mHp > 0) {
-      let _fcDmg = Math.max(1, Math.round((pStats.atk || 1) * (Number(fireCircleCfg.matkPct) || 10) / 100));
+      let _fcDmg = Math.max(1, Math.round((pStats.atk || 1) * (Number(fireCircleCfg.matkPct) || 10) * snowSkill("elementalist") / 100));
       _fcDmg = Math.max(1, Math.round(_fcDmg * playerAttackLevelMult * wbDotMult));
       if (_noPlayerAtk) _fcDmg = 0;
-      _fcDmg = applyMonsterIncomingGuards(_fcDmg);
+      if (wolfFight) _fcDmg *= getElementMultiplier("fire", monsterElement, battleStance?.stanceElement?.level || 2, monsterElementLevel);
+      _fcDmg = applyMonsterIncomingGuards(_fcDmg, { fixedElement: wolfFight });
+      wolfSkillHit("fire", _fcDmg);
       if (_fcDmg > 0) {
         mHp -= _fcDmg;
         totalDamage += _fcDmg;
@@ -2296,7 +2286,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
             : (mParams.mode === 'current' ? mHp : mHpInit);
           let burnDmg = Math.max(1, Math.round(burnBase * (burnPct / 100)));
           if (Number.isFinite(Number(mParams.maxDamage))) burnDmg = Math.min(burnDmg, Number(mParams.maxDamage));
-          burnDmg = Math.max(1, Math.round(burnDmg * playerAttackLevelMult * wbDotMult)); // DOT 也吃等級壓制(世界王再吃 def%)
+          burnDmg = Math.max(1, Math.round(burnDmg * playerAttackLevelMult * wbDotMult * (pStats.petDotMultiplier || 1))); // DOT 也吃等級壓制(世界王再吃 def%)
           if (_noPlayerAtk) burnDmg = 0;
           burnDmg = applyMonsterIncomingGuards(burnDmg);
           mHp -= burnDmg;
@@ -2314,7 +2304,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
             : mHpInit;
           let poisonDmg = Math.max(1, Math.round(poisonBase * (poisonPct / 100)));
           if (Number.isFinite(Number(mParams.maxDamage))) poisonDmg = Math.min(poisonDmg, Number(mParams.maxDamage));
-          poisonDmg = Math.max(1, Math.round(poisonDmg * playerAttackLevelMult * wbDotMult)); // DOT 也吃等級壓制(世界王再吃 def%)
+          poisonDmg = Math.max(1, Math.round(poisonDmg * playerAttackLevelMult * wbDotMult * (pStats.petDotMultiplier || 1))); // DOT 也吃等級壓制(世界王再吃 def%)
           if (_noPlayerAtk) poisonDmg = 0;
           poisonDmg = applyMonsterIncomingGuards(poisonDmg);
           mHp -= poisonDmg;
@@ -2350,7 +2340,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
             : mHpInit;
           let bleedDmg = Math.max(1, Math.round(bleedBase * (bleedPct / 100)));
           if (Number.isFinite(Number(mParams.maxDamage))) bleedDmg = Math.min(bleedDmg, Number(mParams.maxDamage));
-          bleedDmg = Math.max(1, Math.round(bleedDmg * playerAttackLevelMult * wbDotMult)); // DOT 也吃等級壓制(世界王再吃 def%)
+          bleedDmg = Math.max(1, Math.round(bleedDmg * playerAttackLevelMult * wbDotMult * (pStats.petDotMultiplier || 1))); // DOT 也吃等級壓制(世界王再吃 def%)
           if (_noPlayerAtk) bleedDmg = 0;
           bleedDmg = applyMonsterIncomingGuards(bleedDmg);
           mHp -= bleedDmg;
@@ -2634,7 +2624,8 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
           if (!Number.isFinite(val) || val === 0) continue;
           // 註：這條是「隊友支援光環」路徑，supportAuraScaling 本來就會依提供者 INT 縮放，
           //     不可以在這裡再加一次 INT 斜率（會變雙重縮放）。自己的 HOT 走回合末 playerHotPct。
-          const heal = mode === 'pct' ? Math.max(0, Math.round((pStats.maxHp || 0) * (val / 100))) : Math.max(0, Math.round(val));
+          const providerMult = pe.isSelfAura === false ? Number(pe.params?.petHealingMultiplier) || 1 : 1;
+          const heal = Math.max(0, Math.round((mode === "pct" ? (pStats.maxHp || 0) * val / 100 : val) * providerMult));
           if (heal > 0) {
             // 聖者（heal_to_damage）：外部治療已在同 key 取最高前排除；
             // 自己的治療光環照走 _healPlayer → 即使滿血也按錨點設定倍率轉成傷害。
@@ -2651,7 +2642,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
             });
             const _mBefore = mHp;
             const _pBeforeHeal = pHp;
-            pHp = _healPlayer(heal, { externalAura: pe.isSelfAura === false }); const _actualHeal = Math.max(0, pHp - _pBeforeHeal);
+            pHp = _healPlayer(heal, { externalAura: pe.isSelfAura === false, sourceId: pe.sourceDiscordId || pe.sourceNpcId }); const _actualHeal = Math.max(0, pHp - _pBeforeHeal);
             // KDA：外部治療光環只歸戶有效量（滿血溢出不計）
             if (pe.isSelfAura === false && pe.sourceDiscordId && _healToDamage <= 0) {
               if (_actualHeal > 0) _kdaHealBySource.set(pe.sourceDiscordId, (_kdaHealBySource.get(pe.sourceDiscordId) || 0) + _actualHeal);
@@ -2679,13 +2670,14 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
             if (ssCrit) ssDmg = Math.max(1, Math.round(ssDmg * 2));
             // 掩護箭的攻擊者是提供光環的神射手：終傷與武器屬性都必須吃提供者快照，
             // 不能借用正在出戰玩家的武器屬性、屬性卡或吟遊演奏倍率。
-            const _ssElement = resolveWeaponElement({ weapon: { elements: pe.params?.casterElements || {} } }, monsterElement);
-            const _ssElementMult = getElementMultiplier(_ssElement.element, monsterElement, _ssElement.level, monsterElementLevel);
+            const _ssElement = resolveWeaponElement({ weapon: { elements: pe.params?.casterElements || {} } }, monsterElement, null, options.hellfangAdaptive);
+            const _ssElementMult = getElementMultiplier(_ssElement.element, monsterElement, _ssElement.level, monsterElementLevel, options.hellfangAdaptive);
             const _ssElementBonusPct = Math.max(0, Number(pe.params?.casterBonusVsElement?.[monsterElement]) || 0);
             const _ssFinalMult = Math.max(0.01, Number(pe.params?.casterFinalDamageMult) || 1);
             const _ssTotalMult = bossVulnMult * _ssFinalMult * _ssElementMult * (1 + _ssElementBonusPct / 100);
             if (_ssTotalMult !== 1) ssDmg = Math.max(1, Math.round(ssDmg * _ssTotalMult));
             if (ssDmg > 0) {
+              wolfSkillHit(_ssElement.element, ssDmg);
               mHp -= ssDmg;
               totalDamage += ssDmg;
               const _srcKey = String(pe.sourceDiscordId || pe.sourceName || "掩護");
@@ -2848,7 +2840,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       log.push(`🚩 **破釜沉舟**生效中——本回合傷害 ×${Number(sageCfg.allin?.mult) || 3}！`);
     }
 
-    const monsterIsStunned = stunRoundsLeft > 0;
+    const monsterIsStunned = Boolean(options.liveControlActive) || stunRoundsLeft > 0;
     const getRoundTargetDamageMultiplier = () => {
       let multiplier = 1;
       if (roundHighHpDmgBoostPct > 0 && currentTargetHp() > currentTargetMaxHp * 0.5) {
@@ -2888,12 +2880,16 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       const cooldownKey = equippedCard.itemId || equippedCard.id || cardName;
       const triggerChance = Math.min(100, Math.max(0, Number(skill.chance ?? equippedCard.cardProcChance ?? 30)));
       const procEffects = Array.isArray(skill.procEffects) ? skill.procEffects : [];
+      const ancientGolem = options.normalMapZone === "ancient_city" && skill.key === "castle_golem_petrify";
+      const alreadyRegenerated = ancientGolem && cardTriggerCounts.monster[cooldownKey] >= 1;
       const hpGatedEffects = procEffects.filter(effectHasHpThreshold);
       const normalProcEffects = hpGatedEffects.length > 0 ? procEffects.filter((effect) => !effectHasHpThreshold(effect)) : procEffects;
 
       if (hpGatedEffects.length > 0) {
         const result = applyCardProcEffects({
-          procEffects: hpGatedEffects,
+          procEffects: alreadyRegenerated
+            ? hpGatedEffects.filter(effect => !(effect.target === "self" && effect.key === "heal_over_time"))
+            : hpGatedEffects,
           ownerHpPct: monsterHpPct,
           targetHpPct: playerHpPct,
           round,
@@ -2901,7 +2897,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
           interceptTargetEffect: effect => mistCards.onDebuff(effect, round),
           cardName,
           skillName: skill.name || cardName,
-          skillDescription: _descOnce(skill.name, skill.description || ''),
+          skillDescription: _descOnce(skill.name, ancientGolem ? "低於30%血量時減傷50%一回合，每場首次發動恢復25%最大HP。" : skill.description || ""),
           cooldownBucket: cardCooldowns.monster,
           triggerCountBucket: cardTriggerCounts.monster,
           healingPctByTrigger: skill.healingPctByTrigger || [],
@@ -3003,7 +2999,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
               threshold: G6_SEG_REF,
               maxSegs: G6_MAX_SEGS,
               blockChance: Math.min(95, Number.isFinite(Number(battleStance?.blockChance))
-                ? Number(battleStance.blockChance)
+                ? Number(battleStance.blockChance) + (pStats.petBlockBonus || 0)
                 : (pStats.blockChance || 0)),
             },
             log
@@ -3234,7 +3230,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
             ownerHpPct: playerHpPct,
             targetHpPct: monsterHpPct,
             round,
-            sourceType: 'player_card',
+            sourceType: 'player_card', targetImmuneToBleed: worldBossBleedImmune,
             cardName,
             skillName: skill.name || cardName,
             skillDescription: _descOnce(skill.name, skill.description || ''),
@@ -3306,7 +3302,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
 
         for (const rawProcEffect of normalProcEffects) {
           if (!rawProcEffect || !rawProcEffect.key) continue;
-          const procEffect = normalizeCardProcEffect(rawProcEffect);
+          const procEffect = normalizeCardProcEffect(rawProcEffect); if (worldBossBleedImmune && procEffect.key === 'bleed') { log.push(`🛡️ ${mName} 免疫流血！`); continue; }
           const currentPlayerHpPct = pStats.maxHp > 0 ? (pHp / pStats.maxHp) * 100 : 100;
           const currentMonsterHpPct = mHpInit > 0 ? (currentTargetHp() / currentTargetMaxHp) * 100 : 100;
           if (!procEffectApplies(procEffect, currentPlayerHpPct, currentMonsterHpPct)) continue;
@@ -3602,7 +3598,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
             target: pe.target || 'self',
             trigger: 'passive',
             chance: 100,
-            params: { ...p },
+            params: require("./snowMountainMastery").masterySkillParams(sk, pe, snowSkill),
             duration: p.duration || { mode: 'turns', value: 1 },
             appliedAt: round,
             sourceType: 'job_skill',
@@ -3620,7 +3616,8 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
 
     // ── 計算玩家主動效果倍率 ──
     let playerAtkMultiplier = 1;
-    let playerCritRateBonus = 0;
+    // 整回合共用同一加成，連擊不會提早啟動或消耗下一回合。
+    let playerCritRateBonus = warMeter?.critBonus() ?? 0;
     // 戰鬥中的基礎屬性加成（str_up / agi_up / luk_up …）。
     // 這些效果不走 calcPlayerStats（那是開場算一次），必須在這裡即時換算成衍生值，
     // 否則「LUK+15」之類的技能只會改面板數字、對 ATK 與爆擊率毫無作用。
@@ -3694,8 +3691,8 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     playerCritDamageMultiplier *= Math.max(0, Number(options.eventPlayerCritDamageMultiplier) || 1);
     playerHitBonus += Number(options.eventPlayerHitBonus) || 0;
     // ── 新效果：防禦層 ──
-    let playerPhysDrPct = 0;
-    let playerMagicDrPct = 0;
+    let playerPhysDrPct = pStats.petPhysicalReduction || 0;
+    let playerMagicDrPct = pStats.petMagicReduction || 0;
     let playerLastStandBonusPct = 0;
     let playerLastStandThresholdPct = 30;
     let playerDebuffImmunity = false;
@@ -3738,7 +3735,8 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     let stackOnTakenValue = 0;                // 戰意右：每次受擊累積
     let stackOnTakenCap = 0;
     let stackOnTakenStacks = 0;
-    let playerEchoChance = 0;                 // 繫・初鳴之晶：共鳴殘影追擊觸發率(%)
+    let playerEchoChance = 0;                 // 追擊觸發率(%)
+    let playerEchoLabel;
     let playerEchoPct = 0;                     // 殘影追擊傷害＝該次傷害的 %
     let playerTripleStrike = 0;               // 三元牌：固定 N 段攻擊、每段 1/N 傷害（0=不啟用）
     let playerGuaranteedCombo = 0;            // 狼牙王卡：連擊「首 N 段必定連上」（不看連擊率、必中），之後回到自身連擊率
@@ -3903,8 +3901,13 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
           const cap = Number(effParams.cap);
           if (Number.isFinite(cap) && cap > stackOnTakenCap) stackOnTakenCap = cap;
         } else if (eff.key === 'echo_strike') {
-          // 繫・初鳴之晶：共鳴殘影追擊（獨立於連擊，造成該次傷害的 value%，chance% 觸發）
+          // 多個追擊效果共用一次判定，保留原本各自取最大值的規則。
           const ch = Number(effParams.chance ?? 0);
+          const label = effParams.petName ? effParams.petName + "的咬擊追打"
+            : effParams.sourceName ? effParams.sourceName + "的追擊" : "追擊";
+          if (ch > 0 || effValue > 0) {
+            playerEchoLabel = playerEchoLabel && playerEchoLabel !== label ? "追擊" : label;
+          }
           if (ch > playerEchoChance) playerEchoChance = ch;
           if (effValue > playerEchoPct) playerEchoPct = effValue;
         } else if (eff.key === 'triple_strike') {
@@ -3957,7 +3960,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     for (let a = 0; a < attackCount && outcome === null && !_noPlayerAtk && !options.skipBasicPlayerAttack && !playerIsStunned && !playerIsFrozen; a++) {
       const metalAim = a === 0 && !_noPlayerAtk ? metalCards.aim() : { bonus: 0, forced: false };
       const hitChance = Math.min(100, metalAim.bonus + calcHitChance({
-        hit: (pStats.hit + playerHitBonus - playerHitPenalty),
+        hit: (pStats.hit + playerHitBonus - playerHitPenalty), bonus: pStats.petHitChance,
         dodge: adjustedMCalc.dodge,
         min: 20,
       }));
@@ -4013,7 +4016,9 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       const _segCount = Math.max(1, Number(pStats.attackSegments) || 1);
       let diceRolls = null;
       let diceOverride = null;   // 全 1 / 全 6 時，每段改用的固定倍率
-      if (Array.isArray(_faceMults) && _faceMults.length > 0) {
+      if (options.companionSkillDice) {
+        diceEvents.push({round,faces:options.companionSkillDice.faces,skillMultiplier:options.companionSkillDice.multiplier});
+      } else if (Array.isArray(_faceMults) && _faceMults.length > 0) {
         const faces = _faceMults.length;
         diceRolls = Array.from({ length: _segCount }, () => 1 + Math.floor(Math.random() * faces));
         const _initialDiceRolls = [...diceRolls];
@@ -4105,14 +4110,8 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
         });
       }
       // 取第 n 段（0-indexed）的骰面倍率；賭神再乘手氣正旺（每層 +2%）
-      const diceMultFor = (idx) => {
-        if (!diceRolls || !Array.isArray(_faceMults)) return 1;
-        const _luckMult = diceGodCfg ? (1 + _diceLuck * _diceLuckPct / 100) : 1;
-        if (diceOverride != null) return diceOverride * _luckMult;
-        const face = diceRolls[idx];
-        if (!face) return 1;
-        return (Number(_faceMults[face - 1]) || 1) * _luckMult;
-      };
+      const diceMultFor = idx => require('./diceGauge').segmentMultiplier(idx, options.companionSkillDice,
+        diceRolls, _faceMults, diceOverride, diceGodCfg ? 1 + _diceLuck * _diceLuckPct / 100 : 1);
 
       // ── on_attack 觸發：武器附加狀態類職業 proc（揮擊即判定，閃避也算；揮空 critFail/fail 已跳過）──
       //    這些 proc 不依賴命中、也不依賴傷害數值（毒/暈/燒/冰/降命中/降攻防/緩速/護盾/治療/淨化/驅散/增益/斬殺）。
@@ -4256,6 +4255,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       // 大成功 / 完美：跳過 HIT/DODGE 必中
       const forceHit = (atkTier === 'great' || atkTier === 'perfect');
 
+      if (a === 0 && !_noPlayerAtk && options.bossMainHit) options.bossMainHit.attempted = true;
       if (monsterIsStunned || forceHit || metalAim.forced || options.forcePlayerHit || (sageCfg && _sageMistRound === round) || Math.random() * 100 < hitChance) {
         // 破防判定（斧）
         const isBreak = Math.random() * 100 < pStats.armorBreakChance;
@@ -4353,20 +4353,11 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
             conditionalBonusMultiplier *= (1 + Number(pStats.dwarfWarriorBonusVsStunnedPct) / 100);
           }
         }
-        // ── 狂戰士開場宣告（血祭／戰意全開）：第一次真正出手時說一次。
-        //    不能綁「第 1 回合第一擊」——那一擊若落空會提前 continue，宣告永遠不會出現。
-        if (!_berserkAnnounced) {
-          _berserkAnnounced = true;
-          // 血祭的宣告與扣血在回合開頭已處理，這裡只留戰意全開
-          if (Number(options.warGaugeCritBonus) > 0) {
-            log.push(`🔥 **戰意全開**！集滿的鬥氣轟然炸裂——本場爆擊率 **+${Math.round(Number(options.warGaugeCritBonus))}**！`);
-          }
-        }
         // ── 血怒（狂戰士）：依「當下」HP 缺口加攻，乘進條件乘數 →
         //    attackBase/爆擊路徑自然繼承，不需要各處另算 ──
         if (bloodRage && pStats.maxHp > 0) {
           const _missPct = Math.max(0, 100 - (pHp / pStats.maxHp) * 100);
-          const _ragePct = Math.min(Number(bloodRage.capPct) || 50, _missPct * (Number(bloodRage.perMissPct) || 0.6));
+          const _ragePct = Math.min(Number(bloodRage.capPct) || 50, _missPct * (Number(bloodRage.perMissPct) || 0.6)) * snowSkill("berserker");
           if (_ragePct >= 1) {
             conditionalBonusMultiplier *= (1 + _ragePct / 100);
             if (!_bloodRageAnnounced && _ragePct >= 15) {
@@ -4473,7 +4464,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
 
         // 爆擊判定：完美攻擊階級 = 必爆擊；否則照原本爆擊率
         const effectiveCrit = Math.min(100, (pStats.crit || 0) + playerCritRateBonus + extraHighHpCrit + roundPartyCritRateBoostPct + roundCritStatBonus);
-        isCrit = (atkTier === 'perfect') || (Math.random() * 100 < effectiveCrit);
+        isCrit = (a === 0 && options.bossMainHit?.forceCrit === true) || (atkTier === 'perfect') || (Math.random() * 100 < effectiveCrit);
 
         let finalDamage = dmg;
         if (isCrit) {
@@ -4528,12 +4519,13 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
           if (_mainDiceMult !== 1 && finalDamage > 0) finalDamage = Math.max(1, Math.round(finalDamage * _mainDiceMult));
         }
 
-        // Precision boosts this ordinary main hit only, before the enemy's damage cap.
+        const companionStrike = options.companionStrike;
         const regionalPrecisionHit = a === 0 && !_noPlayerAtk && finalDamage > 0 && _tryMithrilPrecision();
         if (regionalPrecisionHit) finalDamage = Math.max(1, Math.round(finalDamage * 1.3));
         if (a === 0 && !_noPlayerAtk && !stormVolleyCfg && _burstMult <= 1) finalDamage = metalCards.mainDamage(finalDamage, isCrit);
 
-        // 每擊傷害上限（金錢袋怪等「必定格擋、每擊只扣N」）：所有加成/爆擊算完後硬性夾住上限
+        if (a === 0 && options.bossMainHit) finalDamage = Math.round(finalDamage * options.bossMainHit.multiplier);
+        if (companionStrike && !companionStrike.landed) finalDamage = Math.round(finalDamage * companionStrike.multiplier);
         if (adjustedMCalc.incomingDamageCap > 0 && finalDamage > adjustedMCalc.incomingDamageCap) {
           finalDamage = adjustedMCalc.incomingDamageCap;
         }
@@ -4556,10 +4548,16 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
         if (stormVolleyCfg && a === 0) dmg = Math.max(1, Math.round(dmg * (Number(stormVolleyCfg.pctPerHit) || 70) / 100));
 
         if (_noPlayerAtk) dmg = 0; // 沒苦硬吃：一般攻擊(＋衍生連擊/三元補打)最終傷害歸零
+        if (dmg > 0 && mHp > 0) warMeter?.hit(round, roundLogs.length, log);
         mHp -= dmg;
         totalDamage += dmg;
-        // Include the main hit before lethal hits or follow-up segments can end the action.
+        if (dmg > 0 && (options.midnightBond || options.bossMainHit || companionStrike)) {
+          const extra = require('../services/companion/bossCombat').onLandedHit(options, a === 0, dmg, isCrit, mHp, adjustedMCalc.incomingDamageCap, log);
+          mHp -= extra;
+          totalDamage += extra;
+        }
         _applyLifesteal(dmg);
+        if (options.liveNormalCombat) liveHitRound = round;
         // ── 戰意左：每次出手累積 stack（命中算一次）──
         if (stackOnHitValue > 0 && stackOnHitStacks < stackOnHitCap) {
           stackOnHitStacks = Math.min(stackOnHitCap, stackOnHitStacks + stackOnHitValue);
@@ -4673,7 +4671,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
         //    每段各自擲攻擊階級與爆擊，並各自吃一次武器主屬性追加傷害。
         // 嵐暴（元素師）：武器固定多段（骰子等）不生效——姿態自帶固定 3 段
         // 賭神命運骰回合：diceRolls 已展開成 2×N 段（骰面循環），段數以它為準
-        const _weaponSegments = stormVolleyCfg ? 1 : Math.max(1, (Array.isArray(diceRolls) && diceRolls.length > 0) ? diceRolls.length : (Number(pStats.attackSegments) || 1));
+        const _weaponSegments = stormVolleyCfg || options.companionSkillDice ? 1 : Math.max(1, (Array.isArray(diceRolls) && diceRolls.length > 0) ? diceRolls.length : (Number(pStats.attackSegments) || 1));
         if (_weaponSegments >= 2 && mHp > 0) {
           let _segLifestealDmg = 0; // 武器多段(骰子)累計傷害 → 迴圈結束一起吸血
           for (let _seg = 1; _seg < _weaponSegments && mHp > 0; _seg++) {
@@ -4993,12 +4991,12 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
 
         if (mHp <= 0) { outcome = "win"; break; }
 
-        // ── 繫・初鳴之晶：共鳴殘影追擊（獨立於連擊、不佔連擊段數；chance% 造成該次傷害的 echoPct%）──
+        // 追擊不佔連擊段數。
         if (mHp > 0 && playerEchoChance > 0 && Math.random() * 100 < playerEchoChance) {
           const echoDmg = Math.max(1, Math.round(dmg * (playerEchoPct / 100)));
           mHp -= echoDmg;
           totalDamage += echoDmg;
-          log.push(`✨ **未登錄的殘影**與你共鳴，追擊一閃！再造成 **${echoDmg}** 點傷害！（怪物剩 ${Math.max(0, mHp)} HP）`);
+          log.push(`✨ **${playerEchoLabel}**！再造成 **${echoDmg}** 點傷害！（怪物剩 ${Math.max(0, mHp)} HP）`);
           if (mHp <= 0) { outcome = "win"; break; }
         }
 
@@ -5013,6 +5011,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
         // 影舞者固定連擊（殘影亂舞 5 段）：只作用在本回合第一次攻擊（雙持副手不重複吃）
         // 連環之計（兵聖）：這回合固定 N 連擊，與影舞者殘影亂舞走同一條保證連擊通道
         const _sageForcedHits = (sageCfg && _sageChainRound === round) ? (Number(sageCfg.chain?.hits) || 3) : 0;
+        if (options.liveNormalCombat && a === 0 && shadowMeter) _shadowForcedHits = shadowMeter.release(round, log);
         const _roundGuaranteed = (a === 0 && (_shadowForcedHits > 0 || _sageForcedHits > 0))
           ? Math.max(playerGuaranteedCombo, _shadowForcedHits, _sageForcedHits)
           : playerGuaranteedCombo;
@@ -5052,6 +5051,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
           //    2026-08-12 線上回報）。
           const _mainBonusScaled = applyBossVuln(weaponMainBonusRound);
           let cdmg = Math.max(1, Math.round(Math.max(1, dmg - _mainBonusScaled) * (pStats.comboDamageMultiplier || 1) * (1 + comboStackEscalationPct / 100)) + _mainBonusScaled);
+          if (a === 0 && comboHitsThisAttack <= _shadowForcedHits) cdmg = Math.round(cdmg * snowSkill("shadowdancer"));
           // 連擊逐段格檔判定：被格檔不中斷連段，只把該段傷害壓到 1（連擊為非爆擊，不走爆擊破格）
           let comboBlockNote = "";
           if (adjustedMCalc.blockChance > 0 && Math.random() * 100 < adjustedMCalc.blockChance) {
@@ -5098,20 +5098,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
 
         _flushCombo(); // 連段自然結束（含斬殺/擊殺提前跳出）→ 合併行在此落地
         _applyLifesteal(_comboLifestealDmg);
-        // ── 連擊氣條累氣：本回合有出現連擊 → +1 格，每回合最多 1 格
-        //    （2026-07-22 使用者定案，與劍鬼氣力同節奏）；殘影亂舞的回合不累 ──
-        if (shadowCfg && _shadowChargeThisRound && comboHitsThisAttack >= 1 && _shadowChargeRoundMark !== round) {
-          _shadowChargeRoundMark = round;
-          _shadowGrids = Math.min(shadowCfg.GAUGE_MAX, _shadowGrids + 1);
-          if (_shadowGrids >= shadowCfg.GAUGE_MAX) {
-            _shadowBurstNext = true;
-            _shadowGrids = 0; // 五格全滿 → 全部消耗
-            log.push(`🌀 連擊氣條全滿（5/5）——下回合**殘影亂舞**！`);
-          } else {
-            // 每次累氣都要有戰報行：前端氣條靠這行逐回合亮格（格式勿改）
-            log.push(`⚡ 連擊氣 +1（${_shadowGrids}/${shadowCfg.GAUGE_MAX}）`);
-          }
-        }
+        shadowMeter?.combo(round, comboHitsThisAttack, log);
         if (comboKilled) { outcome = "win"; break; }
       } else {
         // 斧命中低（V0.5 武器身分）：揮空時點名巨斧，玩家才學得會「這是斧的代價、可以用 DEX/命中裝繞過」
@@ -5124,10 +5111,14 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       }
     }
 
-    if (outcome === "win") { _pushRoundLog(); break; }
+    // A local kill before a boss gate is still a player turn. Bank a ready
+    // follow-up for the next target instead of firing it at a zero-HP part.
+    const gateHit = outcome === "win" && options.liveNormalCombat && !_noPlayerAtk
+      && (options.hellfangHasOtherParts || options.liveHpLocked);
+    if (outcome === "win" && !gateHit) { _pushRoundLog(); break; }
 
     // ── 氣力格累積（劍鬼）：本回合有攻擊到對手 → +1 格（每回合最多 1 格）──
-    if (oniCfg && outcome === null && _attackRoundMark === round) {
+    if (oniCfg && !_oniBurstNext && (gateHit ? liveHitRound === round : outcome === null && _attackRoundMark === round)) {
       _oniGrids = Math.min(oniCfg.ONI_GAUGE_MAX, _oniGrids + 1);
       if (_oniGrids >= oniCfg.ONI_GAUGE_MAX) {
         _oniGrids = 0;
@@ -5139,10 +5130,17 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       }
     }
 
+    if (gateHit) {
+      if (sniperCfg && liveHitRound === round) _sniperGrids = Math.min(4, _sniperGrids + 1);
+      if (sageCfg) _sageGrids = Math.min(3, _sageGrids + 1);
+      _pushRoundLog();
+      break;
+    }
+
     // ── 追加打擊（神射手箭矢／兵聖計策共用）：等值於「一次真實攻擊 ×pct%」──
     //    以最近一次主擊的未爆擊基底為準（含武器/徽章/最終傷害等整條倍率鏈；與三元/嵐暴補打同法），
     //    各發獨立擲爆擊（×2×爆傷倍率）＋武器主屬性追加，再吃部位/屬性倍率。
-    const _sniperArrow = (pct, tag, icon = "🏹") => {
+    const _sniperArrow = (pct, tag, icon = "🏹", mastery = 1) => {
       if (outcome !== null || mHp <= 0) return;
       const _p = (Number(pct) || 100) / 100;
       let _aDmg;
@@ -5154,7 +5152,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       }
       const _aCrit = Math.random() * 100 < (pStats.crit || 0);
       if (_aCrit) _aDmg = Math.max(1, Math.round(_aDmg * 2 * playerCritDamageMultiplier));
-      if (weaponMainBonus > 0) _aDmg += weaponMainBonus;
+      _aDmg = Math.round((_aDmg + Math.max(0, weaponMainBonus || 0)) * mastery);
       if (_noPlayerAtk) _aDmg = 0;
       _aDmg = applyMonsterIncomingGuards(_aDmg);
       if (_aDmg <= 0) return;
@@ -5170,7 +5168,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       if (_sniperGrids >= 4) {
         _sniperGrids = 0;
         log.push(`🌀 震盪值全滿（4/4）——**震盪射擊**！`);
-        _sniperArrow(sniperCfg.shockShotPct || 100, "震盪射擊");
+        _sniperArrow(sniperCfg.shockShotPct || 100, "震盪射擊", "🏹", snowSkill("sniper"));
         if (outcome === "win") { _pushRoundLog(); break; }
         _monsterKnockbackRound = round + 1; // 下回合對手構不到你
         log.push(`🌪️ ${mName} 被震得踉蹌後退——下回合構不到你！`);
@@ -5184,7 +5182,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     if (!_noPlayerAtk && Number(options.bardChordPct) > 0 && (options.bardPerformanceId ? options.actionSession?.bardPerformanceId !== options.bardPerformanceId : round === 1) && outcome === null && mHp > 0) {
       if (options.actionSession) options.actionSession.bardPerformanceId = options.bardPerformanceId;
       log.push(`🎼 **完美和弦**餘音未散——音波化作利刃！`);
-      _sniperArrow(Number(options.bardChordPct), "完美和弦", "🎼");
+      _sniperArrow(Number(options.bardChordPct), "完美和弦", "🎼", snowSkill("minstrel"));
       if (outcome === "win") { _pushRoundLog(); break; }
     }
 
@@ -5198,7 +5196,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
         const _plan = _plans[Math.floor(Math.random() * _plans.length)];
         if (_plan === "fire") {
           log.push(`📜 **兵聖施計——【火攻之計】**！放火燒山！`);
-          _sniperArrow(Number(sageCfg.fire?.hitPct) || 150, "火攻之計", "🔥");
+          _sniperArrow(Number(sageCfg.fire?.hitPct) || 150, "火攻之計", "🔥", snowSkill("sage"));
           if (outcome === "win") { _pushRoundLog(); break; }
           monsterActiveEffects = upsertActiveEffectBySource(monsterActiveEffects, {
             key: "burn",
@@ -5208,7 +5206,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
           log.push(`🔥 山火蔓延——${mName} 陷入灼燒（${Number(sageCfg.fire?.burnTurns) || 3} 回合）！`);
         } else if (_plan === "rock") {
           log.push(`📜 **兵聖施計——【落石之計】**！滾石落下！`);
-          _sniperArrow(Number(sageCfg.rock?.hitPct) || 120, "落石之計", "🪨");
+          _sniperArrow(Number(sageCfg.rock?.hitPct) || 120, "落石之計", "🪨", snowSkill("sage"));
           if (outcome === "win") { _pushRoundLog(); break; }
           if (applyMonsterStun(1, round)) {
             log.push(`😵 ${mName} 被巨石砸得眼冒金星——暈眩 1 回合！`);
@@ -5241,11 +5239,12 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
         sunSpiritCfg.element || "sun",
         monsterElement,
         sunSpiritCfg.elementLevel || 3,
-        monsterElementLevel
+        monsterElementLevel, options.hellfangAdaptive
       );
       if (_spElMult !== 1) _spDmg = Math.max(1, Math.round(_spDmg * _spElMult));
       if (_noPlayerAtk) _spDmg = 0;
-      _spDmg = applyMonsterIncomingGuards(_spDmg);
+      _spDmg = applyMonsterIncomingGuards(_spDmg, { fixedElement: wolfFight });
+      wolfSkillHit(sunSpiritCfg.element || "sun", _spDmg);
       if (_spDmg > 0) {
         mHp -= _spDmg;
         totalDamage += _spDmg;
@@ -5259,9 +5258,9 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
         && combatStats.attackRounds > 0 && combatStats.attackRounds % Math.max(1, Number(sunSpiritCfg.healEveryRounds) || 5) === 0) {
       // 大治療術是「攢好幾回合放一次」→ INT 斜率按間隔回合數等比給，與逐回合治療的總量一致
       const _bigHealInterval = Math.max(1, Number(sunSpiritCfg.healEveryRounds) || 5);
-      const _bigHeal = Math.max(1,
+      const _bigHeal = Math.round(snowSkill("spiritmaster") * Math.max(1,
         Math.round((pStats.maxHp || 1) * (Number(sunSpiritCfg.healPct) || 30) / 100)
-        + intHealBonus(pStats) * _bigHealInterval);
+        + intHealBonus(pStats) * _bigHealInterval));
       // 聖人錨點封鎖所有自身治療：大治療術也不可繞去補召喚物，整筆依錨點規則轉為傷害。
       if (_healToDamage > 0) {
         _healLogged(_bigHeal, () => "", { conversionLabel: "大治療術" });
@@ -5303,7 +5302,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       skipMonsterAttackReason = "external_turn";
     } else if (options.liveControlActive) {
       skipMonsterAttackReason = "stun";
-    } else if (stunRoundsLeft > 0) {
+    } else if (options.hellfangUltimate) { monsterAttackCount = 3; } else if (stunRoundsLeft > 0) {
       stunRoundsLeft--;
       skipMonsterAttackReason = "stun";
     } else if (monsterFrozenThisRound) {
@@ -5321,10 +5320,10 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       skipMonsterAttackReason = "agi_slowed";
     } else {
       monsterAttackCount = (pStats.monsterAttackCount || 1) * (options.actionSession && !options.liveNormalCombat ? 1 : livingEnemies());
-      // 🐺 連牙亂舞：保底 2 段 + 機率追加(第3段55%→第4段30%→第5段12%，依序遇失敗停)，最多 5 段
+      // 🐺 連牙亂舞：保底2段；即時狼王帶入追加機率，其他入口沿用原卡片設定。
       if (_hellfangCombo) {
         let hits = 2;
-        if (Math.random() < 0.55) { hits++; if (Math.random() < 0.30) { hits++; if (Math.random() < 0.12) hits++; } }
+        for (const chance of options.monsterEquipped?.special_1?.monsterCardSkill?.extraHitChances || [.55,.30,.12]) { if (Math.random() >= chance) break; hits++; }
         monsterAttackCount = hits;
       } else if (monsterIsBossUnit) {
         // G6（V0.5 生存地基）：BOSS 普攻名目單發（含終傷倍率與等級壓制）超過 25% 標準血池
@@ -5339,6 +5338,12 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       }
     }
 
+    const bossFormation = options.worldBossParty ? { remaining: null } : options.bossFormationStrikes;
+    if (monsterAttackCount && options.worldBossParty && outcome === null) {
+      const remaining = options.worldBossParty.enemy(pHp,mHp,log,bossFormation);
+      totalDamage += mHp-remaining; mHp=remaining;
+      if (mHp <= 0) { outcome='win'; _pushRoundLog(); break; }
+    }
     if (skipMonsterAttackReason === "stun") {
       if (_teamStunRounds > 0) _kdaStunSkippedRounds++; // KDA：團隊暈眩擋下的敵方回合數（歸戶由呼叫端做給敲滿條的人）
       // 團隊暈眩（巨神震擊）用專屬敘述，讓玩家知道這場的免傷是誰換來的
@@ -5367,35 +5372,16 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     let _g6Phrase = null, _g6AnyCrit = false, _g6AnyGreat = false, _g6SpiritSeen = false;
     const _g6FlushLine = () => {
       if (_g6Segs <= 1 || _g6Buf.length === 0) return;
-      const total = _g6Buf.reduce((s, x) => s + (x.dmg || 0), 0);
-      const parts = _g6Buf.map((x) =>
-        x.kind === "block" ? `🛡️${x.dmg}` :
-        x.kind === "spirit" ? `☀️${x.dmg}` :
-        x.kind === "dodge" ? "閃避" :
-        x.kind === "fail" ? "揮空" :
-        (x.shield > 0 ? `${x.dmg}(盾${x.shield})` : String(x.dmg)));
-      const note = `${_g6AnyGreat ? "⚡" : ""}${_g6AnyCrit ? "✨**會心**！" : ""}`;
-      const tail = _g6SpiritSeen ? `｜精靈剩 ${Math.max(0, _spiritHp)}` : `｜你剩 ${Math.max(0, pHp)} HP`;
-      log.push(`💥 ${note}${mName} ${_g6Phrase || "連番攻勢襲來"}——${_g6Buf.length} 段連襲共 **${total}**（${parts.join("＋")}${tail}）`);
+      log.push(require('./bossAttackPattern').segmentSummary(_g6Buf, mName, _g6Phrase, _g6AnyCrit, _g6AnyGreat, _g6SpiritSeen, _spiritHp, _spiritMaxHp, pHp));
       _g6Buf.length = 0;
     };
-    const steelBaseAtk = adjustedMCalc.atk;
-    let steelSegments = null;
-    if (steelCrown && monsterAttackCount > 0 && outcome === null && mHp > 0) {
-      const phase = steelCrown.phaseAt(mHp, mCalc.maxHp);
-      steelCrownActions++;
-      const hits = steelCrown.attacks(phase, steelCrownActions);
-      steelSegments = steelCrown.splitAttacks(hits, steelBaseAtk,
-        adjustedMCalc.finalDamageMultiplier || 1, monsterAttackLevelMult, G6_SEG_REF, G6_MAX_SEGS);
-      monsterAttackCount = steelSegments.length;
-      _g6Segs = 1;
-      steelCrownEvents.push({ phase, action: steelCrownActions, hits, segments: steelSegments.length });
-    }
-    if (options.hutaoBossStrike && monsterAttackCount > 0 && outcome === null && mHp > 0) {
-      steelSegments = [{ factor: require("../services/realtime/hutaoBossRiichi").STRIKE_MULTIPLIER, name: "立直重擊" }];
-      monsterAttackCount = steelSegments.length;
-      _g6Segs = 1;
-    }
+    const baseMonsterAttack = adjustedMCalc.atk;
+    const pattern = monsterAttackCount > 0 && outcome === null && mHp > 0
+      ? bossAttacks(log, mHp, mCalc.maxHp, adjustedMCalc, monsterAttackLevelMult, G6_SEG_REF, G6_MAX_SEGS) : null;
+    const formation = options.formationStrikes || (!options.hellfangUltimate && !_hellfangCombo ? bossFormation : null);
+    const attackSegments = require('./bossAttackPattern').remainingSegments(pattern, bossFormation && formation);
+    if (attackSegments) { monsterAttackCount = attackSegments.length; _g6Segs = 1; }
+    else if (formation && monsterAttackCount > 0) monsterAttackCount = formation.remaining ??= monsterAttackCount;
     const enemiesAtAttackStart = livingEnemies();
     for (let ma = 0; ma < monsterAttackCount && outcome === null; ma++) {
       // 死亡的怪物不能繼續反擊；單體及組隊獨立行動維持原流程。
@@ -5403,7 +5389,8 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
         const attacksPerEnemy = monsterAttackCount / enemiesAtAttackStart;
         if (Math.floor(ma / attacksPerEnemy) < enemiesAtAttackStart - livingEnemies()) continue;
       }
-      if (steelSegments) adjustedMCalc.atk = steelBaseAtk * steelSegments[ma].factor;
+      if (formation && !(bossFormation && attackSegments?.[ma]?.name)) formation.remaining--;
+      if (attackSegments) adjustedMCalc.atk = baseMonsterAttack * attackSegments[ma].factor;
       // 精靈是純血量召喚物：在場時不借用主人的任何防禦判定，怪物只要自身沒有失敗就會命中。
       const spiritTargeted = Boolean(sunSpiritCfg) && _spiritHp > 0;
       const monsterHitChance = spiritTargeted
@@ -5411,17 +5398,17 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
         : playerIsStunned
         ? 100
         : calcHitChance({
-            hit: adjustedMCalc.hit,
+            hit: adjustedMCalc.hit, bonus: -(pStats.petDodgeChance || 0),
             dodge: pStats.dodge * (1 + roundPartyAgiBoostPct / 100) + playerDodgeBonus,
             min: 20,
           });
 
       // ── 怪物擲攻擊階級 ──
       const mAtkTierProbs = calcAttackTierProbs(adjustedMCalc.dex || 0, adjustedMCalc.luk || 0);
-      const mAtkTier = forceMonsterCritFail ? 'critFail' : rollAttackTier(mAtkTierProbs);
+      const mAtkTier = options.hellfangUltimate ? 'normal' : forceMonsterCritFail ? 'critFail' : rollAttackTier(mAtkTierProbs);
 
       // 🐺 狼王・連牙亂舞：前 2 段必定命中且必連(無視玩家迴避與怪物自身失誤)；第 3 段起「任何未命中」(玩家迴避 or 怪物自己揮空/大失敗)都打斷剩餘連段
-      const hellfangGuaranteedSeg = _hellfangCombo && ma < 2;
+      const hellfangGuaranteedSeg = options.hellfangUltimate || (_hellfangCombo && ma < 2);
 
       // 大失敗：怪自殘 30%，跳過本次怪攻(狼王保底段不會失誤)
       if (mAtkTier === 'critFail' && !hellfangGuaranteedSeg) {
@@ -5448,7 +5435,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       const mForceHit = false;
 
       if ((!spiritTargeted && (playerIsStunned || _sageAllInNow)) || mForceHit || hellfangGuaranteedSeg || Math.random() * 100 < monsterHitChance) {
-        if (!spiritTargeted && !playerInvincible && _tryMagneticDeflection()) {
+        if (!options.hellfangUltimate && !spiritTargeted && !playerInvincible && _tryMagneticDeflection()) {
           if (_g6Segs > 1) _g6Buf.push({ kind: "dodge" });
           if (_hellfangCombo) break;
           continue;
@@ -5458,7 +5445,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
         const _stanceBlock = Number(battleStance?.blockChance);
         // 破釜沉舟：無法格擋（沒有退路）
         const _blockPct = spiritTargeted ? 0 : _sageAllInNow ? 0 : (Number.isFinite(_stanceBlock)
-          ? Math.min(95, _stanceBlock + playerBlockBonus)
+          ? Math.min(95, _stanceBlock + playerBlockBonus + (pStats.petBlockBonus || 0))
           : Math.min(95, (pStats.blockChance || 0) + playerBlockBonus));
         if (Math.random() * 100 < _blockPct) {
           blockedThisRound = true;
@@ -5469,7 +5456,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
             const bEffectivePlayerDef = Math.min(95, Math.max(0, ((pStats.def * (1 + playerDefBonusPct / 100) * (1 - playerDefDownPct / 100)) + playerDefFlatBonus) * (1 - bMonsterDefIgnorePct / 100)));
             const bMonsterBaseAtk = Math.max(1, Math.round(adjustedMCalc.atk * (adjustedMCalc.finalDamageMultiplier || 1) * monsterAttackLevelMult / _g6Segs));
             const bBaseDmg = playerInvincible ? 0 : rollMDmg(applyDefense(bMonsterBaseAtk, pStats.flatDef || 0, bEffectivePlayerDef, adjustedMCalc.atk));
-            const blockedDmg = playerInvincible ? 0 : Math.max(1, Math.round(bBaseDmg * 0.3));
+            const blockedDmg = playerInvincible ? 0 : monsterDamage(Math.max(1, Math.round(bBaseDmg * 0.3)));
             const _blockPhrase = rand(jobFlavor.block); // rand 照抽保留亂數流
             if (sunSpiritCfg && _spiritHp > 0) {
               _spiritAbsorb(blockedDmg);
@@ -5484,10 +5471,11 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
             }
           } else {
             if (sunSpiritCfg && _spiritHp > 0) {
-              _spiritAbsorb(1);
-              log.push(`🛡️ ${rand(jobFlavor.block)}！${mName} 的攻擊被格擋，日之精靈輕鬆接下 **1** 點！`);
+              const blockedDmg = monsterDamage(1);
+              _spiritAbsorb(blockedDmg);
+              log.push(`🛡️ ${rand(jobFlavor.block)}！${mName} 的攻擊被格擋，日之精靈輕鬆接下 **${blockedDmg}** 點！`);
             } else {
-              const actualBlockedDmg = _hurt(playerInvincible ? 0 : 1);
+              const actualBlockedDmg = _hurt(playerInvincible ? 0 : monsterDamage(1));
               log.push(playerInvincible
                 ? `🛡️ ${rand(jobFlavor.block)}！${mName} 的攻擊被完全免疫，受到 **0** 點傷害！`
                 : `🛡️ ${rand(jobFlavor.block)}！${mName} 的攻擊被格擋，實際受到 **${actualBlockedDmg}** 點！`);
@@ -5580,6 +5568,8 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
             dmg = Math.max(1, Math.round(dmg * (Number(sageCfg.allin?.takenMult) || 1.5)));
           }
 
+          dmg = monsterDamage(dmg);
+
           // 構建傷害敘述
           let mAtkNote = "";
           if (mAtkTier === 'great') mAtkNote += "⚡**怪物大成功**！";
@@ -5630,7 +5620,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
           if (damageToHealAmount > 0) {
             const beforeHeal = pHp;
             pHp = _healPlayer(damageToHealAmount);
-            log.push(`💗 受傷反饋！回復 **${Math.max(0, pHp - beforeHeal)}** HP！（你剩 ${Math.max(0, pHp)} HP）`);
+            if (pHp > beforeHeal) log.push(`💗 受傷反饋！回復 **${pHp - beforeHeal}** HP！（你剩 ${Math.max(0, pHp)} HP）`);
           }
           // ── 戰意右：每次受擊累積 stack ──
           if (!_spiritTook && stackOnTakenValue > 0 && stackOnTakenStacks < stackOnTakenCap && dmg > 0) {
@@ -5641,8 +5631,8 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
           lastMonsterDmg = dmg;
           const invincibleText = playerInvincible ? "（免疫傷害）" : (shieldAbsorbed > 0 ? `（護盾吸收 ${shieldAbsorbed}）` : "");
           const _randomHitPhrase = rand(mAtkPhrases); // rand 照抽保留亂數流
-          const _hitPhrase = steelSegments?.[ma]?.name
-            ? `施展 **${steelSegments[ma].name}**` : _randomHitPhrase;
+          const _hitPhrase = attackSegments?.[ma]?.name
+            ? `施展 **${attackSegments[ma].name}**` : _randomHitPhrase;
           if (_g6Segs > 1) {
             if (!_g6Phrase) _g6Phrase = _hitPhrase;
             if (hasMonsterCrit) _g6AnyCrit = true;
@@ -5656,6 +5646,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
           } else {
             log.push(`💥 ${mAtkNote}${mName} ${_hitPhrase}，造成 **${dmg}** 點傷害${invincibleText}！（你剩 ${Math.max(0, pHp)} HP）`);
           }
+          if (!_spiritTook) checkHitPotion(dmg, round, log, _g6FlushLine);
           // Regional dragon trait is equipment-owned and does not alter other thorns sources.
           if (!_spiritTook && dmg > 0 && _tryDragonReflection()) {
             const reflected = applyMonsterIncomingGuards(Math.max(1, Math.round(dmg * 0.12)));
@@ -5744,7 +5735,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
               deferOwnerEffects: true,
               ownerHpPct: pStats.maxHp > 0 ? (pHp / pStats.maxHp) * 100 : 100,
               targetHpPct: mHpInit > 0 ? (currentTargetHp() / currentTargetMaxHp) * 100 : 100,
-              round, sourceType: 'player_card',
+              round, sourceType: 'player_card', targetImmuneToBleed: worldBossBleedImmune,
               cardName: dItem.itemName || dItem.name || '卡片',
               skillName: dSkill.name || '', skillDescription: _descOnce(dSkill.name, dSkill.description || ''),
               cooldownBucket: cardCooldowns.player, cooldownKey: dItem.itemId || dItem.id || dSlot,
@@ -5778,7 +5769,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
         const hasCounterOnDodge = jobProfile.activeJobEffects.some(e => e.key === 'counter_on_dodge');
         if (hasCounterOnDodge && outcome === null) {
           const counterHitChance = calcHitChance({
-            hit: (pStats.hit + playerHitBonus - playerHitPenalty),
+            hit: (pStats.hit + playerHitBonus - playerHitPenalty), bonus: pStats.petHitChance,
             dodge: adjustedMCalc.dodge,
             min: 20,
           });
@@ -5801,13 +5792,17 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
         if (_hellfangCombo && ma >= 2) break;
       }
     }
-    if (steelSegments) adjustedMCalc.atk = steelBaseAtk;
+    if (attackSegments) adjustedMCalc.atk = baseMonsterAttack;
     _g6FlushLine(); // 戰報重整：G6 拆段合併行（含中途死亡的殘段）
 
     // ── 怪物連擊（AGI 驅動）── 簡化：觸發後同一次傷害再扣一次（× 2 效果）
-    const monsterComboChance = steelCrown || options.hutaoBossStrike ? 0 : adjustedMCalc.comboChance || 0;
+    const monsterComboChance = steelCrown || options.hutaoBossStrike || options.hellfangUltimate ? 0 : adjustedMCalc.comboChance || 0;
     // 🐺 狼王：連擊由「連牙亂舞」段數機制負責(含迴避打斷)，關掉這套 AGI 額外連擊避免雙重連擊架空打斷
-    if (monsterComboChance > 0 && !skipMonsterAttackReason && outcome === null && lastMonsterDmg > 0 && !_hellfangCombo) {
+    if (formation && outcome === 'lose' && formation.remaining === 0 && !formation.comboRolled && lastMonsterDmg > 0 && monsterComboChance > 0 && !_hellfangCombo) {
+      formation.comboRolled = true;
+      if (Math.random() * 100 < monsterComboChance) formation.remaining = 1;
+    }
+    if (!formation?.comboRolled && monsterComboChance > 0 && !skipMonsterAttackReason && outcome === null && lastMonsterDmg > 0 && !_hellfangCombo) {
       if (Math.random() * 100 < monsterComboChance) {
         let comboDmg = lastMonsterDmg;
         if (sunSpiritCfg && _spiritHp > 0) {
@@ -5819,11 +5814,13 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
           comboDmg = _hurt(comboDmg, true, true, true);
           monsterDmgThisRound += comboDmg;
           log.push(`⚡ **${mName} 連擊**！再造成 **${comboDmg}** 點傷害！（你剩 ${Math.max(0, pHp)} HP）`);
+          checkHitPotion(comboDmg, round, log);
           if (pHp <= 0) { outcome = "lose"; }
         }
       }
     }
 
+    if (bossFormation && pHp > 0) bossFormation.remaining = 0;
     if (outcome === "lose") { _pushRoundLog(); break; }
 
     // ── 甲蟹卡反擊（怪物攻擊後，30% 觸發，傷害為怪物本回合傷害的 20%）──
@@ -5875,7 +5872,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     // ── 盾格擋反擊（單手劍+盾，必中）── 走獨立階級擲骰
     // 防禦姿態：格擋成功 → 追加盾擊（ATK 的 shieldBashPct%），與原本的格擋反擊並存
     if (blockedThisRound && Number(battleStance?.shieldBashPct) > 0 && outcome === null) {
-      const bashRaw = Math.max(1, Math.round((pStats.atk || 1) * (Number(battleStance.shieldBashPct) / 100) * playerAttackLevelMult));
+      const bashRaw = Math.max(1, Math.round((pStats.atk || 1) * (Number(battleStance.shieldBashPct) / 100) * snowSkill("holyblade") * playerAttackLevelMult));
       const bashDefIgnore = Math.min(100, Math.max(0, (pStats.bypassMonsterDefPct ?? 0) + playerDefIgnorePct + roundPartyDefIgnorePct));
       const bashDef = Math.max(0, adjustedMCalc.def * (1 - Math.min(95, roundMonsterDefDownPct) / 100) * (1 - bashDefIgnore / 100));
       let bashDmg = Math.max(1, Math.round(applyDefense(bashRaw, adjustedMCalc.flatDef || 0, bashDef, pStats.atk)));
@@ -5962,6 +5959,11 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       pHp = _healPlayer(_shHeal, Object.keys(_sanctuaryContributors).length > 0 ? { externalAura: true } : undefined);
       if (pHp > _shBefore) {
         const actualSanctuaryHeal = pHp - _shBefore;
+        if (options.onEffectiveHeal) {
+          const providers = Object.entries(_sanctuaryContributors);
+          const weight = providers.reduce((sum, [, row]) => sum + row.amount, 0);
+          if (weight > 0) for (const [id, row] of providers) options.onEffectiveHeal(id, actualSanctuaryHeal * row.amount / weight);
+        }
         _kdaSanctuaryHealed += actualSanctuaryHeal;
         log.push(`🏛️ 聖域護佑：回復 **${actualSanctuaryHeal}** HP！（你剩 ${Math.max(0, pHp)} HP）`);
       }
@@ -5977,21 +5979,16 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       }
       // 倍率隨回合成長：×(滿場倍率 × 引爆回合/全場回合)——撐到最後一回合才吃滿倍率（使用者定案）。
       // 早被打爆＝吸收滿但倍率低；撐好撐滿＝吸收與倍率雙滿 → 「撐盾」永遠是對的
-      const _detonateRaw = () => {
-        const _timeMult = (Number(sanctumCfg.detonateMult) || 2) * (Math.min(round, options.actionSession ? 15 : endRound) / Math.max(1, options.actionSession ? 15 : endRound));
-        let d = Math.max(1, Math.round(_sanctumAcc * _timeMult));
-        d = applyMonsterIncomingGuards(d);
-        if (_noPlayerAtk) d = 0;
-        return d;
-      };
+      const duration = options.actionSession ? 15 : endRound;
+      const multiplier = (Number(sanctumCfg.detonateMult) || 2) * Math.min(round, duration) / Math.max(1, duration) * snowSkill("sanctum");
+      const _detonateRaw = () => _noPlayerAtk ? 0 : applyMonsterIncomingGuards(Math.max(1, Math.round(_sanctumAcc * multiplier)));
       const _fire = (label) => {
         const d = _detonateRaw();
         if (_sanctumAcc <= 0 || d <= 0) return;
         _sanctumDetonated = true;
         mHp -= d;
         totalDamage += d;
-        const _tm = Math.round((Number(sanctumCfg.detonateMult) || 2) * (Math.min(round, options.actionSession ? 15 : endRound) / Math.max(1, options.actionSession ? 15 : endRound)) * 100) / 100;
-        log.push(`🔷 **結界過載——共鳴反爆**${label}！吸收 ${_sanctumAcc} ×${_tm.toFixed(2)}（第 ${round} 回合）——無視防禦轟出 **${d}** 點傷害！（怪物剩 ${Math.max(0, mHp)} HP）`);
+        log.push(`🔷 **結界過載——共鳴反爆**${label}！吸收 ${_sanctumAcc} ×${multiplier.toFixed(2)}（第 ${round} 回合）——無視防禦轟出 **${d}** 點傷害！（怪物剩 ${Math.max(0, mHp)} HP）`);
         if (mHp <= 0) outcome = "win";
       };
       if (outcome === null && mHp > 0 && _sanctumAcc > 0) {
@@ -6013,7 +6010,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
       log.push(`💥 龜甲碎裂——**破殼而出**！剩餘戰鬥傷害 +${_tshellCfg.breakDmgPct}%！`);
     }
 
-    if (options.actionSession) for (const effect of options.playerActiveEffects || []) effect._clockExact = true;
+    if (options.actionSession) for (const effect of options.playerActiveEffects || []) effect._clockExact = true; if (worldBossBleedImmune) monsterActiveEffects = monsterActiveEffects.filter((eff) => eff?.key !== 'bleed');
     if (options.actionSession && !_noPlayerAtk) for (const effect of monsterActiveEffects) if (effect.sourceType !== "monster_skill" && !effect.sourceActorId) effect.sourceActorId = options.partyActorId;
     _pushRoundLog();
     if (liveAssistBefore) require("./liveAuraContribution").creditLiveAuraAction(_liveAuraAssist, {
@@ -6042,11 +6039,11 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     }
   }
 
-  if (options.actionSession && options.allowCoopRevive && outcome === "lose") {
-    // Keep class gauges, card cooldowns and the cumulative ledger while downed.
-    // Only an authoritative positive-HP command from a teammate potion resumes it.
-    const downed = actionSnapshot();
-    acceptAction(yield downed);
+  // A broken part and a revivable KO pause the same combat instance. Preserve gauges and cooldowns.
+  const brokenPart = outcome === "win" && (options.hellfangHasOtherParts || options.liveHpLocked);
+  if (options.actionSession && (brokenPart || (options.allowCoopRevive && outcome === "lose"))) {
+    if (brokenPart && !_noPlayerAtk) round++;
+    acceptAction(yield actionSnapshot());
     outcome = null; round = Math.max(2, round);
     continue;
   }
@@ -6205,6 +6202,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     roundLogs,
     diceEvents,
     totalDamage,
+    ...(options.worldBossParty ? { partyReport: options.worldBossParty.report(totalDamage + Math.min(0, mHp)) } : {}),
     encounterCount: enemyCount, remainingEnemies: livingEnemies(), encounterUnitHp: enemyUnitHp,
     finalMonsterHp: Math.max(0, mHp),
     finalPlayerHp:  Math.max(0, pHp),
@@ -6216,7 +6214,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     cardTriggerCounts,
     jobSkillCooldowns,
     jobSkillsUsedThisBattle: [..._skillUsedThisBattle],
-    playerActiveEffects: options.playerActiveEffects,
+    ...warMeter?.snapshot(roundLogs.length), playerActiveEffects: options.playerActiveEffects,
     monsterStunImmuneUntil, monsterKnockbackPending: _monsterKnockbackRound > 0, sageMistPending: _sageMistRound > 0, forceMonsterCritFailPending: forceMonsterCritFail,
     ...(steelCrown ? { steelCrownEvents } : {}),
     metalCardMetrics: { ...metalCards.metrics },
@@ -6227,7 +6225,7 @@ function* combatSequence(pStats, mCalc, mName, mHpInit, MAX_ROUNDS = 15, options
     damageTaken: _totalDmgTaken,  // 沒苦硬吃任務指標
     healDone: _totalHealDone, lifestealDone: _totalLifestealDone, // 聖人／鮮血任務指標
     // 連擊氣條（影舞者）：戰後氣量；滿氣觸發了但戰鬥先結束 → 還原成滿格帶去下一場
-    shadowGauge: shadowCfg ? (_shadowBurstNext ? shadowCfg.GAUGE_MAX : _shadowGrids) : null,
+    shadowGauge: shadowMeter?.grids ?? null,
     // 職業技能成本（cost.type === "combo"）本場總消耗量 → 呼叫端要從 zoneCombo 扣掉並落地
     jobSkillComboSpent: _jobSkillComboSpent,
     maxHitTaken: _maxHitTaken, // 本場最大單發承傷（爆發條件驗收用）

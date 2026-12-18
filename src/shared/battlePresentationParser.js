@@ -252,6 +252,11 @@ function buildTimeline(logs, playerName, enemyName, diceEvents = []) {
                     target = "player";
                 else if (hitsEnemy)
                     target = "enemy";
+                else if (/(?:發動|施放)【/.test(clean)) {
+                    // 未寫受擊者的傷害技能：名稱是施放者，受擊者在另一側。
+                    const caster = clean.split(/(?:發動|施放)【/)[0];
+                    target = caster.includes(enemyName) ? "player" : "enemy";
+                }
                 else
                     target = line.includes(playerName) && !line.includes(enemyName) ? "player" : "enemy";
                 const hp = spiritRem ? N(spiritRem[1]) : remAny ? N(remAny[1]) : null; // 抓「你剩/怪物剩/精靈剩 X HP」精準血量

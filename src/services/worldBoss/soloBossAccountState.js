@@ -1,7 +1,7 @@
 "use strict";
 
 const { ensureWorldBossPartState } = require("../../bot/handlers/monsterZoneHandlers");
-const { CHARACTER_SLOTS } = require("../../shared/membershipEntitlements");
+const { PLAYABLE_SLOTS } = require("../../shared/membershipEntitlements");
 
 function taipeiDateKey(now = Date.now()) {
   return new Date(now + 8 * 3600000).toISOString().slice(0, 10);
@@ -45,13 +45,13 @@ function readAccountState(progress, boss) {
     };
   }
 
-  const activeSlot = CHARACTER_SLOTS.includes(Number(progress?.activeCharacterSlot))
+  const activeSlot = PLAYABLE_SLOTS.includes(Number(progress?.activeCharacterSlot))
     ? Number(progress.activeCharacterSlot)
     : 1;
   const legacy = [];
   const activeRaw = progress?.soloBoss?.[boss.key];
   if (activeRaw?.dateKey === today) legacy.push(activeRaw);
-  for (const slot of CHARACTER_SLOTS) {
+  for (const slot of PLAYABLE_SLOTS) {
     if (slot === activeSlot) continue;
     const raw = progress?.characterSlots?.[String(slot)]?.soloBoss?.[boss.key];
     if (raw?.dateKey === today) legacy.push(raw);

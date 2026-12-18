@@ -128,6 +128,12 @@ const ZONE_DEFS = [
     defaultEntryFee: 15000,
   },
   {
+    key: "snow_mountain", featureKey: "monster_zone_snow_mountain",
+    label: "月照雪山", emoji: "🏔️", color: 0x9daef1,
+    tagline: "Lv.55～60 月屬性怪物出沒，望月冠鹿守護著 A 級月痕雪裝。",
+    minLevel: 50, maxLevel: null, defaultEntryFee: 0, nativeMonstersOnly: true,
+  },
+  {
     key:          "elite",
     featureKey:   "monster_zone_elite",
     label:        "精英區",
@@ -220,11 +226,12 @@ const ZONE_DEFS = [
   },
   {
     key: "event_boss_rabbit_preview", featureKey: "monster_zone_event_boss_rabbit_preview",
-    label: "VTUBER的世界・饅頭兔私測", emoji: "🐰", tagline: "爆走饅頭兔：打斷蒸氣蓄力。",
+    label: "爆走饅頭兔", emoji: "🐰", tagline: "限時世界王・打斷蒸氣蓄力。",
     color: 0xb69ee8, minLevel: 40, maxLevel: null, defaultEntryFee: 5000,
-    group: "event", worldBoss: true, bestiaryVisible: false,
-    previewPlayerIds: Object.freeze(["865264891991425055"]),
+    group: "event", worldBoss: true,
+    previewPlayerIds: Object.freeze([]),
   },
+  ...require("./christmasBosses").zones,
 ];
 
 // ─── 快速查詢表 ───────────────────────────────────────────────────────────────
@@ -269,6 +276,7 @@ function getVisibleZoneKeys(playerId) {
 /** 未登入 viewer 只能取得公開區域。 */
 function getPublicZoneKeys() {
   return ALL_ZONE_KEYS.filter((zoneKey) => {
+    if (require("./worldBossAvailability").isBossClosed(require("../services/worldBoss/worldBossService").bossKeyForZone(zoneKey))) return false;
     if (ZONE_BY_KEY[zoneKey]?.enabled === false) return false;
     const ids = ZONE_BY_KEY[zoneKey]?.previewPlayerIds;
     return !Array.isArray(ids) || ids.length === 0;

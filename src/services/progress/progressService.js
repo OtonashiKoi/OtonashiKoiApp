@@ -53,6 +53,7 @@ class ProgressService {
   }
 
   async _grantExpInternal({ discordId, displayName, amount, source, operationId = null, rewardCharacter = null }) {
+    const overflowRef = operationId ? operationId + ":overflow" : null;
     const compact=operationId&&this.progressRepository.findExpRewardProgress&&this.progressRepository.saveExpRewardIfUnchanged&&this.playerService.playerRepository;
     // CAS 重試：讀取 → 計算 → 條件寫入（只在 updatedAt 未變時才寫）
     // 若被其他寫入搶先，重新讀取最新狀態再試，確保屬性絕對不會重複給
@@ -67,7 +68,9 @@ class ProgressService {
       if(rewardCharacter&&((rewardCharacter.seasonKey&&progress.seasonKey!==rewardCharacter.seasonKey)||(progress.activeCharacterSlot||1)!==rewardCharacter.slot))throw new AppError(ERROR_CODES.INTERNAL_ERROR,"Live EXP reward character changed",409);
       if (operationId && (progress.expGrantReceipts || []).includes(operationId)) {
         const receipt=(progress.normalLiveExpResults||[]).find(r=>r.id===operationId)||{};
-        if(receipt.overflowGold>0)await this.rewardService.grantCurrency({discordId,displayName,currencyType:"gold",amount:receipt.overflowGold,source:"level:exp-overflow",sourceRef:operationId+":overflow",...(compact?{existingProgress:progress}:{})});
+        // Older non-live receipts paid overflow without a reference and cannot be replayed safely.
+        const replayRef = receipt.overflowSourceRef || (operationId.startsWith("normal-live:") ? overflowRef : null);
+        if(receipt.overflowGold>0 && replayRef)await this.rewardService.grantCurrency({discordId,displayName,currencyType:"gold",amount:receipt.overflowGold,source:"level:exp-overflow",sourceRef:replayRef,...(compact?{existingProgress:progress}:{})});
         return {player,progress,levelUps:receipt.levelUps||0,levelUpDetails:receipt.levelUpDetails||[],overflowGold:receipt.overflowGold||0,duplicate:true};
       }
       const prevUpdatedAt = progress.updatedAt;
@@ -137,7 +140,7 @@ class ProgressService {
         next.levelStartedAt = next.updatedAt;
       }
 
-      if(operationId)next.normalLiveExpResults=[...(progress.normalLiveExpResults||[]),{id:operationId,levelUps,levelUpDetails,overflowGold}];
+      if(operationId)next.normalLiveExpResults=[...(progress.normalLiveExpResults||[]),{id:operationId,levelUps,levelUpDetails,overflowGold,...(overflowGold>0 ? {overflowSourceRef:overflowRef} : {})}];
       const saved = compact&&profile
         ? await this.progressRepository.saveExpRewardIfUnchanged(next, prevUpdatedAt, operationId)
         : await this._saveProgressWithFallback(next, prevUpdatedAt);
@@ -185,10 +188,10 @@ class ProgressService {
         if (overflowGold > 0 && typeof this.rewardService?.grantCurrency === "function") {
           try {
             await this.rewardService.grantCurrency({
-              discordId, displayName, currencyType: "gold", amount: overflowGold, source: "level:exp-overflow", ...(operationId?.startsWith("normal-live:")?{sourceRef:operationId+":overflow"}:{}),...(compact?{existingProgress:progress}:{})
+              discordId, displayName, currencyType: "gold", amount: overflowGold, source: "level:exp-overflow", ...(overflowRef ? {sourceRef:overflowRef} : {}),...(compact?{existingProgress:progress}:{})
             });
           } catch (err) {
-            if(operationId?.startsWith("normal-live:"))throw err;
+            if(overflowRef)throw err;
             console.warn(`[grantExp] 滿等溢出轉金幣發放失敗 ${discordId}: ${err?.message || err}`);
           }
         }

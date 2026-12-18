@@ -13,7 +13,7 @@ let cachedIds = null;
 let cachedAt = 0;
 
 function isLeaderboardExcluded(progress) {
-  return Boolean(progress?.excludeFromLeaderboards || progress?.isTestAccount);
+  return Boolean(progress?.excludeFromLeaderboards || progress?.isTestAccount || String(progress?.playerId || "").startsWith("guest_"));
 }
 
 async function getLeaderboardExcludedPlayerIds() {

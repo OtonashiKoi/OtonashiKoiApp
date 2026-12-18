@@ -13,6 +13,7 @@ const { ENHANCE_GEM_IDS } = require("./zoneBattleState");
 const { GEM_PARTICIPATION_RATE } = require("./zoneBattleState");
 const { GEM_PARTICIPATION_DOUBLE_DROP_RATE } = require("./zoneBattleState");
 const tryStackGem = (...args) => require("./battleRewardRules").tryStackGem(...args);
+const { rollDropQuantity } = require("./dropQuantity");
 
 
 async function grantKillDrops(context) {
@@ -51,6 +52,7 @@ async function grantKillDrops(context) {
   const encounterSize = require('../../shared/encounterGroup').encounterCount(context.state, monster);
   const singleDropPool = context.preparedRewardCatalog?.pool || await buildMonsterDropPool(sc, monster);
   if(liveKey)return require("./grantNormalLiveDrops").grantLiveDrops(context,singleDropPool,encounterSize);
+  const units = pid => require("../../shared/livingMonsterRewards").eligibleUnits(context.state,monster,zoneKey,pid);
   const monsterDropPool = Array.from({ length: encounterSize }, () => singleDropPool).flat();
   const itemReads=new Map();
   const getItem=id=>{
@@ -71,7 +73,7 @@ async function grantKillDrops(context) {
       let droppedItemObjects = [];
       const rollDrops=async()=>{
 
-      for (const drop of monsterDropPool) {
+      for (const drop of monsterDropPool.slice(0, units(luckyPid) * singleDropPool.length)) {
         let item = await getItem(drop.itemId);
         if (item && !isUnavailableEquipment(item)) {
           const finalChance = calculateFinalDropChance(drop.chance, luckyMod, item);
@@ -91,10 +93,11 @@ async function grantKillDrops(context) {
               weaponType: item.weaponType || null, isTwoHanded: item.isTwoHanded || false,
               atkStat: item.atkStat || null, tier: item.tier || null, monsterCardSkill: item.monsterCardSkill || null,
               enhanceLevel: 0, source: "monster_drop", sourceRef: monster.name,
+              stackCount: rollDropQuantity(drop, item),
               purchasedAt: new Date().toISOString()
             };
             // 獲得瞬間骰附魔（只骰一次，寫進 droppedItemObjects 後續 retry 不會重骰）
-            try { require("../../services/enchant/enchantService").rollForEntry(droppedEntry); } catch (_) { /* noop */ }
+            try { require("../../services/enchant/enchantService").rollForDrop(droppedEntry); } catch (_) { /* noop */ }
             // 屬性附魔：由「掉落這件的怪」決定屬性，等級上限＝該怪的濃度（活動區小怪＝水1）。
             // 不建新道具，只在這一件實例標 element/elementLevel；飾品與卡片不附（見 elementDropRoll）。
             try {
@@ -241,11 +244,13 @@ async function grantKillDrops(context) {
                 tier: item.tier || null,
                 monsterCardSkill: item.monsterCardSkill || null,
                 enhanceLevel: 0,
+                stackCount: rollDropQuantity(drop, item),
                 source: "monster_drop_bonus",
                 sourceRef: monster.name,
                 purchasedAt: new Date().toISOString()
               };
 
+              require("../enchant/enchantService").rollForDrop(dropEntry);
               bonusProg.inventory.push({ ...dropEntry });
               bonusItems.push(item.name);
               bonusItemObjects.push(dropEntry);
@@ -319,7 +324,7 @@ async function grantKillDrops(context) {
         let triggeredGemDrops = [];
         const rollGems=async()=>{
         const pidDropPct = rewardModsByPid[pid]?.dropPct ?? 0;
-        for (const cfg of Array.from({ length: encounterSize }, () => participationGemItems).flat()) {
+        for (const cfg of Array.from({ length: units(pid) }, () => participationGemItems).flat()) {
           const effectiveRate = Math.min(1, cfg.participationRate + pidDropPct / 100);
           if (Math.random() >= effectiveRate) continue;
           const dropCount = Math.random() < cfg.doubleDropRate ? 2 : 1;

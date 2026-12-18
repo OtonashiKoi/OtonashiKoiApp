@@ -58,6 +58,8 @@ async function settleActiveMonsterDamage({
     const scaled = scaleNormalMonster(freshState, monster, damageMap);
     const currentHp = Math.max(0, scaled.currentHp - totalDamage);
     const candidateState = { ...freshState, ...scaled, currentHp, damageMap, participants, lastHitAt: new Date().toISOString() };
+    if (Number.isFinite(presentation?.finalPlayerHp)) damageMap[discordId].rewardHp = presentation.finalPlayerHp;
+    require("../../shared/livingMonsterRewards").recordDefeatedUnits(candidateState,monster,zoneKey,scaled.currentHp,scaled.coopMaxHp || monster.calc?.maxHp || 1);
     const saved = await monsterService.saveStateIfActiveMonster(
       candidateState, zoneKey, monster.seq, freshState.currentHp
     );

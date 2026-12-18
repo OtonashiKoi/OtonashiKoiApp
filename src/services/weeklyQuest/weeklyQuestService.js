@@ -3,7 +3,7 @@ const { isUnavailableEquipment } = require("../../shared/equipmentAvailability")
 
 const { withPlayerProgressLock } = require("../progress/progressLocks");
 const jobAdvancement = require("../../shared/jobAdvancement");
-
+const firstSnow = require("../../shared/firstSnowQuests");
 function firstJobRequirements(quest, context) {
   if (quest.cadence !== "job" || !Object.values(jobAdvancement.BASE_JOBS).some(j => j.badgeId === quest.rewardItemId)) return null;
   const attributes = normalizeUnlockAttributes(quest).map(key => ({ key, current: Number(context.attributes?.[key] || 0) }));
@@ -12,8 +12,17 @@ function firstJobRequirements(quest, context) {
   return { attributes, current, required, missing: Math.max(0, required - current), level: Number(context.level || 1), requiredLevel: Math.max(Number(quest.unlockLevel || 0), Number(quest.levelLimit || 0)) };
 }
 
+function scoreDailyTasks(definitions, period) {
+  return Math.min(100, definitions.reduce((score, q) => {
+    const completed = q.enabled && q.cadence === "daily" && q.dailyPoints && Number(period[q.id]?.current || 0) >= q.target;
+    return completed ? score + q.dailyPoints : score;
+  }, 0));
+}
+
 const QUEST_CADENCES = ["onboarding", "job", "daily", "weekly", "season"];
 const QUEST_TYPES = {
+  winter_potion_craft: { label: "製作指定藥水", unit: "瓶" },
+  christmas_boss_clear: { label: "擊敗聖誕世界王", unit: "場" },
   autumn_checkin_days: { label: "本季報到天數", unit: "天" },
   autumn_unique_a5: { label: "親自強化 A 裝至 +5", unit: "件" },
   autumn_challenge_clear: { label: "挑戰 50 樓通關", unit: "次" },
@@ -62,6 +71,7 @@ const QUEST_TYPES = {
   burn_trigger_count:{ label: "成功觸發燃燒次數", unit: "次" },
   onboarding_complete_count: { label: "完成全部新手任務", unit: "項" },
   weekly_complete_count: { label: "完成全部每週任務", unit: "項" },
+  daily_score: { label: "每日積分", unit: "分" },
   daily_complete_count: { label: "完成全部每日任務", unit: "項" },
   kill_slime_king:   { label: "擊敗大史王 次數",     unit: "次" },
   kill_dragon_king:  { label: "擊敗古龍王(B) 次數", unit: "次" },
@@ -206,13 +216,14 @@ function isSeasonLockedQuest(quest) {
 class WeeklyQuestService {
   constructor(weeklyQuestRepository, playerService, options = {}) {
     this.repo = weeklyQuestRepository;
+    this.craftingRepository = options.craftingRepository;
     this.playerService = playerService;
     // 用來判定「實際已綁定直播 / 已打卡」,讓對應新手任務反映真實狀態(不只靠事件計數)
     this.streamAccountBindingRepository = options.streamAccountBindingRepository || null;
     this.checkinRepository = options.checkinRepository || null;
     this.itemRepository = options.itemRepository || null; // 解析獎勵道具名稱用
     this.jobBadgeService = options.jobBadgeService || null; // ⚔️ 二轉任務：資格檢查與轉職執行
-    this._rewardItemNameCache = null;
+    this._rewardItemCache = null;
     this.claimLocks = new Set();
     this.progressUpdateQueues = new Map();
     this.autumnTitles = options.progressRepository ? new (require("./autumnTitleService").AutumnTitleService)(options) : null;
@@ -411,7 +422,11 @@ class WeeklyQuestService {
         } catch (_) { /* 算不出來就當作沒資格，不影響其他任務 */ }
       }
 
+      const needsPotions = options.includePotionProgress ?? options.definitions?.some(q => q.enabled && q.type === "winter_potion_craft");
+      const potions = needsPotions && characterProgress.seasonKey === firstSnow.SEASON_KEY
+        ? await this.craftingRepository.winterPotionProgress(discordId, firstSnow.SEASON_KEY) : {};
       return {
+        potions,
         t2Eligibility,
         progress: characterProgress,
         level,
@@ -436,7 +451,7 @@ class WeeklyQuestService {
           ...(Array.isArray(inventory) ? inventory : []),
           ...Object.values(equipment || {})
         ].some((item) => isJobBadgeItemId(item?.itemId)),
-        // 二轉：目前已持有的二轉徽章數（背包＋已裝備都算，因為一轉徽章不銷毀、可自由換裝）
+        // 徽章持有條件與帳號計價分開，切換人物不會改變轉職費。
         ownedT2Count: jobAdvancement.countOwnedT2(_allOwnedItemIds),
         // 二轉：已經二轉過的一轉職業（同職業分支只能選一個）
         ownedT2BaseKeys: jobAdvancement.ownedT2BaseKeys(_allOwnedItemIds)
@@ -447,6 +462,7 @@ class WeeklyQuestService {
   // 不檢查 hideIfRewardOwned —— 玩家透過商店或活動取得 reward 不該阻止任務進度累積
   _canAccrueProgress(quest, context) {
     if (!quest?.enabled) return false;
+    if (quest.groupKey === firstSnow.GROUP_KEY && context.progress?.seasonKey !== firstSnow.SEASON_KEY) return false;
     const level = Number(context?.level || 1);
     if (quest.levelLimit && quest.levelLimit > level) return false;
     if (quest.unlockLevel && level < Number(quest.unlockLevel || 0)) return false;
@@ -465,6 +481,7 @@ class WeeklyQuestService {
 
   _isQuestVisibleForPlayer(quest, context) {
     if (!quest?.enabled) return false;
+    if (quest.cadence === "onboarding" && quest.type === "stream_bind_count" && context?.progress?.onboardingRewardCutover?.bindingSettled) return false;
     const level = Number(context?.level || 1);
     const firstJob = firstJobRequirements(quest, context);
     if (!firstJob && quest.levelLimit && quest.levelLimit > level) return false;
@@ -507,6 +524,12 @@ class WeeklyQuestService {
 
   _resolveStaticQuestProgress(quest, context) {
     if (!quest?.enabled) return null;
+    if (quest.type === "winter_potion_craft") {
+      const subProgress = [["revive", "復活藥水（小、大合計）"], ["heal", "回復藥水（大）"]].map(([type, label]) => ({
+        type, label, unit: "瓶", current: Math.min(context.potions?.[type] || 0, 10), target: 10,
+      }));
+      return { current: subProgress[0].current + subProgress[1].current, target: 20, subProgress };
+    }
     // 時間管理大師：進度＝目前連續簽到天數（靜態，不靠戰鬥累積）
     if (quest.type === "checkin_streak") {
       return { current: Number(context?.checkinStreak || 0), target: Math.max(1, Number(quest.target || 1)) };
@@ -541,16 +564,17 @@ class WeeklyQuestService {
   async _attachRewardItemNames(defs) {
     const ids = [...new Set(defs.flatMap(d => [d.rewardItemId, ...(d.rewardItems || []).map(r => r.itemId)]).filter(Boolean).map(String))];
     if (ids.length === 0 || !this.itemRepository?.findAll) return defs;
-    if (!this._rewardItemNameCache) {
+    if (!this._rewardItemCache) {
       try {
         const all = await this.itemRepository.findAll();
-        this._rewardItemNameCache = new Map((all || []).map((it) => [String(it.id), it.name || it.itemName || null]));
-      } catch (_) { this._rewardItemNameCache = new Map(); }
+        this._rewardItemCache = new Map((all || []).map((it) => [String(it.id), { name: it.name || it.itemName, image: it.imageThumbnailUrl || it.imageUrl }]));
+      } catch (_) { this._rewardItemCache = new Map(); }
     }
     return defs.map(d => ({ ...d,
-      ...(d.rewardItemId ? { rewardItemName: this._rewardItemNameCache.get(String(d.rewardItemId)) || null } : {}),
+      ...(d.rewardItemId ? { rewardItemName: this._rewardItemCache.get(String(d.rewardItemId))?.name || null } : {}),
       ...(d.rewardItems?.length ? { rewards: { ...(d.rewards || {}), items: d.rewardItems.map(r => ({
-        ...r, itemName: this._rewardItemNameCache.get(String(r.itemId)) || r.itemId, count: r.qty
+        ...r, itemName: this._rewardItemCache.get(String(r.itemId))?.name || r.itemId, count: r.qty,
+        imageUrl: this._rewardItemCache.get(String(r.itemId))?.image || null
       })) } } : {})
     }));
   }
@@ -693,9 +717,10 @@ class WeeklyQuestService {
       return null;
     })();
 
+    const dailyScore = c === "daily" ? scoreDailyTasks(defs, playerPeriod) : 0;
     return defs.map((quest) => {
       const p = this.autumnTitles?.view(quest, context.progress) || playerPeriod[quest.id] || { current: 0, claimed: false };
-      const completion = completionByType[quest.type] || null;
+      const completion = quest.type === "daily_score" ? { current: dailyScore, target: quest.target } : completionByType[quest.type];
       const staticProgress = this._resolveStaticQuestProgress(quest, context);
       const current = staticProgress
         ? staticProgress.current
@@ -757,13 +782,13 @@ class WeeklyQuestService {
         quest: outQuest,
         current: maskHidden ? 0 : dispCurrent,
         target: maskHidden ? 1 : dispTarget, // 動態 target（完成型任務 = 基礎任務總數）；前端顯示分母用,別再用 quest.target
-        claimed: Boolean(p.claimed || (quest.claimOnce && p.claimedOnce)),
+        claimed: Boolean(p.claimed || (quest.claimOnce && p.claimedOnce) || (quest.dailyPoints && current >= target)),
         done: locked ? false : current >= target,
         locked,
         unlockLevel: Number(quest.unlockLevel || 0),
         unlockHint,
         ...(quest.type === "t2_transfer" ? {
-          transferCost: jobAdvancement.transferCostFor(Number(context?.ownedT2Count || 0)),
+          transferCost: jobAdvancement.accountTransferCost(context.progress),
           transferBadgeName: transferBadgeName || "對應一轉徽章",
           transferCostSchedule: [...jobAdvancement.T2_TRANSFER_COSTS],
           transferTrialTargets: [...jobAdvancement.T2_TRIAL_TARGETS]
@@ -771,7 +796,7 @@ class WeeklyQuestService {
         ...(jobRequirements ? { jobRequirements } : {}),
         // 複合任務：附上每個子條件的個別進度，讓任務頁能列出「大史王 3/5、古龍王 5/5…」
         // 光看 12/20 玩家不知道還差哪一隻。
-        subProgress: (quest.subMetrics || []).length && !maskHidden
+        subProgress: staticProgress?.subProgress || ((quest.subMetrics || []).length && !maskHidden
           ? quest.subMetrics.map((s) => ({
             type: s.type,
             label: QUEST_TYPES[s.type]?.label || s.type,
@@ -779,7 +804,7 @@ class WeeklyQuestService {
             current: Math.min(s.target, Number(p.subs?.[s.type] || 0)),
             target: s.target,
           }))
-          : null
+          : null)
       };
     })
       // 2026-08-09 使用者定案：沒解鎖就完全不顯示（原本會以「🔒 Lv.10 解鎖」灰色卡片列出來）。
@@ -822,10 +847,9 @@ class WeeklyQuestService {
 
     // 戰鬥只需要等級／裝備／屬性 gate；直播、簽到、斗內與轉職資格只供任務頁顯示，
     // 不該在每個戰鬥指標都重查。任務定義也只讀一次，再依 cadence 分組。
-    const [context, definitions] = await Promise.all([
-      this._getPlayerQuestContext(discordId, { includeActivityGates: false, includeT2Eligibility: false }),
-      this.listDefinitions("all")
-    ]);
+    const definitions = await this.listDefinitions("all");
+    if (!definitions.some(q => q.enabled && !q.autumnTitleKey && (increments.has(q.type) || q.subMetrics?.some(s => increments.has(s.type))))) return;
+    const context = await this._getPlayerQuestContext(discordId, { includeActivityGates: false, includeT2Eligibility: false });
 
     await Promise.all(QUEST_CADENCES.map(async (cadence) => {
       const allDefs = definitions.filter((q) => q.cadence === cadence);
@@ -915,21 +939,27 @@ class WeeklyQuestService {
     return this.recordProgressBatch(discordId, { [type]: amount });
   }
 
-  async claimReward(discordId, questId, grantFn = null) {
+  async claimReward(discordId, questId, grantFn = null, options = {}) {
+    const guest = require("../access/guestAccount");
+    if (guest.isGuestId(discordId)) {
+      const quest = (await this.listDefinitions("all")).find(q => q.id === questId && q.enabled);
+      if (quest?.cadence !== "job") throw guest.memberRequired();
+    }
     if (this.autumnTitles && require("../../shared/autumnTitleRules").TITLES.some(t => t.questId === questId)) {
       const q = (await this.listDefinitions("season")).find(q => q.id === questId && q.enabled);
       return this.autumnTitles.claim(discordId, q);
     }
-    if (String(questId).startsWith("autumn-202610-")) return withPlayerProgressLock(`quest-state:${discordId}`, () => this._claimReward(discordId, questId, grantFn));
-    return this._claimReward(discordId, questId, grantFn);
+    if (String(questId).startsWith("autumn-202610-") || String(questId).startsWith(firstSnow.QUEST_PREFIX)) return withPlayerProgressLock(`quest-state:${discordId}`, () => this._claimReward(discordId, questId, grantFn, options));
+    return this._claimReward(discordId, questId, grantFn, options);
   }
-  async _claimReward(discordId, questId, grantFn = null) {
+  async _claimReward(discordId, questId, grantFn = null, options = {}) {
     const allDefs = await this.listDefinitions("all");
     const quest = allDefs.find((q) => q.id === questId && q.enabled);
     if (!quest) throw new Error("任務不存在或未啟用");
 
     // 領取檢查和任務頁使用同一份玩家快照，避免先查 level、進鎖後又完整查一次。
-    const context = await this._getPlayerQuestContext(discordId, { definitions: allDefs });
+    const context = await this._getPlayerQuestContext(discordId, { definitions: allDefs, includePotionProgress: quest.type === "winter_potion_craft" });
+    if (quest.groupKey === firstSnow.GROUP_KEY && context.progress?.seasonKey !== firstSnow.SEASON_KEY) throw new Error("玩家換季尚未完成，暫停領取初雪獎勵");
     const playerLevel = context.level;
     if (quest.levelLimit && quest.levelLimit > playerLevel) throw new Error("等級不足");
 
@@ -944,7 +974,11 @@ class WeeklyQuestService {
       // 錨點隱藏任務 gate：未解鎖(進度門檻/本季斗內/連續簽到) → 不可領取（防以 questId 直接領）
       const _rawForGate = this._resolveStaticQuestProgress(quest, context)?.current ?? Number(p.current || 0);
       if (!this._isQuestUnlocked(quest, _rawForGate, context)) throw new Error("任務尚未解鎖");
-      if (quest.type === "onboarding_complete_count" || quest.type === "weekly_complete_count" || quest.type === "daily_complete_count") {
+      if (quest.dailyPoints) throw new (require("../../shared/errors").AppError)("DAILY_POINTS_AUTOMATIC", "完成後自動計入積分", 400);
+      if (quest.type === "daily_score") {
+        p.current = scoreDailyTasks(allDefs.filter(q => q.groupKey === quest.groupKey), playerPeriod);
+        if (p.current < quest.target) throw new Error("任務尚未完成");
+      } else if (quest.type === "onboarding_complete_count" || quest.type === "weekly_complete_count" || quest.type === "daily_complete_count") {
         const targetCadence = quest.cadence === "weekly" ? "weekly" : quest.cadence === "daily" ? "daily" : "onboarding";
         const cadenceDefs = allDefs.filter((q) => q.cadence === targetCadence)
           .filter((q) => this._isQuestVisibleForPlayer(q, context) || Boolean((playerPeriod[q.id] || {}).claimed));
@@ -980,6 +1014,7 @@ class WeeklyQuestService {
       const reward = {
         questTitle: quest.title,
         autumn: quest.groupKey === "autumn_202610_v1",
+        useRewardReceipt: quest.groupKey === firstSnow.GROUP_KEY,
         receipt: `quest:${questId}:${quest.cadence}:${periodKey}:${discordId}${["party_tower_normal_clear", "party_tower_challenge_clear"].includes(quest.type) ? `:${context.progress?.seasonKey || require("../access/seasonStateStore").getActiveKey()}` : ""}`,
         gold: Number(quest.rewardGold || 0),
         exp: Number(quest.rewardExp || 0),
@@ -997,6 +1032,7 @@ class WeeklyQuestService {
         if (!this.jobBadgeService?.transferJob) throw new Error("轉職服務未就緒");
         const r = await this.jobBadgeService.transferJob(discordId, String(quest.rewardItemId), {
           idempotencyKey: `quest:${questId}`,
+          expectedCost: options.expectedTransferCost,
         });
         reward.rewardItemId = null;          // 不重複發徽章
         reward.jobTransfer = r;              // 給前端顯示「消耗了什麼、花了多少」

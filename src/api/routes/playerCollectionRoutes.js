@@ -72,7 +72,7 @@ function createPlayerCollectionRoutes(serviceContext) {
             isWorldBoss: isWB,
             imageUrl: m.imageUrl || null,
             // 累積有效擊殺（一場打掉該怪 100% 血＝1 隻，可累積小數）
-            kills: Math.round(kills * 10) / 10,
+            kills: zoneKey === "hellfire_depths" ? Number(kills.toFixed(3)) : Math.round(kills * 10) / 10,
             requirement,
             unlocked: kills > 0,
             done: kills >= requirement,
@@ -120,6 +120,7 @@ function createPlayerCollectionRoutes(serviceContext) {
       ]);
       res.json(ok({
         ...dex, // species(grid) / score / maxScore / collected / totalSlots / pct / bonus / milestones / unlockedCount
+        familyBonuses: state.familyBonuses,
         pets: state.pets || [],
         activePetUuid: state.activePetUuid || null
       }));
@@ -198,7 +199,7 @@ function createPlayerCollectionRoutes(serviceContext) {
       };
 
       const rows = players
-        .filter((p) => p.status !== "disabled")
+        .filter((p) => p.status !== "disabled" && !require("../../services/access/guestAccount").isGuestId(p.discordId))
         .filter((p) => !isLeaderboardExcluded(progressMap[p.discordId]))
         .map((p) => {
           const prog = progressMap[p.discordId] || {};

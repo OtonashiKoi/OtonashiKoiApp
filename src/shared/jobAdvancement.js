@@ -9,13 +9,9 @@
  *   之後新增二轉只要動這個檔 + 一支 upsert script。
  *   （既有一轉的散落硬編碼本次刻意不動，避免影響線上。）
  *
- * 二轉通則（使用者定案）：
- *   - 門檻：Lv.35，且必須持有對應的一轉徽章
- *   - 試煉條件：以該一轉職業累積戰鬥次數（metric = battle_as_<baseKey>）
- *   - 一轉徽章不銷毀，二轉後仍可自由換回
- *   - 每位玩家最多持有 3 個二轉徽章
- *   - 同時只能進行 1 條二轉試煉
- *   - 第 1／2／3 個二轉的試煉要求＝出戰 350 ／ 700 ／ 1000 場
+ * 二轉通則：
+ *   - Lv.35 持有對應 Lv.20 一轉徽章，轉職消耗一轉徽章和金幣。
+ *   - 轉職費用依本季帳號已完成次數計算，所有人物共用。
  *   - 同一個一轉職業的分支只能選一個（選了聖劍士就不能再拿大劍）
  */
 
@@ -31,15 +27,30 @@ const T2_LEVEL_REQUIREMENT = 35;
 const T2_MAX_OWNED = Infinity;
 
 /**
- * 轉職費用（金幣）：依「目前已持有的二轉徽章數」查，index 0 ＝第 1 個。
+ * 轉職費用（金幣）：依帳號本季已完成二轉次數查，index 0 ＝第 1 個。
  * 超出表長一律用最後一項（第 3 個以後都 300 萬）。
  */
 const T2_TRANSFER_COSTS = [250_000, 1_000_000, 3_000_000];
 
-/** 第 N 個二轉徽章的轉職費用（ownedCount ＝目前已持有幾個） */
-function transferCostFor(ownedCount = 0) {
-  const n = Math.max(0, Math.floor(Number(ownedCount) || 0));
+function transferCostFor(completedCount = 0) {
+  const n = Math.max(0, Math.floor(Number(completedCount) || 0));
   return T2_TRANSFER_COSTS[Math.min(n, T2_TRANSFER_COSTS.length - 1)];
+}
+
+/** jobTransfers 是帳號共用的完成紀錄，換季時重置。舊資料的徽章只作下限，
+ * 不能把同一次轉職的完成紀錄和徽章相加。現用人物以頂層裝備為準。 */
+function accountTransferCost(progress) {
+  const completed = Object.values(progress.jobTransfers || {}).filter(Boolean).length;
+  if (completed >= T2_TRANSFER_COSTS.length - 1) return transferCostFor(completed);
+  const active = String(progress.activeCharacterSlot || 1);
+  const ids = new Set([progress.equipment?.job_eq?.itemId]);
+  for (const [slot, snapshot] of Object.entries(progress.characterSlots || {})) {
+    if (slot !== active) ids.add(snapshot?.equipment?.job_eq?.itemId);
+  }
+  for (const item of Array.isArray(progress.inventory) ? progress.inventory : []) {
+    ids.add(item?.itemId);
+  }
+  return transferCostFor(Math.max(completed, countOwnedT2(ids)));
 }
 
 /**
@@ -158,11 +169,10 @@ const T2_BRANCHES = {
       // ⚠️ 刻意不帶吸血——血怒讓玩家常駐低血，吸血每一口都是大回復，
       //    帶 10% 吸血實測世界王 2.31x 直接爆表。
       // 血怒1.2 + 血祭25 實測：世界王 1.40x、中怪 1.33x(勝率12%→41%)，
-      // 加上滿氣場約每 6 場一次 → 持續輸出貼齊聖劍士的 1.50x。
       sacrifice: { hpCostPct: 30, atkUpPct: 25 },
-      // 戰意集氣（被動）：每打完一場 +1 格，集滿下一場追加爆擊率並清空重集。
+      // 戰意集氣（被動）：命中 5 回合集滿，後續 7 個命中回合提高爆擊率。
       // DC 與網頁共用；滿氣自動觸發，不用按。
-      gauge: { max: 5, critRateBonus: 30 },
+      gauge: { max: 5, critRateBonus: 30, chargeRounds: 5, burstRounds: 7 },
     },
   ],
   dwarf_warrior: [
@@ -297,6 +307,7 @@ const T2_BRANCHES = {
       theme: "日之精靈（代承／光環×2／日屬性協攻）",
       battleActions: [
         { slot: 1, key: "attack", label: "攻擊", icon: "⚔️", tone: "gold", kind: "normal" },
+        { slot: 2, key: "spirit_revive_player", label: "復活隊友", icon: "✨", tone: "gold", kind: "live_spirit_player", description: "消耗本場召喚的聖靈，選擇一名倒地隊友復活至 30% HP。" }, { slot: 3, key: "spirit_revive_self", label: "復活聖靈", icon: "☀️", tone: "gold", kind: "live_spirit_self", description: "聖靈倒下或被消耗後，以 50% HP 復活聖靈；冷卻 60 秒。" },
       ],
       // 日之精靈：持久化規則在 sunSpirit.js、戰內邏輯在 combatLoop
       //   代承：怪物攻擊先打精靈（精靈血量＝主人 maxHp；不套用主人任何防禦效果）
@@ -341,7 +352,7 @@ const T2_BRANCHES = {
       theme: "三十六計（計謀值施計）／知彼（圖鑑加成×2）",
       battleActions: [
         { slot: 1, key: "attack", label: "攻擊", icon: "📜", tone: "gold", kind: "normal" },
-      ],
+        { slot: 2, key: "battle_banner", label: "八門遁甲", icon: "🚩", tone: "crimson", kind: "live_banner", description: "消耗 1 面陣旗，提升同場玩家 ATK 與 AGI 各 20%，持續 30 秒。陣旗可在商店以 50,000 金幣購買。" }, ],
       // 兵聖三件套（戰內在 combatLoop、計謀值在 sageGauge、知彼/教學相長在 route 層）：
       //   施計：計謀值 3 格（有攻擊的回合 +1），滿 → 隨機施展一計（火攻/落石/瞞天過海/連環/破釜沉舟）
       //   知彼：圖鑑傷害加成上限 15% → ×knowledgeMult（30%）——把既有 bestiary 加成翻倍
@@ -362,9 +373,9 @@ const T2_BRANCHES = {
       id: "job_minstrel_t2_v1",
       key: "minstrel",
       name: "吟遊詩人",
-      theme: "演奏判定（方向輸入・連奏加成）",
+      theme: "即時演奏開關／非即時方向輸入",
       battleActions: [
-        { slot: 1, key: "attack", label: "攻擊", icon: "🎸", tone: "gold", kind: "normal" },
+        { slot: 1, key: "attack", label: "攻擊", icon: "🎸", tone: "gold", kind: "normal" }, { slot: 2, key: "bard_switch", label: "演奏開關", icon: "🎼", tone: "gold", kind: "live_bard_switch", description: "戰鬥中切換演奏；開啟時提供吟遊詩人徽章的隊伍光環，關閉時停止提供。個人傷害與完美和弦不受開關強化。" },
       ],
       // 演奏判定：規則/出題/計分在 bardSong.js、傷害倍率與完美和弦在 combatLoop、
       // 出題與驗卷在 route 層（網頁/單人王；DC 無演奏 ±0 不斷連奏）
@@ -675,9 +686,8 @@ const DEFAULT_BATTLE_ACTIONS = [
  */
 function getBattleActions(jobEq) {
   const branch = getT2Branch(String(jobEq?.itemId || jobEq?.id || ""));
-  const list = branch && Array.isArray(branch.battleActions) && branch.battleActions.length > 0
-    ? branch.battleActions
-    : DEFAULT_BATTLE_ACTIONS;
+  const baseList = branch && Array.isArray(branch.battleActions) && branch.battleActions.length > 0 ? branch.battleActions : DEFAULT_BATTLE_ACTIONS;
+  const list = resolveJobKey(jobEq) === "barrier_mage" ? [...baseList, { slot: 2, key: "barrier_expand", label: "結界展開", icon: "🛡️", tone: "steel", kind: "live_barrier", description: "戰鬥中立即為同場存活玩家（含自己）展開相當於自身 INT ×25 的護盾；冷卻 25 秒。" }] : baseList;
   const defaultKey = getDefaultStance(jobEq);
   const helpByKind = {
     normal: "使用目前裝備與職業被動進行戰鬥。",
@@ -717,6 +727,7 @@ module.exports = {
   T2_MAX_OWNED,
   T2_TRANSFER_COSTS,
   transferCostFor,
+  accountTransferCost,
   T2_TRIAL_TARGETS,
   BASE_JOBS,
   T2_BRANCHES,

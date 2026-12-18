@@ -94,10 +94,11 @@ function getElementLabel(value) {
  * attacker 對 defender 的關係。
  * @returns {"advantage"|"disadvantage"|"neutral"}
  */
-function getElementRelation(attacker, defender) {
+function getElementRelation(attacker, defender, defenderFirst = false) {
   const a = normalizeElement(attacker);
   const d = normalizeElement(defender);
   if (!a || !d) return "neutral";           // 任一方無屬性 → 不參與相剋
+  if (defenderFirst && COUNTERS[d] === a) return "disadvantage";
   if (COUNTERS[a] === d) return "advantage";
   if (COUNTERS[d] === a) return "disadvantage";
   return "neutral";
@@ -110,10 +111,10 @@ function getElementRelation(attacker, defender) {
  * @param {number} attackerLevel 攻方屬性濃度；攻方發動克制時使用
  * @param {number} defenderLevel 守方屬性濃度；守方發動克制時使用
  */
-function getElementMultiplier(attacker, defender, attackerLevel = 0, defenderLevel = 0) {
+function getElementMultiplier(attacker, defender, attackerLevel = 0, defenderLevel = 0, defenderFirst = false) {
   const attackLv = normalizeElementLevel(attackerLevel);
   const defenseLv = normalizeElementLevel(defenderLevel);
-  switch (getElementRelation(attacker, defender)) {
+  switch (getElementRelation(attacker, defender, defenderFirst)) {
     // 誰發動克制，就使用誰的屬性濃度：攻方剋守方看攻方；守方剋攻方看守方。
     case "advantage": return attackLv > 0 ? 1 + attackLv * PCT_PER_LEVEL : MULT_NEUTRAL;
     case "disadvantage": return defenseLv > 0 ? Math.max(0, 1 - defenseLv * PCT_PER_LEVEL) : MULT_NEUTRAL;
@@ -254,7 +255,7 @@ function _aggregateElementsMap(equipped, slots) {
  *   剋制 > 中性 > 被剋；同關係時取濃度較高者。
  * 例：水5＋火5打水怪時，水為中性、火被剋，因此選水5，傷害維持 100%。
  */
-function _pickAgainstDefender(totals, defenderElement) {
+function _pickAgainstDefender(totals, defenderElement, defenderFirst) {
   const defender = normalizeElement(defenderElement);
   if (!defender || totals.size === 0) return { element: null, level: 0 };
 
@@ -262,7 +263,7 @@ function _pickAgainstDefender(totals, defenderElement) {
     .map((element) => ({
       element,
       level: normalizeElementLevel(totals.get(element)),
-      relation: getElementRelation(element, defender),
+      relation: getElementRelation(element, defender, defenderFirst),
     }))
     .filter((row) => row.level > 0);
   const priority = { advantage: 0, neutral: 1, disadvantage: 2 };
@@ -280,7 +281,7 @@ function _pickAgainstDefender(totals, defenderElement) {
  * @param {object|null} extraElements 姿態等額外攻擊屬性（不屬於裝備洞）
  * @returns {{ element: string|null, level: number, relation?: string }}
  */
-function resolveWeaponElement(equipped = {}, defenderElement = null, extraElements = null) {
+function resolveWeaponElement(equipped = {}, defenderElement = null, extraElements = null, defenderFirst = false) {
   if (!equipped || typeof equipped !== "object") return { element: null, level: 0 };
   const totals = _aggregateElementsMap(equipped, WEAPON_SLOTS);
   if (extraElements && typeof extraElements === "object") {
@@ -290,7 +291,7 @@ function resolveWeaponElement(equipped = {}, defenderElement = null, extraElemen
       if (element && level > 0) totals.set(element, (totals.get(element) || 0) + level);
     }
   }
-  return _pickAgainstDefender(totals, defenderElement);
+  return _pickAgainstDefender(totals, defenderElement, defenderFirst);
 }
 
 /**

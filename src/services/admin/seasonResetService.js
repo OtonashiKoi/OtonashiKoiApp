@@ -41,15 +41,15 @@ async function buildSeasonResetBackup(discordId, { includeTransactions = true } 
   const [progress, wallet, quests, checkins, auctions, transactions, idleState, farmFatigue, uniqueGrants, passState, kda] = await Promise.all([
     db.collection("progress").findOne({ playerId: id }),
     db.collection("wallets").findOne({ playerId: id }),
-    db.collection("weeklyQuestProgress").find(playerRef(id)).toArray().catch(() => []),
-    db.collection("checkins").find(playerRef(id)).toArray().catch(() => []),
-    db.collection("auctions").find({ sellerId: id }).toArray().catch(() => []),
-    includeTransactions ? db.collection("transactions").find({ playerId: id }).toArray().catch(() => []) : Promise.resolve(undefined),
-    db.collection("idlePlayerStates").findOne({ playerId: id }).catch(() => null),
-    db.collection("farmFatigue").find(playerRef(id)).toArray().catch(() => []),
-    db.collection("uniqueItemGrants").find({ discordId: id }).toArray().catch(() => []),
-    db.collection("passState").findOne({ _id: id }).catch(() => null),
-    db.collection("kdaSeasonStats").findOne({ playerId: id }).catch(() => null),
+    db.collection("weeklyQuestProgress").find(playerRef(id)).toArray(),
+    db.collection("checkins").find(playerRef(id)).toArray(),
+    db.collection("auctions").find({ sellerId: id }).toArray(),
+    includeTransactions ? db.collection("transactions").find({ playerId: id }).toArray() : Promise.resolve(undefined),
+    db.collection("idlePlayerStates").findOne({ playerId: id }),
+    db.collection("farmFatigue").find(playerRef(id)).toArray(),
+    db.collection("uniqueItemGrants").find({ discordId: id }).toArray(),
+    db.collection("passState").findOne({ _id: id }),
+    db.collection("kdaSeasonStats").findOne({ playerId: id }),
   ]);
   return {
     kind: "season-reset-backup",
@@ -98,7 +98,7 @@ async function resetPlayerPass(db, id, nowIso) {
   const seasonKey = await currentPassSeasonKey(db);
   const r = await db.collection("passState").updateOne(
     { _id: id },
-    { $set: { seasonKey, points: 0, unlocked: false, claimedFree: [], claimedPaid: [], updatedAt: nowIso } }
+    { $set: { seasonKey, points: 0, unlocked: false, claimedFree: [], claimedPaid: [], pointReceipts: [], pendingClaims: [], unlockOperation: null, updatedAt: nowIso } }
   );
   return r.matchedCount || 0;
 }
@@ -133,7 +133,7 @@ async function archivePlayerSeasonHistory(db, id, { runId, seasonKey, nowIso }) 
 
 async function archivePlayerAuctions(db, id, { runId, seasonKey, nowIso }) {
   // 現行拍賣是固定價即買，沒有買家出價金 escrow；賣家的物品快照已在 auction.item。
-  // 換季時保留整筆紀錄並封存該快照，不退回新季背包，避免舊季裝備穿越換季。
+  // 換季封存上架與逾期未領的拍賣，世界王碎片也隨賽季結束。
   const result = await db.collection("auctions").updateMany(
     { sellerId: id, status: { $in: ["active", "expired"] } },
     { $set: { status: "season_cancelled", seasonCancelledAt: nowIso, seasonCancelledByRunId: runId, archivedSeasonKey: seasonKey } }
@@ -162,7 +162,29 @@ async function seasonResetPlayer(discordId, {
   const nowIso = new Date().toISOString();
   const key = String(seasonKey || old.seasonKey || "legacy");
   const executionId = String(runId || `single-${id}-${Date.now()}`);
-  await db.collection("progress").updateOne({ _id: old._id }, buildProgressResetUpdate(old, nowIso, { seasonKey: key, persistentItemIds: persistentIds }));
+  const guard = { _id: old._id };
+  for (const field of ["ownedCompanions.revision", "companionShards", "updatedAt"]) {
+    const value = field === "ownedCompanions.revision" ? old.ownedCompanions?.revision : old[field];
+    guard[field] = value === undefined ? { $exists: false } : value;
+  }
+  const update = buildProgressResetUpdate(old, nowIso, { seasonKey: key, persistentItemIds: persistentIds });
+  if (runId && key === require("../../shared/firstSnowQuests").SEASON_KEY && old.seasonKey !== key) {
+    const dex = require("../../shared/cardDex");
+    const registry = await dex.getCardRegistry(db);
+    if (dex.syncCardDexFromInventory(old, registry)) update.$set.cardDex = old.cardDex;
+    const state = dex.computeCardDexState(old.cardDex || {}, old.cardDexClaims || {}, registry);
+    for (const reward of [...state.zones, state.npc, ...state.milestones]) {
+      if (reward.claimable) update.$set["cardDexClaims." + reward.claimKey] = { expiredAt: nowIso, runId };
+    }
+    const binding = await db.collection("streamAccountBindings").findOne({ discordId: id }, { projection: { _id: 1 } });
+    update.$set.onboardingRewardCutover = {
+      welcome: old.flags?.onboardingCompleteRewarded ? "claimed" : "expired",
+      bindingSettled: Boolean(binding),
+    };
+    update.$unset.fiveDayGifts = "";
+  }
+  const saved = await db.collection("progress").updateOne(guard, update);
+  if (!saved.matchedCount) throw new Error("玩家進度已異動，請重試換季。");
   await db.collection("wallets").updateOne(
     { playerId: id },
     { $set: { gold: 0, seasonBackpackSlots: 0, seasonKey: key, updatedAt: nowIso } }
@@ -187,7 +209,7 @@ async function listAllPlayerIds() {
   return rows.map((row) => String(row.playerId || "").trim()).filter(Boolean);
 }
 
-async function resetAllZoneMonsters(monsterService = null) {
+async function resetAllZoneMonsters(monsterService = null, seasonKey = null) {
   const db = await getMongoDb();
   const monsters = monsterService?.listMonsters
     ? await monsterService.listMonsters({ includeDisabled: false })
@@ -201,7 +223,7 @@ async function resetAllZoneMonsters(monsterService = null) {
   const zones = [];
   for (const [zone, first] of Object.entries(firstByZone)) {
     const maxHp = first.calc?.maxHp ?? first.maxHp;
-    const clean = { activeMonsterSeq: first.seq, currentHp: Number(maxHp) > 0 ? Number(maxHp) : 1, killCount: {} };
+    const clean = { ...(seasonKey ? { seasonKey } : {}), activeMonsterSeq: first.seq, currentHp: Number(maxHp) > 0 ? Number(maxHp) : 1, killCount: {} };
     // 全服換季在 strict write lock 內執行，刻意直寫 DB；一般 monsterRepository
     // 會拒絕所有玩家戰鬥的 saveState，避免舊戰鬥覆蓋這個乾淨狀態。
     await db.collection("monsters").updateOne(
@@ -276,7 +298,7 @@ async function resetSeasonGlobals({ passService = null, seasonKey = null, resetS
       { _id: "default" }, { $set: { passSeasonKey: key } }, { upsert: true }
     );
     const r = await db.collection("passState").updateMany({}, {
-      $set: { seasonKey: key, points: 0, unlocked: false, claimedFree: [], claimedPaid: [], updatedAt: new Date().toISOString() }
+      $set: { seasonKey: key, points: 0, unlocked: false, claimedFree: [], claimedPaid: [], pointReceipts: [], pendingClaims: [], unlockOperation: null, updatedAt: new Date().toISOString() }
     });
     pass = { seasonKey: key, resetPlayers: r.modifiedCount || 0 };
   }
@@ -356,7 +378,7 @@ async function seasonResetAllPlayers({
     return agg;
   }
   try {
-    Object.assign(agg, await resetAllZoneMonsters(monsterService));
+    Object.assign(agg, await resetAllZoneMonsters(monsterService, effectiveKey));
   } catch (error) {
     agg.zonesResetError = error.message;
     agg.completed = false;

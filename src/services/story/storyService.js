@@ -92,6 +92,10 @@ function fillPlayerName(text, name) {
   return String(text == null ? "" : text).replace(/[_＿]{2,}/g, nm);
 }
 
+const { CATALOG } = require("../../shared/ownedCompanions");
+const { settleChapterReward } = require("./chapterCompanionReward");
+const villageEgret = require("./villageEgret");
+
 class StoryService {
   constructor(storyRepository, progressRepository, monsterService = null, itemRepository = null,
     walletRepository = null, rewardService = null) {
@@ -154,10 +158,10 @@ class StoryService {
   }
 
   /** 全部 enabled 章節，依 order 升冪。 */
-  async _enabledChapters() {
+  async _enabledChapters(includeVillageEvent = false) {
     const all = await this.storyRepository.listChapters();
     return all
-      .filter((c) => c && c.enabled !== false)
+      .filter((c) => c && c.enabled !== false && (includeVillageEvent || c.id !== villageEgret.chapterId))
       .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
   }
 
@@ -232,15 +236,18 @@ class StoryService {
   async getChapterForPlayer(discordId, chapterId, player = {}) {
     const playerName = player?.name || null;          // 玩家 DC 顯示名（替換 ___ / 主角名）
     const playerAvatarUrl = player?.avatarUrl || null; // 玩家 DC 頭像（做主角立繪）
-    const [chapters, progress] = await Promise.all([
-      this._enabledChapters(),
-      this.progressRepository.findByPlayerId(discordId).catch(() => null)
+    const [chapters, progress, villageProgress] = await Promise.all([
+      this._enabledChapters(chapterId === villageEgret.chapterId),
+      this.progressRepository.findByPlayerId(discordId).catch(() => null),
+      chapterId === villageEgret.chapterId ? this.storyRepository.villageEventProgress(discordId) : null
     ]);
     const chapter = chapters.find((c) => c.id === chapterId);
     if (!chapter) throw new AppError(ERROR_CODES.ITEM_NOT_FOUND, "找不到該章節", 404);
-    const status = this._chapterStatus(chapter, chapters, this._completedMap(progress));
+    const status = chapterId === villageEgret.chapterId
+      ? (!villageEgret.eligible(villageProgress) ? "locked" : villageProgress.ownedCompanions?.villageEgretCompleted ? "completed" : "available")
+      : this._chapterStatus(chapter, chapters, this._completedMap(progress));
     if (status === "locked") {
-      throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "請先完成前面的章節", 403);
+      throw new AppError(ERROR_CODES.INVALID_ARGUMENT, chapterId === villageEgret.chapterId ? "請先完成新手教學。" : "請先完成前面的章節", 403);
     }
     const npcs = await this.storyRepository.listNpcs();
     const npcOf = Object.fromEntries(npcs.map((n) => [n.id, n]));
@@ -365,6 +372,7 @@ class StoryService {
     }));
     return {
       id: chapter.id, order: chapter.order, zoneKey: chapter.zoneKey || null, title: chapter.title, status,
+      completionCompanionKey: chapter.completionCompanionKey || null,
       backgroundUrl: chapter.backgroundUrl || null, // 章節預設背景
       bgSettings: chapter.bgSettings || null,       // 🏞 每張背景圖的位置/縮放/裁切
       nodes
@@ -372,7 +380,14 @@ class StoryService {
   }
 
   /** 完成章節（含 SKIP）。冪等：重複完成不報錯。 */
-  async completeChapter(discordId, chapterId, { skipped = false } = {}) {
+  async completeChapter(discordId, chapterId, { skipped = false, companionService, path } = {}) {
+    if (chapterId === villageEgret.chapterId) {
+      const chapter = await this.getChapterForPlayer(discordId, chapterId);
+      if (skipped) throw new AppError("STORY_CHOICE_REQUIRED", "請先完成活動對話與選項。", 400);
+      villageEgret.assertReadPath(chapter.nodes, path);
+      const companion = await settleChapterReward(companionService, discordId, chapter, false);
+      return { chapterId, completed: true, companion, zoneUnlocked: null, nextChapter: null };
+    }
     const chapters = await this._enabledChapters();
     const chapter = chapters.find((c) => c.id === chapterId);
     if (!chapter) throw new AppError(ERROR_CODES.ITEM_NOT_FOUND, "找不到該章節", 404);
@@ -397,15 +412,21 @@ class StoryService {
       }
     }
     completed[chapterId] = { at: new Date().toISOString(), skipped: Boolean(skipped) };
-    progress.storyProgress = { ...(progress.storyProgress || {}), completed };
-    progress.updatedAt = new Date().toISOString();
-    await this.progressRepository.save(progress);
+    let companion = null;
+    if (chapter.completionCompanionKey) {
+      companion = await settleChapterReward(companionService, discordId, chapter, Boolean(skipped));
+    } else {
+      progress.storyProgress = { ...(progress.storyProgress || {}), completed };
+      progress.updatedAt = new Date().toISOString();
+      await this.progressRepository.save(progress);
+    }
     // 回傳「因此新解鎖」的資訊，讓前端能提示（下一章 / 區域開放）
     const next = chapters.find((c) => !completed[c.id]);
     return {
       chapterId,
       completed: true,
       skipped: Boolean(skipped),
+      ...(companion ? { companion } : {}),
       zoneUnlocked: chapter.zoneKey && (await this._zoneFullyCompleted(chapter.zoneKey, completed)) ? chapter.zoneKey : null,
       nextChapter: next ? { id: next.id, title: next.title, zoneKey: next.zoneKey || null } : null
     };
@@ -431,6 +452,7 @@ class StoryService {
     const progress = typeof progressOrDiscordId === "string"
       ? await this.progressRepository.findByPlayerId(progressOrDiscordId).catch(() => null)
       : progressOrDiscordId;
+    if (zoneKey === "beginner" && progress?.firstAdventure?.stage === "complete") return null;
     const completed = this._completedMap(progress);
     const missing = zoneChapters.find((c) => !completed[c.id]);
     if (!missing) return null;
@@ -536,7 +558,7 @@ class StoryService {
    *
    * 規則（見 docs/JOB_BADGE_SYSTEM_DESIGN.md）：
    *   ‧ 一轉徽章必須練滿 Lv20（jobBadgeLevel.TRANSFER_LEVEL）
-   *   ‧ 費用依「目前已持有幾個二轉徽章」遞增：25 萬 / 100 萬 / 300 萬（之後都 300 萬）
+   *   ‧ 費用依本季帳號已完成二轉次數遞增：25 萬 / 100 萬 / 300 萬（之後都 300 萬）
    *   ‧ 一轉徽章**直接消耗掉**（連同練出來的熟練度），且該職業的一轉試煉不會再給第二個
    *   ‧ 冪等：同一個 chapter:node 只會成功一次（存 storyProgress.transfers）
    */
@@ -591,14 +613,7 @@ class StoryService {
         );
       }
 
-      // ② 費用：依目前已持有的二轉徽章數遞增
-      const ownedIds = [
-        ...inventory.map((e) => String(e?.itemId || "")),
-        ...Object.values(equipment).map((e) => String(e?.itemId || "")),
-      ].filter(Boolean);
-      const ownedT2 = jobAdvancement.countOwnedT2(ownedIds);
-      const cost = jobAdvancement.transferCostFor(ownedT2);
-
+      const cost = jobAdvancement.accountTransferCost(progress);
       const wallet = this.walletRepository
         ? await this.walletRepository.findByPlayerId(discordId).catch(() => null)
         : null;
@@ -655,6 +670,8 @@ class StoryService {
 
       transfers[key] = { at: new Date().toISOString(), from: t1BadgeId, to: t2BadgeId, cost };
       progress.storyProgress = { ...sp, transfers };
+      // 劇情進度跨季保留，計價只看本季的帳號完成紀錄。
+      progress.jobTransfers = { ...progress.jobTransfers, [`story:${key}`]: transfers[key].at };
       progress.updatedAt = new Date().toISOString();
       await this.progressRepository.save(progress);
 
@@ -776,8 +793,13 @@ class StoryService {
     const now = new Date().toISOString();
     const id = input.id || crypto.randomUUID();
     const existing = input.id ? await this.storyRepository.findChapterById(input.id) : null;
+    const rewardKey = input.completionCompanionKey === undefined ? existing?.completionCompanionKey : input.completionCompanionKey;
+    if (rewardKey != null && rewardKey !== "" && !CATALOG.some(member => member.key === rewardKey)) {
+      throw new AppError(ERROR_CODES.INVALID_ARGUMENT, "請選擇有效的章節獎勵夥伴。", 400);
+    }
     const doc = {
       id,
+      completionCompanionKey: rewardKey || null,
       order: Number(input.order) || 0,
       zoneKey: input.zoneKey ? String(input.zoneKey) : null,
       title: String(input.title || "").slice(0, 80) || "(未命名章節)",

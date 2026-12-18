@@ -8,7 +8,7 @@ const { CURRENCY_SOURCES, EXP_SOURCES } = require("../../shared/sources");
 const { pushBonusWeaponToInventory, pushRewardItemsToInventory } = require("../../shared/jobBadgeBonus");
 
 async function grantQuestReward(serviceContext, { discordId, displayName, reward, sourceTag = "quest" }) {
-  if (reward.autumn) return require("../../services/weeklyQuest/autumnQuestRewards").grantAutumnQuestReward(serviceContext, discordId, displayName, reward);
+  if (reward.autumn || reward.useRewardReceipt) return require("../../services/weeklyQuest/autumnQuestRewards").grantAutumnQuestReward(serviceContext, discordId, displayName, reward);
   if (reward.gold > 0) {
     await serviceContext.rewardService.grantCurrency({
       discordId,
@@ -237,7 +237,8 @@ function createAdminWeeklyQuestRoutes(serviceContext) {
     try {
       const { discordId, displayName } = req.playerRecord;
       const reward = await questService.claimReward(discordId, req.params.id, (rw) =>
-        grantQuestReward(serviceContext, { discordId, displayName, reward: rw, sourceTag: "weekly_quest" })
+        grantQuestReward(serviceContext, { discordId, displayName, reward: rw, sourceTag: "weekly_quest" }),
+        { expectedTransferCost: req.body?.expectedTransferCost ?? null }
       );
       res.json(ok(reward, "reward claimed"));
     } catch (err) {
@@ -264,7 +265,8 @@ function createAdminWeeklyQuestRoutes(serviceContext) {
     try {
       const { discordId, displayName } = req.playerRecord;
       const reward = await questService.claimReward(discordId, req.params.id, (rw) =>
-        grantQuestReward(serviceContext, { discordId, displayName, reward: rw, sourceTag: "quest" })
+        grantQuestReward(serviceContext, { discordId, displayName, reward: rw, sourceTag: "quest" }),
+        { expectedTransferCost: req.body?.expectedTransferCost ?? null }
       );
       res.json(ok(reward, "reward claimed"));
     } catch (err) {

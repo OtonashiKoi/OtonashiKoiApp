@@ -11,6 +11,7 @@
  */
 
 const { getMongoDb } = require("../../adapters/mongo/createMongoClient");
+const { maintenancePhase } = require("./maintenancePhase");
 
 const COLLECTION = "maintenanceState";
 const DOC_ID = "default";
@@ -68,22 +69,9 @@ ensureLoaded();
 const _timer = setInterval(() => { _loadFromDb(); }, REFRESH_MS);
 if (_timer && typeof _timer.unref === "function") _timer.unref();
 
-// 尚未開服：設了 openAt 且現在還沒到。
-function _beforeOpen() {
-  if (!state.openAt) return false;
-  const t = Date.parse(state.openAt);
-  return !Number.isNaN(t) && Date.now() < t;
-}
-// 已關服(賽季結束)：設了 activateAt 且已到。
-function _afterClose() {
-  if (!state.activateAt) return false;
-  const t = Date.parse(state.activateAt);
-  return !Number.isNaN(t) && Date.now() >= t;
-}
-
 /** 維護/擋登入是否生效（手動開 / 尚未開服 / 已關服）。 */
 function isActive() {
-  return state.enabled === true || _beforeOpen() || _afterClose();
+  return getPhase() !== "open";
 }
 
 function isStrict() {
@@ -92,9 +80,7 @@ function isStrict() {
 
 /** 目前階段：pre_open(未開服) / open(開放中) / closed(手動維護或已關服)。 */
 function getPhase() {
-  if (_beforeOpen()) return "pre_open";
-  if (state.enabled === true || _afterClose()) return "closed";
-  return "open";
+  return maintenancePhase(state);
 }
 
 /** 是否在白名單（維護期間仍全功能）。 */
@@ -105,11 +91,12 @@ function isWhitelisted(discordId) {
 
 /** 前端用的公開資訊（不含白名單）。未開服顯示 openTitle/openMessage，已關服顯示 title/message。 */
 function getPublicInfo() {
-  const preOpen = _beforeOpen();
+  const phase = getPhase();
+  const preOpen = phase === "pre_open";
   return {
-    active: isActive(),
+    active: phase !== "open",
     strict: state.strict === true,
-    phase: getPhase(),
+    phase,
     title: preOpen ? state.openTitle : state.title,
     message: preOpen ? state.openMessage : state.message,
     openAt: state.openAt,

@@ -24,6 +24,7 @@ async function recoverNormalLive(sc,engine,zones=NORMAL_ZONES,detached=false){
   for(const zone of zones){
     let state=await sc.monsterService.getState(zone);
     if (state.pendingLivePotion) state = await require("./liveBattlePotions").recover({ sc, zone, seq: state.activeMonsterSeq, members: new Map() }, engine, state);
+    if (state.pendingBattleBanner) state = await require("./liveBattleBanner").recover({ sc, zone, seq: state.activeMonsterSeq, members: new Map() }, engine, state);
     await require("./liveRiichi").flush(sc, state);
     if(Number(state?.currentHp)>0&&!state.activeTransition&&!state.activeEvent&&Number(state.coopMaxHp)>0){
       const monster=(await sc.monsterService.listMonsters({zone})).find(m=>Number(m.seq)===Number(state.activeMonsterSeq));
@@ -41,6 +42,9 @@ async function recoverNormalLive(sc,engine,zones=NORMAL_ZONES,detached=false){
       if(!Object.hasOwn(a,"recovery")){if(a.active){a.active=false;a.interruptedAt=engine.now();changed=true;}continue;}
       const progress=await sc.progressRepository.findByPlayerId(id);
       if (a.entry && progress?.hutaoEntryPending?.id === a.id) await require("./hutaoLiveEntry").commit(sc, id, a.entry);
+      if (a.entry && zone === "event_boss_rabbit_preview" && progress?.rabbitEntryPending?.id === a.id) await require("./rabbitLiveEntry").commit(sc, id, a.entry);
+      if (a.entry && progress?.steelCrownEntryPending?.id === a.id) await require("./steelCrownEntry").commit(sc, id, a.entry);
+      if (a.entry && (zone === "hellfire_depths" || zone === require("../../shared/christmasBosses").MIDNIGHT) && progress?.hellfangEntryPending?.id === a.id) await require("./hellfangLiveEntry").commit(sc, id, a.entry);
       if(sc.progressRepository.hasLiveSessionReceipt?await sc.progressRepository.hasLiveSessionReceipt(id,a.id):(progress?.normalLiveSessionReceipts||[]).includes(a.id))continue;
       if(a.interruptedAt&&!a.active)continue;
       // Stop, rather than replay, interrupted sessions. Resource consumption and
@@ -51,17 +55,26 @@ async function recoverNormalLive(sc,engine,zones=NORMAL_ZONES,detached=false){
       if(r.sunSpirit)fields.sunSpirit=require('../../shared/sunSpirit').next(r.sunSpirit.hpPct,zone);
       if(r.windDirectionStep!=null)fields.windDirectionStep=require('../../shared/windDirection').normalizeStep(r.windDirectionStep);
       if(a.result&&recovery.comboBefore!=null)fields.zoneCombo=require('../../shared/zoneCombo').nextCombo(recovery.comboBefore,zone,Number(a.hp)<=0?'lose':'timeout',engine.now(),{hasDeathGuard:recovery.comboBenefits,diedOnce:recovery.diedOnce,consumed:recovery.comboConsumed,spend:Number(r.jobSkillComboSpent)||0});
-      if(a.result&&recovery.berserkGauge)fields.berserkGauge=recovery.berserkGauge;
+      if (a.result && recovery.berserkGauge) {
+        fields.berserkGauge = r.warGaugeCount != null || recovery.berserkGauge.remaining != null
+          ? require("../../shared/berserkGauge").settle(r, recovery.berserkGauge, engine.now())
+          : require("./liveJobGauges").settleWar(recovery.berserkGauge, a.leftAt, recovery.warGaugeReserved, r.warGaugeActive);
+      }
       if(a.leftAt&&fields.zoneCombo)fields.zoneCombo.count=Math.max(0,fields.zoneCombo.count-1);
-      if(a.leftAt&&fields.berserkGauge)fields.berserkGauge={...fields.berserkGauge,count:Math.max(0,fields.berserkGauge.count-1)};
       fields.normalLiveSessionReceipts=[...(progress?.normalLiveSessionReceipts||[]),a.id];
-      await sc.progressRepository.updateFields(id,fields);
+      const recovered=zone==="hellfire_depths"?require("./hellfangBestiary").recover(id,a,state):{};
+      const saved=await sc.progressRepository.updateFields(id,fields,{liveBestiary:recovered.liveBestiary,expectedSeasonKey:a.seasonKey});
+      if(saved===false&&recovered.liveBestiary)throw Error("Could not save wolf recovery receipt");
       const recoverAt=Math.max(0,Number(a.recoverAt)||0),remaining=recoverAt-engine.now();
       const payload={zone,liveBattleId:a.id,livePending:false,outcome:Number(a.hp)<=0?'lose':'interrupted',playerName:a.name,playerMaxHp:a.maxHp,finalPlayerHp:a.hp,finalMonsterHp:state.currentHp,logs:r.roundLogs||[],rewardLines:['伺服器重啟，本場停止；已造成的傷害保留。'],drops:[],cooldownMs:Math.max(500,remaining)};
+      if(recovered.totalDamage!=null)payload.totalDamage=recovered.totalDamage;
+      payload.partyReport = require("../companion/battleReport").battleReport(a.ownedSquad);
       if(a.leftAt){payload.liveRetreated=true;payload.recoveryUntil=recoverAt;}
-      engine.results.set(id,{at:engine.now(),payload});restoreVital(id,{zone,id:a.id,name:a.name,maxHp:a.maxHp,baseHp:a.hp,recoverAt,retreated:Boolean(a.leftAt)});
+      engine.results.set(id,{at:engine.now(),payload});restoreVital(id,{zone,id:a.id,name:a.name,maxHp:a.maxHp,baseHp:a.hp,recoverAt,retreated:Boolean(a.leftAt),barrierCooldownUntil:Number(a.barrierCooldownUntil)||0,sunSpiritCooldownUntil:Number(a.sunSpiritCooldownUntil)||0,battleBannerUntil:Number(a.battleBannerUntil)||0});
       a.active=false;a.interruptedAt=engine.now();changed=true;
     }
+    if(zone==="event_boss_rabbit_preview"&&Number(state.currentHp)>0&&!state.activeTransition&&!state.activeEvent)
+      changed=require("../../shared/rabbitLiveEvent").interrupt(state,engine.now())||changed;
     if(changed&&!state.activeTransition&&!state.activeEvent&&!await sc.monsterService.saveStateIfActiveMonster(state,zone,state.activeMonsterSeq,state.currentHp))throw Error('Live recovery CAS conflict');
     if(!detached){
       await require("./normalLiveSettlement").recover(sc,zone,engine,true);

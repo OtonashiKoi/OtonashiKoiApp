@@ -8,7 +8,17 @@ const idOf=value=>typeof value==='string'?value:value.id;
 const key=(pid,season,field,id)=>createHash('sha256').update(JSON.stringify([pid,season,field,id])).digest('hex');
 const epochFilter=doc=>({receiptEpoch:doc.receiptEpoch===undefined?{$exists:false}:doc.receiptEpoch});
 const nextTime=doc=>new Date(Math.max(Date.now(),(Date.parse(doc.updatedAt)||0)+1)).toISOString();
-function omitReceipts(doc){const result={...doc};for(const field of [...FIELDS,'receiptEpoch'])delete result[field];return result;}
+function omitReceipts(doc){const result={...doc};for(const field of [...FIELDS,'christmasPostcardClaimed','christmasGiftGold','receiptEpoch','cardDexClaims','cardDexPending','obsFishImports'])delete result[field];return result;}
+// Collection entries are permanent. A stale gameplay snapshot may add a known
+// card, but must never replace the map and erase a concurrent discovery.
+function mergeCardDexFields(fields) {
+  if (!Object.hasOwn(fields, "cardDex")) return fields;
+  const { cardDex, ...rest } = fields;
+  for (const [id, stamp] of Object.entries(cardDex || {})) {
+    if (stamp) rest["cardDex." + id] = stamp;
+  }
+  return rest;
+}
 function createProgressReceiptLedger(collection){
   const moving=new Map();
   async function lookup(pid,season,field,ids){
@@ -63,16 +73,24 @@ function createProgressReceiptLedger(collection){
     if(await col.findOne({...seasonState.progressFilter(pid,season),normalLiveSessionReceipts:id},{projection:{_id:1}}))return true;
     return (await lookup(pid,season,'normalLiveSessionReceipts',[id])).length>0;
   }
-  async function commitSession(pid,id,fields,season=seasonState.getActiveKey()){
+  async function commitSession(pid,id,fields,season=seasonState.getActiveKey(),book){
+    const patch={$set:mergeCardDexFields(omitReceipts(fields)),$push:{normalLiveSessionReceipts:id}};
+    // The credit and session receipt must both commit or neither may commit.
+    if(book){
+      if(typeof book.monsterId!=="string" || !/^[A-Za-z0-9_-]+$/.test(book.monsterId) ||
+        !Number.isFinite(book.gain) || book.gain<=0 || book.gain>1)throw Error("Invalid live bestiary credit");
+      patch.$inc={["bestiary."+book.monsterId]:book.gain};
+    }
     await ensure(pid,season);const col=await collection('progress');
     for(let attempt=0;attempt<12;attempt++){
       const doc=await col.findOne(seasonState.progressFilter(pid,season),{projection:{receiptEpoch:1,updatedAt:1}});if(!doc)return false;
       if(await sessionSeen(pid,id,season))return true;
-      const result=await col.updateOne({...seasonState.progressFilter(pid,season),...epochFilter(doc),normalLiveSessionReceipts:{$ne:id}},{$set:{...omitReceipts(fields),updatedAt:nextTime(doc)},$push:{normalLiveSessionReceipts:id}});
+      patch.$set.updatedAt=nextTime(doc);
+      const result=await col.updateOne({...seasonState.progressFilter(pid,season),...epochFilter(doc),normalLiveSessionReceipts:{$ne:id}},patch);
       if(result.matchedCount)return true;
     }
     throw Error('Live session receipt conflict');
   }
   return {lookup,compact,ensure,sessionSeen,commitSession};
 }
-module.exports={createProgressReceiptLedger,FIELDS,epochFilter,nextTime,omitReceipts};
+module.exports={createProgressReceiptLedger,FIELDS,epochFilter,nextTime,omitReceipts,mergeCardDexFields};

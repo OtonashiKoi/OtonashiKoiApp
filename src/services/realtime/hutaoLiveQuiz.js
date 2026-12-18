@@ -21,7 +21,9 @@ async function beforeAdvance(engine, room, state) {
   if (!event.effect?.hpCrush || state.normalLive?.hutaoCrushPulseId === event.effect.pulseId) return false;
   const candidate = structuredClone(state);
   for (const actor of Object.values(candidate.normalLive.actors || {})) {
-    if (Number(actor.hp) > 0) actor.hp = Math.min(actor.hp, Math.max(1, Math.floor(Number(actor.maxHp || 1) * .01)));
+    for (const target of [actor, ...(actor.ownedSquad || [])]) {
+      if (target.hp > 0) target.hp = Math.min(target.hp, Math.max(1, Math.floor(target.maxHp * .01)));
+    }
   }
   candidate.normalLive.hutaoCrushPulseId = event.effect.pulseId;
   if (!await room.sc.monsterService.saveStateIfActiveMonster(candidate,room.zone,room.seq,state.currentHp)) return true;
@@ -50,4 +52,8 @@ async function afterCommit(room, state, at, mark) {
   }
 }
 
-module.exports = { initializeRun, beforeAdvance, threshold, afterCommit };
+function clamp(state,mark,hp) {
+  if (mark && state.currentHp <= hp) { state.currentHp = hp; state.normalLive.hutaoQuizMark = mark; }
+}
+
+module.exports = { clamp, initializeRun, beforeAdvance, threshold, afterCommit };

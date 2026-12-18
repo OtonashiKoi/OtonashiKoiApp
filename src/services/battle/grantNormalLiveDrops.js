@@ -3,6 +3,7 @@ const {isUnavailableEquipment}=require("../../shared/equipmentAvailability");
 const {getParticipationGemTiers,calculateFinalDropChance}=require("./battleRewardRules");
 const {ENHANCE_GEM_IDS,GEM_PARTICIPATION_RATE,GEM_PARTICIPATION_DOUBLE_DROP_RATE}=require("./zoneBattleState");
 const {toWebDrop}=require("./battleRewardView");
+const {rollDropQuantity}=require("./dropQuantity");
 const {normalizeInventoryEntryMongoId}=require("../../shared/inventoryStorage");
 const _announceDrops=(...args)=>require("./battlePresentation")._announceDrops(...args);
 
@@ -14,30 +15,31 @@ async function grantLiveDrops(context, singleDropPool, encounterSize) {
   const items=sc.itemRepository.findByIds?await sc.itemRepository.findByIds(ids)
     : (await Promise.all(ids.map(id=>sc.itemRepository.findById(id)))).filter(Boolean);
   const library=new Map(items.map(item=>[item.id,normalizeInventoryEntryMongoId(item)]));
-  const makeEntry=item=>{
+  const makeEntry=(item,drop)=>{
     const entry={uuid:require('crypto').randomUUID(),itemId:item.id,itemName:item.name,
       itemEffect:item.effect||{type:"none",value:0},useEffects:item.useEffects||[],passiveEffects:item.passiveEffects||[],
       procEffects:item.procEffects||[],combatEffects:item.combatEffects||[],itemType:item.itemType||"consumable",
       imageUrl:item.imageUrl||null,imageThumbnailUrl:item.imageThumbnailUrl||null,equipSlot:item.equipSlot||null,
       equipStats:item.equipStats?{...item.equipStats}:{},weaponType:item.weaponType||null,isTwoHanded:item.isTwoHanded||false,
       atkStat:item.atkStat||null,tier:item.tier||null,monsterCardSkill:item.monsterCardSkill||null,
-      enhanceLevel:0,source:"monster_drop",sourceRef:monster.name,purchasedAt:new Date().toISOString()};
-    try{require("../enchant/enchantService").rollForEntry(entry);}catch{}
+      enhanceLevel:0,stackCount:rollDropQuantity(drop,item),source:"monster_drop",sourceRef:monster.name,purchasedAt:new Date().toISOString()};
+    try{require("../enchant/enchantService").rollForDrop(entry);}catch{}
     try{if(item.elementDrop||monster.element)require("../../shared/elementDropRoll").rollElementForEntry(entry,{element:monster.element,maxLevel:monster.elementLevel||1,zone:zoneKey,monsterLevel:monster.level,override:item.elementDrop||null});}catch{}
     return entry;
   };
+  const units = pid => require("../../shared/livingMonsterRewards").eligibleUnits(state,monster,zoneKey,pid);
   const requests=participants.flatMap(pid=>[
     {pid,kind:"drops",make:()=>{
       const entries=[],mod=rewardModsByPid[pid]||{dropMultiplier:1,rareDropMultiplier:1};
-      for(let unit=0;unit<encounterSize;unit++)for(const drop of singleDropPool){
+      for(let unit=0;unit<units(pid);unit++)for(const drop of singleDropPool){
         const item=library.get(drop.itemId);if(!item||isUnavailableEquipment(item))continue;
-        if(Math.random()*100<calculateFinalDropChance(drop.chance,mod,item))entries.push(makeEntry(item));
+        if(Math.random()*100<calculateFinalDropChance(drop.chance,mod,item))entries.push(makeEntry(item,drop));
       }
       return entries;
     }},
     {pid,kind:"gems",make:()=>{
       const entries=[];
-      for(let unit=0;unit<encounterSize;unit++)for(const cfg of gemConfigs){
+      for(let unit=0;unit<units(pid);unit++)for(const cfg of gemConfigs){
         const item=library.get(cfg.id);if(!item)continue;
         const chance=Math.min(1,(GEM_PARTICIPATION_RATE[cfg.tier]??.05)+(rewardModsByPid[pid]?.dropPct??0)/100);
         if(Math.random()>=chance)continue;

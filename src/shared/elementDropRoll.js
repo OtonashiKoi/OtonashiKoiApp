@@ -10,7 +10,7 @@
  *   ‧ **所有帶 element 的怪都會掉該屬性的裝備**——怪是什麼屬性，掉的裝就有機率附上。
  *   ‧ 機率依怪物等級階梯：Lv1-9＝5%／10-19＝10%／20-29＝15%／30-39＝20%／40+＝25%；
  *     活動區固定 30%（活動仍是最有效率的屬性農場）。
- *   ‧ 只有「武器側（武器＋副手）」與「防具」會附屬性；飾品(戒指)不附。
+ *   ‧ 只有「武器側（武器＋副手）」與「防具」會附屬性；飾品僅在道具設定 allowAccessory 時可附。
  *   ‧ 機率制（預設 30%），不是必得。
  *   ‧ 等級由呼叫端指定上限（活動區小怪最多給水1）。
  *   ‧ 名稱不改，純靠前端屬性徽章顯示。
@@ -43,11 +43,12 @@ function chanceByMonsterLevel(level) {
 }
 
 /** 這件裝備能不能附屬性 */
-function canRollElement(entry) {
+function canRollElement(entry, config = null) {
   if (!entry || typeof entry !== "object") return false;
   if (entry.itemType !== "equipment") return false;
   if (entry.monsterCardOf || entry.monsterCardSkill) return false;   // 怪物卡不附
   if (entry.element) return false;                                   // 已有屬性就不重骰
+  if (config?.allowAccessory === true && ["accessory_l", "accessory_r"].includes(entry.equipSlot)) return true;
   return ELEMENT_DROP_SLOTS.has(String(entry.equipSlot || ""));
 }
 
@@ -73,7 +74,7 @@ function rollElementForEntry(entry, { element, maxLevel, chancePct = null, minLe
   const el = normalizeElement(cfg?.element ?? element);
   const maxLv = normalizeElementLevel(cfg?.maxLevel ?? maxLevel);
   if (!el || maxLv <= 0) return entry;
-  if (!canRollElement(entry)) return entry;
+  if (!canRollElement(entry, cfg)) return entry;
 
   const baseChance = cfg?.chancePct ?? chancePct
     ?? (isEventZone(zone) ? DEFAULT_CHANCE_PCT : chanceByMonsterLevel(monsterLevel ?? 1));

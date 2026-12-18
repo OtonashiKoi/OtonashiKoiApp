@@ -51,7 +51,7 @@ async function activate(nextKey, { runId = null, session = null } = {}) {
   const now = new Date().toISOString();
   await db.collection(COLLECTION).updateOne(
     { _id: DOC_ID },
-    { $set: { activeKey: key, activatedAt: now, activatedByRunId: runId, updatedAt: now } },
+    { $set: { activeKey: key, activatedAt: now, activatedByRunId: runId, updatedAt: now }, $unset: { preparedRewardSeasonKey: "" } },
     { upsert: true, session }
   );
   activeKey = key;

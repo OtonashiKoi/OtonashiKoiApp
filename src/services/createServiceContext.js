@@ -56,6 +56,7 @@ function createServiceContext() {
     repositories.walletRepository, rewardService
   );
   const questService = new WeeklyQuestService(repositories.weeklyQuestRepository, playerService, {
+    craftingRepository: repositories.craftingRepository,
     streamAccountBindingRepository: repositories.streamAccountBindingRepository,
     checkinRepository: repositories.checkinRepository,
     itemRepository: repositories.itemRepository,
@@ -117,7 +118,10 @@ function createServiceContext() {
   });
   // zone → 對應世界王 service（handler 用 zoneKey 取得正確 boss）
   const { bossKeyForZone } = require("./worldBoss/worldBossService");
+  const christmasServices = new Map(require("../shared/christmasBosses").zones.map(zone => [zone.key,
+    new WorldBossService(repositories.worldBossRepository, { bossKey: zone.bossKey, progressRepository: repositories.progressRepository })]));
   function worldBossServiceFor(zoneKey) {
+    if (christmasServices.has(zoneKey)) return christmasServices.get(zoneKey);
     const bk = bossKeyForZone(zoneKey);
     if (bk === "mantou_rabbit") return mantouRabbitBossService;
     if (bk === "steel_crown") return steelCrownBossService;
@@ -220,6 +224,14 @@ function createServiceContext() {
 
   return {
     ...repositories,
+    companionService: process.env.ENABLE_OWNED_COMPANIONS === "1" ? new (require("./companion/companionService").CompanionService)(repositories.companionRepository, {
+      forge: {engine:enhanceService, journal:repositories.craftingRepository},
+      skillPlans: async () => require('./companion/skillPlans.json'),
+      itemRepository: repositories.itemRepository,
+      bindings: id => repositories.streamAccountBindingRepository.listByDiscordId(id),
+      battleActive: id => require('./progress/battleLock').isWebBattleActive(id),
+    }) : null,
+    divinationService: new (require("./divination/divinationService").DivinationService)(repositories.divinationRepository),
     accessControlService,
     adminConsoleService,
     adminService,

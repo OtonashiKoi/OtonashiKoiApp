@@ -6,10 +6,10 @@ const { getGameAssetManifest } = require("../../services/assets/gameAssetManifes
 
 function createPlayerAssetRoutes(serviceContext, { getManifest = getGameAssetManifest } = {}) {
   const router = Router();
-  router.get("/api/me/assets/manifest", requireAuth, async (_req, res, next) => {
+  router.get("/api/me/assets/manifest", requireAuth, async (req, res, next) => {
     try {
       res.setHeader("Cache-Control", "no-store");
-      res.json(ok(await getManifest(serviceContext)));
+      res.json(ok(await getManifest(serviceContext, {playerId:req.playerRecord.discordId})));
     } catch (error) { next(error); }
   });
   return router;
