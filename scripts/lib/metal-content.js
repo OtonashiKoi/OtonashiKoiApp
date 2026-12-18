@@ -18,7 +18,7 @@ function buildMetalContent(items, monsters) {
     item.itemId=item.id;item.name=item.itemName=(tier==='A'?'磁鋼':'鋼冕')+name;
     item.tier=tier;item.minLevel=tier==='A'?40:50;
     item.setKey=`magnetic_${kind}`;item.setKeys=[item.setKey];item.setName=`磁鋼套裝·${kind==='m'?'法':'物'}`;
-    item.description=`${tier} 階金屬主題裝備；${tier==='A'?'鐵鳴礦城':'鎧冕王・赫鋼'}掉落。${item.setName}，A／S 同類可混搭、沿用階級套裝。` + require('../../src/shared/equipmentSetBonuses').SET_DEFS[item.setKey].tiers.map(t=>`${t.count} 件：${t.desc}`).join('；') + '。屬性攻擊／抗性依鑲嵌屬性石生效。';
+    item.description=`${tier} 階金屬主題裝備；${tier==='A'?'鐵鳴礦城與鎧冕王・赫鋼':'鎧冕王・赫鋼'}掉落。${item.setName}，A／S 同類可混搭、沿用階級套裝。` + require('../../src/shared/equipmentSetBonuses').SET_DEFS[item.setKey].tiers.map(t=>`${t.count} 件：${t.desc}`).join('；') + '。屬性攻擊／抗性依鑲嵌屬性石生效。';
     item.contentRevision=REVISION;
     // No copied event effects, elemental affixes or S-zone damage bonuses.
     for(const k of ['passiveEffects','procEffects','combatEffects','useEffects']) item[k]=[];
@@ -71,15 +71,18 @@ function buildMetalContent(items, monsters) {
   const {_id,...boss}=structuredClone(base);
   Object.assign(boss,{id:'metal-steel-crown',seq:1,name:'鎧冕王・赫鋼',zone:'metal_throne',level:60,
     maxHp:1500000,str:55,agi:20,vit:100,int:20,dex:25,luk:15,def:55,flatDef:0,defIgnorePct:0,
-    element:'metal',elementLevel:4,entryFee:10000,expReward:30000,goldReward:50000,participantGoldReward:500,
+    element:'metal',elementLevel:4,entryFee:100000,expReward:30000,goldReward:50000,participantGoldReward:500,
     equipment:{},skills:[],passiveEffects:[],procEffects:[],battleStartEffects:[],
     imageUrl:'/uploads/monsters/metal-8-v3.png',imageThumbnailUrl:'/uploads/monsters/metal-8-v3.png',
-    drops:gear.filter(i=>i.tier==='S').map(i=>({itemId:i.id,itemName:i.name,chance:i.equipSlot==='weapon'?1.2:0.5})),
+    drops:gear.filter(i=>i.tier==='S'||i.tier==='A').map(i=>({itemId:i.id,itemName:i.name,chance:i.tier==='A'||i.equipSlot==='weapon'?1.2:0.5})),
     contentRevision:REVISION});
   for(const k of ['monsterCardSkill','worldBossParts','parts','_rebalABackup','_econBackup'])delete boss[k];
   mobs.push(boss);
   const stone=byId.get('element-stone-metal');assert.ok(stone);
-  for(const m of mobs)m.drops.push({itemId:stone.id,itemName:stone.name,chance:m.zone==='metal_throne'?10:m.isBoss?8:2});
+  for(const m of mobs)m.drops.push({itemId:stone.id,itemName:stone.name,chance:m.zone==='metal_throne'?10:m.isBoss?8:2,...(m.zone==='metal_throne'?{maxQuantity:3}:{})});
+  boss.drops.push({itemId:'gem-s-tier',itemName:'S階寶石',chance:15,maxQuantity:3});
+  const aGem=byId.get('a6ae293d-52fc-4af5-8770-891ddf842e35');assert.ok(aGem);
+  boss.drops.push({itemId:aGem.id,itemName:aGem.name,chance:15,maxQuantity:3});
   assert.ok(gear.every(i=>mobs.some(m=>m.drops.some(d=>d.itemId===i.id))));
   const config={_id:'steel_crown',value:{enabled:true,targetZone:'metal_mine',weeklyUnlockKillTarget:1,
     battleTimeLimitMinutes:30,respawnCooldownMinutes:60,eliteZoneKey:'metal_throne',

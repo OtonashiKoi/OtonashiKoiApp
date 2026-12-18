@@ -11,14 +11,180 @@ function fixture(count=1,hp=100000){
   let now=1000,state={activeMonsterSeq:1,normalLiveSpawnAt:100,currentHp:hp,encounterCount:count,encounterMonsterSeq:1,damageMap:{},participants:[]},fail=false;
   const monster={id:'live-test',seq:1,name:'測試怪',zone:'normal',calc:{...stats,atk:30,maxHp:hp/count}},packets=[];
   const sc={monsterService:{getState:async()=>structuredClone(state),saveStateIfActiveMonster:async(next,z,seq,expected)=>{if(fail||state.activeMonsterSeq!==seq||state.currentHp!==expected)return false;state=structuredClone(next);return true;}}};
-  const scene=new ZoneCombatScene({now:()=>now,emit:()=>{}}),engine=new NormalLiveCombat({now:()=>now,scene,emit:(id,data)=>packets.push({id,...data}),auto:false,starterNpcs:false});
+  const scene=new ZoneCombatScene({now:()=>now,emit:()=>{}}),engine=new NormalLiveCombat({now:()=>now,scene,emit:(id,data)=>packets.push({id,...data}),auto:false});
  const join=(id,extra={},extraOptions={},zone='normal')=>engine.join({sc,zone,monster,state,actorId:id,actorName:id,stats:{...stats,...extra},monsterStats:monster.calc,options:{playerName:id,playerLevel:1,equipped:{},inventory:[],encounterCount:count,encounterUnitHp:hp/count,...extraOptions}});
-  return{engine,scene,join,packets,state:()=>state,time:value=>{now=value;},enemyAt:turn=>state.normalLiveSpawnAt+turn*calculateBattleTickMs(monster.calc.agi),fail:()=>{fail=true;},respawn:hp=>{state={...state,currentHp:hp,killCount:{respawns:1},damageMap:{},participants:[]};}};
+  return{sc,engine,scene,join,packets,state:()=>state,time:value=>{now=value;},enemyAt:turn=>state.normalLiveSpawnAt+turn*calculateBattleTickMs(monster.calc.agi),fail:()=>{fail=true;},respawn:hp=>{state={...state,currentHp:hp,killCount:{respawns:1},damageMap:{},participants:[]};}};
 }
 const oldRandom=Math.random;Math.random=()=>0.5;
 const checks=[];
 async function check(name,work){try{await work();checks.push({name,ok:true});console.log('PASS',name);}catch(e){checks.push({name,ok:false,error:e.stack});console.error('FAIL',name,e.message);}}
 (async()=>{
+await check('each enemy strike checks the carried heal, respecting one shared ten-second cooldown',async()=>{
+  const rules = require('../src/shared/seasonPotions');
+  const f = fixture(3);
+  let progress = { seasonKey:'test', inventory:[], activeCharacterSlot:1 };
+  f.sc.progressRepository = {
+    findByPlayerId: async () => structuredClone(progress),
+    saveIfUnchanged: async next => { progress = structuredClone(next); return true; }
+  };
+  const pending = f.join('Hero',{maxHp:110});
+  await f.engine.queues.get('normal');
+  const room = f.engine.zones.get('normal'), member = room.members.get('Hero');
+  let actor = f.state().normalLive.actors.Hero;
+  member.hp = actor.hp = 75;
+  const at = f.enemyAt(1);
+  f.time(at);
+  await f.engine.advance('normal');
+  actor = f.state().normalLive.actors.Hero;
+  const first = actor.result.roundLogs.join('\n');
+  assert.match(first,/你剩 \d+ HP）[\s\S]*🧪[^\n]*回復 \d+ HP[\s\S]*造成 .*你剩/);
+  assert.equal(actor.potionPouch[0].remaining,4);
+  assert.equal(progress.starterPotionsLeft,4);
+  assert.equal(progress.livePotionReceipts.length,1);
+  assert.equal(actor.potionUseUntil,at+10000);
+  assert.equal(actor.potionTargetUntil,at+10000);
+  assert.equal(f.state().livePotionReceipts.length,1);
+  const {choose} = require('../src/services/realtime/autoBattlePotions');
+  actor.hp = 1;
+  assert.equal(choose(f.state(),room,'Hero',at+9999),null);
+  assert.equal(choose(f.state(),room,'Hero',at+10000).itemId,rules.SMALL);
+  f.engine.failRoom(room,new Error('test complete')); await pending.catch(()=>{});
+});
+await check('wolf replay drinks between 170 and 129 damage, and rejects lethal, disabled, empty or cooling cases',async()=>{
+  const rules = require('../src/shared/seasonPotions');
+  const {resolve} = require('../src/services/realtime/hitPotion');
+  const scenarios = [
+    { label:'small', start:197, afterFirst:107, left:4 },
+    { label:'lethal', start:170, afterFirst:0, left:5 },
+    { label:'disabled', start:197, autoHeal:false, afterFirst:27, left:5 },
+    { label:'cooling', start:197, cooldown:10001, afterFirst:27, left:5 },
+    { label:'empty', start:197, owned:0, afterFirst:27, left:0 }
+  ];
+  for (const test of scenarios) {
+    const actor = { id:'battle',hp:test.start,maxHp:325,active:true,seasonKey:'test',
+      potionSettings:{...rules.settings({}),autoHeal:test.autoHeal ?? true},
+      potionUseUntil:test.cooldown ?? 0,potionPouch:[{itemId:rules.SMALL,uuid:rules.STARTER,remaining:5}] };
+    let state = {activeMonsterSeq:1,currentHp:100,normalLive:{actors:{Hero:actor}}};
+    let p = {seasonKey:'test',starterPotionSeason:'test',starterPotionsLeft:test.owned ?? 5};
+    const member = {id:'battle',actorId:'Hero'};
+    const sc = {
+      progressRepository:{findByPlayerId:async()=>structuredClone(p),saveIfUnchanged:async next=>{p=next;return true;}},
+      monsterService:{getState:async()=>structuredClone(state),saveStateIfActiveMonster:async next=>{state=next;return true;}}
+    };
+    const room = {sc,zone:'normal',seq:1,members:new Map([['Hero',member]])};
+    const result = await resolve({now:()=>10000},room,structuredClone(state),member,heal=>{
+      const hit = (current,damage) => {
+        const left = Math.max(0,current-damage);
+        return heal ? heal(left,325,1,[]) : left;
+      };
+      const first=hit(test.start,170);
+      assert.equal(first,test.afterFirst,test.label);
+      return hit(first,129);
+    });
+    assert.equal(result,0,test.label);
+    assert.equal(p.starterPotionsLeft,test.left,test.label);
+    assert.equal(state.livePotionReceipts?.length || 0,test.label==='small'?1:0,test.label);
+  }
+});
+await check('each owner has a separate front line, and lethal group strikes switch on the next hit',async()=>{
+  const {createCompanion}=require('../src/shared/ownedCompanions');
+  const {formationOrder,playerRow,companionRow}=require('../src/shared/companionFormation');
+  const badge=id=>({job_eq:{itemId:id}});
+  assert.equal(playerRow(badge('job_holyblade_t2_v1')),0);
+  assert.equal(playerRow({}),1);
+  assert.equal(companionRow('ilse'),2);
+  const hero={isOwner:true},first={key:'brant'},second={key:'maren'};
+  assert.deepEqual(formationOrder([hero,first,second],badge('job_warrior_v1')),[hero,first,second]);
+  for(const count of [1,2,3]){
+    const f=fixture(count),equipMage=badge('job_mage_v1');
+    f.sc.companionService={battleFormation:async id=>({companions:(id==='Mage'?['brant','egret','healer']:['egret'])
+      .map(key=>createCompanion(key,id+key))})};
+    const pending=[f.join('Mage',{}, {equipped:equipMage}),f.join('Warrior',{}, {equipped:badge('job_warrior_v1')})];
+    await f.engine.queues.get('normal');
+    const actors=f.state().normalLive.actors;
+    for(const guard of actors.Mage.ownedSquad.slice(1,3)){guard.hp=1;guard.stats.blockChance=0;guard.stats.dodge=0;}
+    const warriorGuard=actors.Warrior.ownedSquad[1].hp;
+    f.time(f.enemyAt(1));await f.engine.advance('normal');
+    const mage=f.state().normalLive.actors.Mage,warrior=f.state().normalLive.actors.Warrior;
+    assert.equal(mage.ownedSquad[1].hp,0);
+    assert.equal(mage.ownedSquad[2].hp,count===1?1:0);
+    assert.equal(mage.hp===mage.maxHp,count<3);
+    assert.equal(mage.ownedSquad[3].hp,mage.ownedSquad[3].maxHp);
+    assert.ok(warrior.hp<warrior.maxHp);
+    assert.equal(warrior.ownedSquad[1].hp,warriorGuard);
+    for(const id of ['Mage','Warrior'])await f.engine.leave(id,f.engine.status(id).liveBattleId);
+    await Promise.all(pending);
+  }
+});
+await check('sortie report credits actual damage and effective healing to each member',async()=>{
+  const f=fixture(), rules=require('../src/shared/ownedCompanions');
+  f.sc.companionService={battleFormation:async()=>({companions:[rules.createCompanion('healer','medic')]})};
+  const pending=f.join('Hero',{maxHp:100,atk:10});
+  await f.engine.queues.get('normal');
+  const saved=f.state().normalLive.actors.Hero;
+  saved.hp=40;
+  f.engine.players.get('Hero').hp=40;
+  const first=saved.ownedSquad[1].attackAt;
+  f.time(first);await f.engine.advance('normal');
+  const healed=f.state().normalLive.actors.Hero.hp-40;
+  assert.ok(healed>0 && healed<=60);
+  f.time(f.engine.players.get('Hero').attackAt);await f.engine.advance('normal');
+  const before=f.state().currentHp;
+  await f.engine.leave('Hero',f.engine.status('Hero').liveBattleId);
+  const result=await pending;
+  assert.deepEqual(result.partyReport.map(row=>row.id),['Hero','medic']);
+  assert.equal(result.partyReport[0].healing,0);
+  assert.equal(result.partyReport[1].healing,healed);
+  assert.ok(result.partyReport[0].damage>0);
+  assert.equal(result.partyReport.reduce((n,row)=>n+row.damage,0),100000-before);
+});
+await check('only the selected guard spends a shield and gains hurt traits; downed owner stops their companion',async()=>{
+  const f=fixture(),rules=require('../src/shared/ownedCompanions');
+  f.sc.companionService={battleFormation:async id=>({ownerRow:id==='Mage'?2:0, companions:[Object.assign(rules.createCompanion('brant',id+'guard'),{row:1, advanceStage:2})]})};
+  const mage=f.join('Mage',{}, {equipped:{job_eq:{itemId:'job_warrior_v1'}}});
+  const tank=f.join('Tank',{maxHp:1}, {equipped:{job_eq:{itemId:'job_warrior_v1'}}});
+  await f.engine.queues.get('normal');
+  const squad=id=>f.state().normalLive.actors[id].ownedSquad;
+  const shield=()=>({remaining:1000,initial:1000,until:100000});
+  for(const a of squad('Mage')) a.bellShield=shield();
+  f.time(f.enemyAt(1));await f.engine.advance('normal');
+  assert.equal(squad('Mage')[0].bellShield.remaining,1000);
+  assert.ok(squad('Mage')[1].bellShield.remaining<1000);
+  assert.equal(squad('Mage')[1].hp,squad('Mage')[1].maxHp);
+  assert.equal(f.state().normalLive.actors.Tank.hp,0);
+  const inactive=structuredClone(squad('Tank')[1]);
+  squad('Mage')[1].bellShield.remaining=0;
+  f.time(f.enemyAt(2));await f.engine.advance('normal');
+  assert.equal(squad('Mage')[1].shock,1);
+  assert.deepEqual(squad('Tank')[1],inactive);
+  f.engine.failRoom(f.engine.zones.get('normal'),Error('end fixture'));await Promise.allSettled([mage,tank]);
+});
+await check('next spawn counts the live players at defeat, excluding a player who left', async () => {
+  for (const retreat of [false,true]) {
+    const f=fixture(1,1);
+    const a=f.join('A',{atk:100}), b=f.join('B');
+    await f.engine.queues.get('normal');
+    if (retreat) await f.engine.leave('B',f.engine.status('B').liveBattleId);
+    f.time(1300);
+    await f.engine.advance('normal');
+    await Promise.all([a,b]);
+    assert.equal(f.state().normalLive.playersAtDefeat,retreat?1:2);
+  }
+});
+await check('inactive legacy NPC timers never take a seat or wake a player-only encounter', async () => {
+  const f=fixture();
+  assert.equal(f.engine.starterNpcs,false);
+  f.state().normalLive={npcs:{bard:{selected:true,hp:120,attackAt:1,recoverAt:0}}};
+  const fight=f.join('A');
+  await f.engine.queues.get('normal');
+  const room=f.engine.zones.get('normal');
+  assert.deepEqual(room.companions,[]);
+  assert.equal(room.npcWakeAt,Infinity);
+  assert.deepEqual(f.engine.actorSnapshot('normal').map(a=>a.actorId),['A']);
+  const id=f.engine.status('A').liveBattleId;
+  await f.engine.leave('A',id);
+  await fight;
+});
 await check('leaving before first strike persists inactivity without damage or kill rewards; retries are idempotent',async()=>{
  const f=fixture(),p=f.join('A');await f.engine.queues.get('normal');const id=f.engine.status('A').liveBattleId,before=kills;
  assert.deepEqual(await f.engine.leave('A',id),{left:true,liveBattleId:id,recoveryUntil:32500,cooldownMs:31500});const result=await p;
@@ -138,19 +304,19 @@ await check('AGI difference 5/6/15/16 preserves first strike and alternate enemy
   }
 });
 await check('death immediately stops that actor; all targets still receive current pulse',async()=>{
-  const f=fixture(3),a=f.join('A',{maxHp:1}),b=f.join('B');await f.engine.queues.get('normal');f.time(1300);await f.engine.advance('normal');f.time(2500);await f.engine.advance('normal');assert.equal((await a).outcome,'lose');assert.ok(f.state().normalLive.actors.B.hp<10000);const damage=f.state().damageMap.A.damage;f.time(3700);await f.engine.advance('normal');assert.equal(f.state().damageMap.A.damage,damage);assert.equal(f.state().normalLive.actors.A.hp,0);f.engine.failRoom(f.engine.zones.get('normal'),Error('end fixture'));await Promise.allSettled([b]);
+  const f=fixture(3),a=f.join('A',{maxHp:1}),b=f.join('B');await f.engine.queues.get('normal');f.time(1300);await f.engine.advance('normal');f.time(f.enemyAt(1));await f.engine.advance('normal');assert.equal(f.state().normalLive.actors.A.hp,0);assert.ok(f.state().normalLive.actors.B.hp<10000);const damage=f.state().damageMap.A.damage;f.time(3700);await f.engine.advance('normal');assert.equal(f.state().damageMap.A.damage,damage);assert.equal(f.state().normalLive.actors.A.hp,0);f.engine.failRoom(f.engine.zones.get('normal'),Error('end fixture'));await Promise.allSettled([a,b]);
 });
 await check('enemy death commits before one settlement; no future attacks or double rewards',async()=>{
   const f=fixture(1,5),before=kills,a=f.join('A',{atk:100}),b=f.join('B');await f.engine.queues.get('normal');assert.equal(kills,before);f.time(1300);await f.engine.advance('normal');assert.equal(f.state().currentHp,0);assert.equal(kills,before+1);const results=await Promise.all([a,b]);assert.ok(results.every(r=>r.outcome==='win'));const packets=f.packets.length;f.time(20000);await f.engine.advance('normal');assert.equal(kills,before+1);assert.equal(f.packets.length,packets);
 });
 await check('continuous combat exceeds 15 attacks and 120 seconds, ends only at enemy HP zero; next battle starts fresh',async()=>{
- const f=fixture(1,400),p=f.join('A');await f.engine.queues.get('normal');let activeAfter15=false,activeAfter120s=false;
+ const f=fixture(1,400),p=f.join('A',{maxHp:13000});await f.engine.queues.get('normal');let activeAfter15=false,activeAfter120s=false;
  for(let i=0;i<400&&!f.engine.zones.get('normal').closed;i++){f.time(1300+i*1200);await f.engine.advance('normal');const actor=f.engine.players.get('A');if(actor?.attacks>15){activeAfter15=true;assert.equal(f.state().normalLive.actors.A.active,true);}if(i>100&&actor)activeAfter120s=true;}
  assert.ok(activeAfter15);assert.ok(activeAfter120s);assert.equal((await p).outcome,'win');assert.equal(f.state().currentHp,0);
  f.respawn(1);const next=f.join('A');await f.engine.queues.get('normal');assert.equal(f.engine.players.get('A').attacks,0);f.time(1000000);await f.engine.advance('normal');f.time(1000001);await f.engine.advance('normal');assert.equal((await next).outcome,'win');
 });
 await check('continuous combat can lose after attack 15 without an automatic timeout',async()=>{
- const f=fixture(),p=f.join('A',{maxHp:700});await f.engine.queues.get('normal');let exceeded=false;
+ const f=fixture(),p=f.join('A',{maxHp:910});await f.engine.queues.get('normal');let exceeded=false;
  const step=calculateBattleTickMs(1)/2;
  for(let i=0;i<400&&!f.engine.zones.get('normal').closed;i++){f.time(1300+i*step);await f.engine.advance('normal');if(f.engine.players.get('A')?.attacks>15)exceeded=true;}
  assert.ok(exceeded);assert.equal((await p).outcome,'lose');assert.equal(f.state().normalLive.actors.A.hp,0);assert.ok(f.state().currentHp>0);
@@ -165,7 +331,7 @@ await check('idle aura ignored; late provider joins immediately; death stops aur
  f.time(1400);await f.engine.advance('normal');const boosted=f.state().damageMap.A.damage-base;
  assert.ok(boosted>base);assert.ok(f.state().damageMap.H.assist>0,'actual support is credited before final settlement');
  const credit=f.state().damageMap.H.assist;
- f.time(2500);await f.engine.advance('normal');assert.equal((await h).outcome,'lose');
+ f.time(2500);await f.engine.advance('normal');assert.equal(f.state().normalLive.actors.H.hp,0);
  assert.equal(f.engine.partyEffects(f.engine.zones.get('normal'),f.engine.players.get('A'),f.state()).length,0);
  const before=f.state().damageMap.A.damage;f.engine.players.get('A').attackAt=2600;
  f.time(2600);await f.engine.advance('normal');assert.equal(f.state().damageMap.A.damage-before,base);
@@ -180,7 +346,7 @@ await check('maximum-HP aura arrives and ends with provider; changing it preserv
  const h=f.join('H',{maxHp:1},{partyEffects:[{key:'party_max_hp_up',sourceDiscordId:'H',isSelfAura:true,params:{value:20}}]});h.catch(()=>{});await f.engine.queues.get('normal');
  f.engine.players.get('H').attackAt=100000;f.engine.players.get('A').attackAt=1400;f.time(1400);await f.engine.advance('normal');
  assert.equal(f.state().normalLive.actors.A.maxHp,12000);
- f.time(2500);await f.engine.advance('normal');await h;const pct=f.engine.players.get('A').hp/12000;
+ f.time(2500);await f.engine.advance('normal');assert.equal(f.state().normalLive.actors.H.hp,0);const pct=f.engine.players.get('A').hp/12000;
  f.engine.players.get('A').attackAt=2600;f.time(2600);await f.engine.advance('normal');assert.equal(f.state().normalLive.actors.A.maxHp,10000);
  assert.ok(Math.abs(f.engine.players.get('A').hp/10000-pct)<0.00011);
  f.engine.failRoom(f.engine.zones.get('normal'),Error('end'));await Promise.allSettled([a]);

@@ -23,21 +23,27 @@ const client=new MongoClient(process.env.MONGODB_URI),nativeRandom=Math.random;
  await check('all seven chests reach every available combat drop, including old chestDrops exclusions',async()=>{
   mongo.getMongoDb=async()=>({collection:name=>{assert.equal(name,'monsters');return {findOne:async q=>monsters.get(q.id)};}});
   for(const chest of source.chests){const mon=monsters.get(chest.effect.monsterId);assert.ok(mon);const pool=(await buildMonsterDropPool(memoryShop,mon)).filter(d=>Number(d.chance)>0&&items.has(d.itemId)&&!isUnavailableEquipment(d.itemId)&&!isUnavailableEquipment(items.get(d.itemId)));
-   let offset=0;const total=pool.reduce((s,d)=>s+Number(d.chance),0);assert.ok(total>0);
-   for(const d of pool){for(const w of [offset+1e-8,offset+Number(d.chance)/2,offset+Number(d.chance)-1e-8]){let first=true;Math.random=()=>{if(first){first=false;return w/total;}return .5;};assert.equal((await memoryShop._rollWorldBossChest(mon.id)).entry.itemId,d.itemId);}offset+=Number(d.chance);}
-   report.pools.push({chestId:chest.id,boss:mon.name,count:pool.length,totalWeight:total,rows:pool.map(d=>({id:d.itemId,name:items.get(d.itemId).name,pct:Number(d.chance)/total*100}))});if(mon.id==='event-northwind-hutao')hutaoPool=pool;
+   const cardWeight=pool.filter(d=>require('../src/services/battle/battleRewardRules').isMonsterCardItem(items.get(d.itemId))).reduce((s,d)=>s+Number(d.chance),0);
+   const nonCardWeight=pool.reduce((s,d)=>s+Number(d.chance),0)-cardWeight;
+   assert.ok(nonCardWeight>0);
+   const cardScale=cardWeight?Math.min(1,nonCardWeight/(99*cardWeight)):1;
+   const weighted=pool.map(d=>({...d,chance:Number(d.chance)*(require('../src/services/battle/battleRewardRules').isMonsterCardItem(items.get(d.itemId))?cardScale:1)}));
+   let offset=0;const total=weighted.reduce((s,d)=>s+Number(d.chance),0);assert.ok(total>0);
+   assert.ok(cardWeight*cardScale/total<=.01+1e-12);
+   for(const d of weighted){for(const w of [offset+1e-8,offset+Number(d.chance)/2,offset+Number(d.chance)-1e-8]){let first=true;Math.random=()=>{if(first){first=false;return w/total;}return .5;};assert.equal((await memoryShop._rollWorldBossChest(mon.id)).entry.itemId,d.itemId);}offset+=Number(d.chance);}
+   report.pools.push({chestId:chest.id,boss:mon.name,count:pool.length,totalWeight:total,rows:weighted.map(d=>({id:d.itemId,name:items.get(d.itemId).name,pct:Number(d.chance)/total*100}))});if(mon.id==='event-northwind-hutao')hutaoPool=pool;
   }
  });
- await check('Hutao 100000 seeded actual draws match full 22-item pool',async()=>{
-  assert.equal(hutaoPool.length,22);assert.equal(hutaoPool.reduce((n,d)=>n+d.chance,0),100);
+ await check('Hutao 100000 seeded actual draws match current full pool',async()=>{
+  assert.ok(hutaoPool.length>=22);const poolTotal=hutaoPool.reduce((n,d)=>n+Number(d.chance),0);
   let seed=20261008;Math.random=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};const counts={},n=100000;
   for(let i=0;i<n;i++){const r=await memoryShop._rollWorldBossChest('event-northwind-hutao');counts[r.entry.itemId]=(counts[r.entry.itemId]||0)+1;}
-  for(const d of hutaoPool){const p=d.chance/100;assert.ok(Math.abs((counts[d.itemId]-n*p)/Math.sqrt(n*p*(1-p)))<6);}
+  for(const d of hutaoPool){const p=d.chance/poolTotal;assert.ok(Math.abs((counts[d.itemId]-n*p)/Math.sqrt(n*p*(1-p)))<6);}
   report.simulation={seed:20261008,draws:n,counts};
  });
  await check('live drop table updates take effect; missing/disabled/zero-chance items never win; empty pool rejects',async()=>{
   const mon=monsters.get('event-northwind-hutao'),before=mon.drops,oldCard=mon.equipment;
-  try{mon.equipment={};mon.drops=[{itemId:'gem-s-tier',chance:1},{itemId:'missing',chance:999},{itemId:'hutao-wind-bow',chance:0}];Math.random=()=>.5;assert.equal((await memoryShop._rollWorldBossChest(mon.id)).entry.itemId,'gem-s-tier');mon.drops=[];assert.equal(await memoryShop._rollWorldBossChest(mon.id),null);}finally{mon.drops=before;mon.equipment=oldCard;}
+  try{mon.equipment={};mon.drops=[{itemId:'gem-s-tier',chance:1,maxQuantity:3},{itemId:'missing',chance:999},{itemId:'hutao-wind-bow',chance:0}];Math.random=()=>.5;const stone=await memoryShop._rollWorldBossChest(mon.id);assert.equal(stone.entry.itemId,'gem-s-tier');assert.equal(stone.entry.stackCount,2);mon.drops=[];assert.equal(await memoryShop._rollWorldBossChest(mon.id),null);}finally{mon.drops=before;mon.equipment=oldCard;}
  });
  mongo.getMongoDb=async()=>db;Math.random=nativeRandom;
  const {createGameProgress}=require('../src/domain/progress/createGameProgress');

@@ -39,8 +39,8 @@ function check(name, fn) {
 }
 check("boss confirmed hit adds four actual 45% ATK hits after its attack", () => {
   const r = run(), base = run({ bossCard: false });
-  assert.deepEqual(hits(r), [90, 90, 90, 90]);
-  assert.equal(r.damageTaken - base.damageTaken, 360);
+  assert.deepEqual(hits(r), [117, 117, 117, 117]);
+  assert.equal(r.damageTaken - base.damageTaken, 468);
   assert.equal(player.maxHp - r.finalPlayerHp, r.damageTaken);
   assert(lines(r).indexOf("💥") < lines(r).indexOf("發動【東南西北】"));
   assert(!(r.playerActiveEffects || []).some(e => e.key === "proc_chain_hit"));
@@ -67,9 +67,9 @@ check("silence, stun, freeze, AGI suppression and external turns prevent casts",
 });
 check("defense, reduction, shields and invulnerability affect actual chain HP loss", () => {
   const defended = run({ stats: { def: 50 } });
-  assert(hits(defended).every(v => v < 90));
+  assert(hits(defended).every(v => v < 117));
   const reduction = { key: "physical_damage_reduction", appliedAt: 0, params: { value: 50, duration: { mode: "turns", value: 3 } } };
-  assert.deepEqual(hits(run({ options: { playerActiveEffects: [reduction] } })), [45, 45, 45, 45]);
+  assert.deepEqual(hits(run({ options: { playerActiveEffects: [reduction] } })), [59, 59, 59, 59]);
   for (const effect of [{ key: "shield", params: { amount: 10000 } }, { key: "invincible_short", params: {} }]) {
     const r = run({ options: { playerActiveEffects: [{ ...effect, appliedAt: 0 }] } });
     assert.equal(r.damageTaken, 0); assert.equal(r.finalPlayerHp, player.maxHp);

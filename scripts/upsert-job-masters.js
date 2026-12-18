@@ -6,7 +6,7 @@
  *   徽章練滿 Lv20 → 全服廣播 → 該職業的轉職劇情開放 →
  *   師傅現身 → 對話 → 劇情中的 choice ＝二轉分支 → 師傅戰 → transfer 節點遞交。
  *
- * 立繪：先留佔位路徑，圖由使用者自己補（放到 otonashikoi.org/npc-art/masters/<id>.png 即可）。
+ * 立繪與師傅試煉共用已發布的角色美術。
  *
  * 用法：
  *   node scripts/upsert-job-masters.js            # 試跑
@@ -17,7 +17,7 @@ require("dotenv").config();
 const { getMongoDb } = require("../src/adapters/mongo/createMongoClient");
 
 const APPLY = process.argv.includes("--apply");
-const ART = "https://otonashikoi.org/npc-art/masters";
+const art = require("./lib/story-npc-art.json");
 
 const MASTERS = [
   { key: "swordsman", name: "白鷺", title: "劍之師", desc: "劍士的師傅。話少，出手更少——因為她只出一次。" },
@@ -44,7 +44,8 @@ const MASTERS = [
     const doc = {
       id,
       name: `${m.name}（${m.title}）`,
-      portraitUrl: `${ART}/${m.key}.png`,
+      portraitUrl: art[id].portrait,
+      portraitThumbnailUrl: art[id].thumb,
       description: m.desc,
       expressions: [],
       updatedAt: new Date().toISOString(),
@@ -58,6 +59,5 @@ const MASTERS = [
     }
   }
   console.log(`\n新增 ${created} 位、更新 ${updated} 位。${APPLY ? "✅ 已寫入" : "（試跑，加 --apply 才生效）"}`);
-  console.log(`立繪請放到 ${ART}/<職業key>.png（圖由使用者自備）`);
   process.exit(0);
 })().catch((e) => { console.error("失敗：", e.message); process.exit(1); });

@@ -19,7 +19,7 @@ function fixture(zone='normal',atk=1){
  const monster={id:'fixture-enemy',seq:1,name:'連續參戰邊界怪',zone,level:ZONES[zone]?.level||30,calc:{maxHp:100000,atk,agi:1,hit:100,dodge:0,crit:0,def:0,flatDef:0,dmgMin:1,dmgMax:1}};
  monster.drops=monsters.filter(m=>m.zone===zone).flatMap(m=>m.drops||[]);
  const sc={itemService:{listItems:async()=>items},monsterService:{getState:async()=>structuredClone(state),listMonsters:async()=>[monster],saveStateIfActiveMonster:async(next,z,seq,hp)=>{if(fail||state.currentHp!==hp)return false;state=structuredClone(next);return true;}}};
- const scene=new ZoneCombatScene({now:()=>now,emit:()=>{}}),engine=new NormalLiveCombat({now:()=>now,scene,auto:false,emit:()=>{}}),pending=[];
+ const scene=new ZoneCombatScene({now:()=>now,emit:()=>{}}),engine=new NormalLiveCombat({starterNpcs:true,now:()=>now,scene,auto:false,emit:()=>{}}),pending=[];
  const join=id=>{const p=engine.join({sc,zone,monster,actorId:id,actorName:id,stats:{maxHp:100000,atk:10,agi:1,hit:100,dodge:0,crit:0,def:0,flatDef:0,dmgMin:1,dmgMax:1},monsterStats:monster.calc,options:{playerName:id,playerLevel:monster.level,equipped:{},inventory:[]}});p.catch(()=>{});pending.push(p);return p;};
  return {zone,sc,engine,scene,monster,join,state:()=>state,time:t=>{now=t;},set:s=>{state=s;},fail:()=>{fail=true;},stop:async()=>{const r=engine.zones.get(zone);if(r&&!r.closed)engine.failRoom(r,Error('fixture complete'));await Promise.allSettled(pending);}};
 }
@@ -59,7 +59,7 @@ async function check(name,work){try{await work();checks.push({name,ok:true});con
  await check('next encounter and runtime recreation preserve NPC residual HP, recovery, and pending attack cadence',async()=>{
   const f=fixture();await ensureStarterRoom(f.engine,f.sc,f.zone);const state=f.state();state.normalLive.npcs.archer.hp=123;state.normalLive.npcs.bard.hp=0;state.normalLive.npcs.bard.recoverAt=40000;state.normalLive.npcs.bard.selected=false;state.killCount={previous:1};f.set(state);f.engine.close(f.engine.zones.get(f.zone));
   await ensureStarterRoom(f.engine,f.sc,f.zone);assert.equal(f.state().normalLive.npcs.archer.hp,123);assert.equal(f.state().normalLive.npcs.bard.hp,0);assert.equal(f.state().normalLive.npcs.bard.recoverAt,40000);assert.equal(f.state().normalLive.npcs.archer.damage,0);assert.equal(f.state().normalLive.encounterKey,'normal:1:1');assert.equal(f.engine.actorSnapshot(f.zone).find(n=>n.role==='support').recoverAt,40000);
-  const restarted=new NormalLiveCombat({now:()=>1000,scene:new ZoneCombatScene({now:()=>1000,emit:()=>{}}),auto:false,emit:()=>{}});await ensureStarterRoom(restarted,f.sc,f.zone);assert.equal(f.state().normalLive.npcs.archer.hp,123);assert.equal(f.state().normalLive.npcs.bard.recoverAt,40000);restarted.close(restarted.zones.get(f.zone));await f.stop();
+  const restarted=new NormalLiveCombat({starterNpcs:true,now:()=>1000,scene:new ZoneCombatScene({now:()=>1000,emit:()=>{}}),auto:false,emit:()=>{}});await ensureStarterRoom(restarted,f.sc,f.zone);assert.equal(f.state().normalLive.npcs.archer.hp,123);assert.equal(f.state().normalLive.npcs.bard.recoverAt,40000);restarted.close(restarted.zones.get(f.zone));await f.stop();
  });
  await check('NPC admission CAS failure publishes no room, actor, damage, or resource state',async()=>{
   const f=fixture();const before=f.state();f.fail();await ensureStarterRoom(f.engine,f.sc,f.zone);assert.deepEqual(f.state(),before);assert.equal(f.engine.zones.size,0);assert.equal(f.engine.actorSnapshot(f.zone).length,0);
@@ -74,7 +74,7 @@ async function check(name,work){try{await work();checks.push({name,ok:true});con
   await db.collection('items').insertMany(items);
   const monster=await sc.monsterService.createMonster({name:'NPC連戰驗收怪',zone:'beginner',maxHp:20,atk:1,agi:1,level:2,expReward:100,goldReward:50,drops:monsters.filter(m=>m.zone==='beginner').flatMap(m=>m.drops||[]),enabled:true});
   const first={activeMonsterSeq:monster.seq,currentHp:20,coopMaxHp:20,killCount:{},damageMap:{},participants:[]};await sc.monsterRepository.saveState(first,'beginner');
-  const engine=new NormalLiveCombat({auto:false,emit:()=>{}});await ensureStarterRoom(engine,sc,'beginner');let state=await sc.monsterService.getState('beginner');state.normalLive.npcs.swordsman.hp=160;await sc.monsterRepository.saveState(state,'beginner');
+  const engine=new NormalLiveCombat({starterNpcs:true,auto:false,emit:()=>{}});await ensureStarterRoom(engine,sc,'beginner');let state=await sc.monsterService.getState('beginner');state.normalLive.npcs.swordsman.hp=160;await sc.monsterRepository.saveState(state,'beginner');
   const finish=require('../src/services/battle/finishMonsterKill'),realFinish=finish.finishMonsterKill;let crash=true;
   finish.finishMonsterKill=async context=>{if(crash){crash=false;throw Error('injected NPC transition interruption');}return realFinish(context);};
   let firstHitHp;try{await new Promise(r=>setTimeout(r,320));await assert.rejects(engine.advance('beginner'),/injected NPC transition interruption/);firstHitHp=(await sc.monsterService.getState('beginner')).normalLive.npcs.swordsman.hp;await require('../src/services/realtime/normalLiveRecovery').recoverPendingLiveRewards(sc,'beginner');}finally{finish.finishMonsterKill=realFinish;}

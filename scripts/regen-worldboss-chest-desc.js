@@ -4,8 +4,10 @@
 require("dotenv").config({quiet:true});
 const fs=require('fs'),path=require('path'),assert=require('assert/strict');
 const {MongoClient}=require('mongodb'),{serialize,deserialize}=require('bson');
-const {buildMonsterDropPool}=require('../src/services/battle/battleRewardRules');
-const {isUnavailableEquipment}=require('../src/shared/equipmentAvailability');
+const {buildWorldBossChestPool}=require('../src/services/battle/worldBossChestWeights');
+const {byItem}=require('../src/shared/bossCompanionWeapons');
+const {isMonsterCardItem}=require('../src/services/battle/battleRewardRules');
+const {isStackMergeable}=require('../src/shared/inventoryStacking');
 const output=process.argv.find(a=>a.startsWith('--output='))?.slice(9);
 const apply=process.argv.includes('--apply');
 (async()=>{
@@ -19,10 +21,11 @@ const apply=process.argv.includes('--apply');
   const sc={itemRepository:{findById:async id=>items.get(id)}};const plans=[];
   for(const chest of chests){
    const monster=await db.collection('monsters').findOne({id:chest.effect.monsterId});assert.ok(monster,'missing boss '+chest.id);
-   const drops=(await buildMonsterDropPool(sc,monster)).filter(d=>d?.itemId&&Number(d.chance)>0&&!isUnavailableEquipment(d.itemId)&&items.has(d.itemId)&&!isUnavailableEquipment(items.get(d.itemId)));
+   const drops=await buildWorldBossChestPool(sc,monster);
    const total=drops.reduce((n,d)=>n+Number(d.chance),0);assert.ok(total>0,'empty chest '+chest.id);
-   const rows=drops.map(d=>({id:d.itemId,name:items.get(d.itemId).name,pct:Number(d.chance)/total*100}));
-   const description=[`【世界王寶箱・機率公開】依${monster.name}現行全部可掉落道具權重，隨機獲得1項：`,...rows.map(r=>`${r.name} ${Number(r.pct.toFixed(4))}%`),'機率顯示經四捨五入；無保底。獎池隨該世界王現行掉落表更新。'].join('\n');
+   const rows=drops.map(d=>({id:d.itemId,name:(byItem.has(d.itemId)?items.get(d.itemId).tier+' 階・':'')+items.get(d.itemId).name+(d.maxQuantity>1&&isStackMergeable(d.itemId)?'（1～3顆）':''),pct:Number(d.chance)/total*100}));
+   const cardLimit=drops.some(d=>isMonsterCardItem(items.get(d.itemId)))?'王卡機率合計最高1%；':'';
+   const description=[`【世界王寶箱・機率公開】依${monster.name}寶箱內各品項權重，隨機獲得1項：`,...rows.map(r=>`${r.name} ${Number(r.pct.toFixed(4))}%`),cardLimit+'機率顯示經四捨五入；無保底。'+(rows.some(r=>byItem.has(r.id))?'含該世界王戰利品與 D 至 S 階夥伴專武。':'')].join('\n');
    plans.push({id:chest.id,boss:monster.name,description,rows});
   }
   const tag=Date.now(),backup=Buffer.concat(chests.map(c=>serialize(c))),backupPath=path.join(dir,`chests-${tag}.bson`);

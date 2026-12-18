@@ -21,6 +21,21 @@ const cloud = { origin: "https://otonashi-game-media.otonashikoi1228.workers.dev
   assert.deepEqual(applyCloudManifest([encoded], imageCloud).assets, [encoded], "already mapped static assets retain their original source revision");
   assert.deepEqual(applyCloudManifest([{ ...encoded, sourceRevision: "c".repeat(64) }], imageCloud).unavailable, [png.url]);
   assert.deepEqual(applyCloudManifest([{ ...asset, revision: "c".repeat(64) }], cloud).unavailable, [asset.url]);
+  const upload = { url: "https://res.cloudinary.com/game/image/upload/v123/monsters/spider.png", kind: "image",
+    source: "catalog", integrity: false, bytes: 0, revision: "c".repeat(64) };
+  const published = { ...imageCloud, assets: [{ ...imageCloud.assets[0], url: upload.url }] };
+  const restored = applyCloudManifest([upload], published).assets[0];
+  assert.equal(restored.sourceRevision, originalRevision);
+  assert.equal(restored.revision, revision);
+  assert.equal(restored.integrity, true);
+  assert.deepEqual(applyCloudManifest([restored], published).assets, [restored]);
+  for (const url of [upload.url.replace("v123", "v124"), upload.url.replace("spider", "dragon")]) {
+    assert.deepEqual(applyCloudManifest([{ ...upload, url }], published).unavailable, [url]);
+  }
+  const mutableUrl = upload.url.replace("/v123/", "/");
+  const mutableCloud = { ...published, assets: [{ ...published.assets[0], url: mutableUrl }] };
+  assert.deepEqual(applyCloudManifest([{ ...upload, url: mutableUrl }], mutableCloud).unavailable, [mutableUrl]);
+  assert.deepEqual(applyCloudManifest([{ ...upload, integrity: true }], published).unavailable, [upload.url]);
   assert.equal(applyCloudManifest([], cloud).assets.length, 0, "release map cannot reintroduce excluded collection URLs");
   assert.throws(() => applyCloudManifest([asset], { ...cloud, origin: "https://evil.test" }));
   assert.throws(() => applyCloudManifest([asset], { ...cloud, excludedCollections: false }));

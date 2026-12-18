@@ -1,0 +1,97 @@
+"use strict";
+const assert = require("node:assert/strict");
+const rules = require("../src/shared/seasonPotions");
+const { beforeEntry } = require("../src/services/realtime/potionPreparation");
+const { choose } = require("../src/services/realtime/autoBattlePotions");
+const live = require("../src/services/realtime/liveBattlePotions");
+const rewards = require("../src/shared/livingMonsterRewards");
+
+async function verify() {
+  assert.equal(rules.settings({}).autoBuy, false);
+  assert.equal(rules.starterCount({seasonKey:"spring", starterPotionSeason:"fall", starterPotionsLeft:0}), 5);
+  const dbLayer = require("../src/adapters/mongo/createMongoClient");
+  const db = await dbLayer.getMongoDb();
+  assert.equal(new URL(process.env.MONGODB_URI).hostname, "127.0.0.1");
+  assert.match(db.databaseName, /^potion_stage/);
+  const sc = require("../src/services/createServiceContext").createServiceContext();
+  const id = "potion-check-" + Date.now(), prefs = rules.settings({});
+  await sc.playerService.ensurePlayer(id,id);
+  const get = () => sc.progressRepository.findByPlayerId(id);
+  let p = await get();
+  assert.equal(rules.starterCount(p),5);
+  assert.equal(live.validate(rules.plan(p),rules.supplies(p))[0].uuid,rules.STARTER);
+  const engine = { players:new Map(),now:Date.now };
+  const plan = {[rules.SMALL]:5};
+  await live.configure(sc,id,plan,engine,prefs);
+  await sc.progressRepository.updateFields(id,{starterPotionSeason:p.seasonKey,starterPotionsLeft:2});
+  const wallet = db.collection("wallets"), balance = async () => (await wallet.findOne({playerId:id})).gold;
+  await wallet.updateOne({playerId:id},{$set:{gold:120}},{upsert:true});
+  await beforeEntry(sc,id,"off",await get()); assert.equal(await balance(),120);
+  await live.configure(sc,id,plan,engine,{...prefs,autoBuy:true});
+  await wallet.updateOne({playerId:id},{$set:{gold:119}});
+  await beforeEntry(sc,id,"short",await get());assert.equal(await balance(),119);
+  await wallet.updateOne({playerId:id},{$set:{gold:120}});
+  await Promise.all([1,2].map(() => require("../src/adapters/mongo/requestCache").runWithCache(async()=>{
+    const next = await beforeEntry(sc,id,id+"-battle",await get());
+    assert.equal(live.items(next).find(i=>i.itemId===rules.SMALL).count,5);
+  })));
+  assert.equal(await balance(),0);
+  p = await get(); const pouch = live.validate(plan,rules.supplies(p));
+  let state = {currentHp:100,normalLive:{actors:{
+    [id]:{id:"battle01",active:true,hp:50,maxHp:100,potionPouch:pouch,potionSettings:prefs},
+    ally:{id:"ally1",active:false,hp:0,maxHp:100}
+  }}};
+  const room = {seq:1,zone:"beginner",members:new Map([[id,{actorId:id,id:"battle01"}],["ally",{actorId:"ally",id:"ally1"}]]),
+    sc:{...sc,monsterService:{getState:async()=>structuredClone(state),saveStateIfActiveMonster:async value=>{state=structuredClone(value);return true;}}}};
+  const chosen = choose(state,room,id,Date.now()); assert.equal(chosen.targetId,id);
+  const request={...chosen,battleId:"battle01",operationId:"heal-used-1"};
+  await live.use(engine,room,id,request);await live.use(engine,room,id,request);
+  assert.equal(rules.starterCount(await get()),1);assert.equal(state.normalLive.actors[id].hp,100);
+  assert.equal(choose(state,room,id,Date.now()),null);
+  const inputs=require("./configure-season-potions").recipes.flatMap(r=>r[4]);
+  await sc.progressRepository.updateFields(id,{inventory:[...new Set(inputs)].map(itemId=>({itemId,uuid:crypto.randomUUID(),itemType:"material",stackCount:6}))});
+  await wallet.updateOne({playerId:id},{$set:{gold:1000}});
+  for(const [,key] of require("./configure-season-potions").recipes) await sc.craftingService.craft(id,"brew-"+key,1,"test-brew-"+key);
+  p = await get(); assert.equal(await balance(),670);
+  const actor = state.normalLive.actors[id];
+  actor.potionPouch=live.validate({[rules.REVIVE]:1},p.inventory);actor.potionUseUntil=0;
+  actor.potionSettings={...prefs,autoRevive:true};
+  const revive=choose(state,room,id,Date.now());assert.equal(revive.targetId,"ally");
+  await live.use(engine,room,id,{...revive,battleId:"battle01",operationId:"revive-01"});
+  assert.equal(state.normalLive.actors.ally.hp,30);
+  await assert.rejects(live.use(engine,room,id,{...revive,battleId:"battle01",operationId:"revive-02"}),/尚未倒地/);
+  assert.equal((await get()).inventory.some(e=>e.itemId===rules.REVIVE),false);
+  await sc.progressRepository.updateFields(id,{starterPotionSeason:p.seasonKey,starterPotionsLeft:2,combatPotionPlan:{[rules.SMALL]:2},combatPotionSettings:prefs});
+  const stale = await get();
+  const stats={atk:1,maxHp:225,agi:1,hit:100,crit:0,dodge:0,flatDef:0,def:0,dmgMin:1,dmgMax:1};
+  const oldBoss = await require("../src/services/battle/turnBattlePotions").fight(sc,id,"elite",stale,stats,{...stats,maxHp:100000},"測試王",100000,4,{startPlayerHp:20,equipped:{},inventory:[]});
+  assert.equal(oldBoss.roundLogs.filter(line=>line.includes("🧪")).length,1);
+  assert.equal(rules.starterCount(await get()),1);
+  await sc.progressRepository.save(stale);
+  assert.equal(rules.starterCount(await get()),1,"unrelated late saves cannot restore spent gifts");
+  const buyer = id + "-buyer";
+  await sc.playerService.ensurePlayer(buyer,buyer);
+  await wallet.updateOne({playerId:buyer},{$set:{gold:120}},{upsert:true});
+  const large = (await get()).inventory.find(i=>i.itemId===rules.LARGE);
+  const listing = await sc.auctionService.listItem({sellerId:id,itemUuid:large.uuid,currency:"gold",price:100,hours:1,quantity:2});
+  await sc.auctionService.buyItem(buyer,listing.id);
+  const bought = await sc.progressRepository.findByPlayerId(buyer);
+  assert.equal(bought.inventory.find(i=>i.itemId===rules.LARGE).stackCount,2);
+  assert.equal((await wallet.findOne({playerId:buyer})).gold,20);
+  const small = await db.collection("shopItems").findOne({itemLibraryId:rules.SMALL});
+  await sc.shopService.purchase(id,id,small.id,[],1);
+  assert.equal(await balance(),720);
+  const med = await db.collection("shopItems").findOne({itemLibraryId:rules.MEDIUM});
+  assert.equal(med.enabled,false);
+  const m={zone:"beginner",seq:1}, s={encounterCount:3,encounterMonsterSeq:1,currentHp:200,damageMap:{p:{damage:12},q:{damage:15}},normalLive:{actors:{p:{hp:0},q:{hp:1}}}};
+  rewards.recordDefeatedUnits(s,m,m.zone,300,300);
+  s.normalLive.actors.p.hp=1;s.currentHp=100;rewards.recordDefeatedUnits(s,m,m.zone,200,300);
+  s.normalLive.actors.q.hp=0;s.currentHp=0;rewards.recordDefeatedUnits(s,m,m.zone,100,300);
+  assert.equal(rewards.eligibleUnits(s,m,m.zone,"p"),2);assert.equal(rewards.eligibleUnits(s,m,m.zone,"q"),2);
+  assert.equal(rewards.eligibleUnits(s,{...m,isBoss:true},"metal_throne","q"),1);
+  const pool=await require("../src/services/battle/battleRewardRules").buildMonsterDropPool(sc,{drops:[{itemId:rules.LARGE,chance:100},{itemId:"material",chance:50}]});
+  assert.deepEqual(pool,[{itemId:"material",chance:50}]);
+  console.log("PASS season gift, default preferences, exact and insufficient funds, duplicate entry, auto heal and rescue, 5 craft recipes, per-monster eligibility and boss exception");
+}
+if (!/^mongodb:\/\/127\.0\.0\.1[:/]/.test(process.env.MONGODB_URI||"") || !/^potion_stage/.test(process.env.MONGODB_DB_NAME||"")) throw Error("isolated potion_stage database required");
+verify().then(()=>process.exit(0),e=>{console.error(e.stack);process.exit(1);});

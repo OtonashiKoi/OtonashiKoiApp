@@ -6,6 +6,7 @@ const { MongoMemoryServer } = require("mongodb-memory-server");
 const { MongoClient, BSON } = require("mongodb");
 
 async function main() {
+  const seasonKey = "isolated-pass";
   const snapshot = process.argv.find(x => x.startsWith("--items-snapshot="))?.slice(17);
   if (!snapshot) throw new Error("Provide --items-snapshot=/absolute/path/items.bson");
   const server = await MongoMemoryServer.create();
@@ -13,7 +14,7 @@ async function main() {
   const db = client.db("pass_real_repository_test");
   require("../src/adapters/mongo/createMongoClient").getMongoDb = async () => db;
   try {
-    await require("../src/services/access/seasonStateStore").activate("isolated-pass");
+    await require("../src/services/access/seasonStateStore").activate(seasonKey);
     await require("../src/services/access/maintenanceStore").setState({ enabled: false, strict: false, openAt: null, activateAt: null });
     const progress = require("../src/adapters/mongo/createMongoRepositories").createMongoRepositories().progressRepository;
     const currency = require("../src/adapters/mongo/standaloneCurrencySettlement").createStandaloneCurrencySettlement({ getDb: async () => db });
@@ -28,10 +29,10 @@ async function main() {
       delete doc._id; docs.push(doc); offset += size;
     }
     await db.collection("items").insertMany(docs);
-    await db.collection("serverEventConfig").insertOne({ _id: "default", passSeasonKey: "isolated-pass" });
+    await db.collection("serverEventConfig").insertOne({ _id: "default", passSeasonKey: seasonKey });
     const fresh = async id => {
-      const result = await db.collection("progress").insertOne({ playerId: id, seasonKey: "isolated-pass", level: 1, inventory: [], equipment: {}, updatedAt: new Date().toISOString(), accountWorldBossClears: { default: true } });
-      await db.collection("wallets").insertOne({ playerId: id, seasonKey: "isolated-pass", gold: 100000, diamond: 10 });
+      const result = await db.collection("progress").insertOne({ playerId: id, seasonKey, level: 1, inventory: [], equipment: {}, updatedAt: new Date().toISOString(), accountWorldBossClears: { default: true } });
+      await db.collection("wallets").insertOne({ playerId: id, seasonKey, gold: 100000, diamond: 10 });
       return result.insertedId;
     };
     const countItem = (p, id) => p.inventory.filter(x => x.itemId === id).reduce((n, x) => n + (x.stackCount || x.quantity || 1), 0);
@@ -47,14 +48,14 @@ async function main() {
       }
       assert(seed, "snapshot contains cloned embedded Mongo IDs");
       const liveId = seed._id;
-      seed.playerId = "deep-receipt"; seed.seasonKey = "isolated-pass"; seed.passRewardReceipts = [];
+      seed.playerId = "deep-receipt"; seed.seasonKey = seasonKey; seed.passRewardReceipts = [];
       await db.collection("progress").insertOne(seed);
-      await db.collection("wallets").insertOne({ playerId: seed.playerId, seasonKey: "isolated-pass", gold: 100000, diamond: 10 });
+      await db.collection("wallets").insertOne({ playerId: seed.playerId, seasonKey, gold: 100000, diamond: 10 });
       await pass.adminAddPoints(seed.playerId, 250, { set: true });
       // The failed claim may already have committed currency before bag storage.
       await currency.grantCurrencyAtomic({ playerId: seed.playerId, currencyType: "gold", amount: 1650,
-        source: "pass:reward", sourceRef: `pass:isolated-pass:${seed.playerId}:free:1:gold`, operator: "pass:claim" });
-      await pass.claim(seed.playerId, "Test", 1, "free");
+        source: "pass:reward", sourceRef: `pass:${seasonKey}:${seed.playerId}:free:1:gold`, operator: "pass:claim" });
+      await pass.claim(seed.playerId, "Test", 1, "free", seasonKey);
       const stored = await db.collection("progress").findOne({ playerId: seed.playerId });
       assert.deepEqual(stored._id, liveId);
       assert.equal(stored.normalLiveDropReceipts.length, seed.normalLiveDropReceipts.length);
@@ -70,14 +71,14 @@ async function main() {
     const id = await fresh("first-reward");
     await pass.adminAddPoints("first-reward", 249, { set: true });
     assert.equal((await pass.getState("first-reward")).level, 0);
-    await assert.rejects(() => pass.claim("first-reward", "Test", 1, "free"), /通行證等級不足/);
+    await assert.rejects(() => pass.claim("first-reward", "Test", 1, "free", seasonKey), /通行證等級不足/);
     await pass.adminAddPoints("first-reward", 1);
     assert.equal((await pass.getState("first-reward")).level, 1);
     assert.equal((await pass.getState("first-reward")).pointsPerLevel, 250);
     assert.equal((await pass.getState("first-reward")).unlocked, false);
-    await assert.rejects(() => pass.claim("first-reward", "Test", 1, "paid"), /付費軌需先/);
+    await assert.rejects(() => pass.claim("first-reward", "Test", 1, "paid", seasonKey), /付費軌需先/);
     assert.equal((await wallet("first-reward")).diamond, 10, "locked premium claim cannot spend diamonds");
-    const claims = await Promise.allSettled(Array.from({ length: 10 }, () => pass.claim("first-reward", "Test", 1, "free")));
+    const claims = await Promise.allSettled(Array.from({ length: 10 }, () => pass.claim("first-reward", "Test", 1, "free", seasonKey)));
     assert.equal(claims.filter(x => x.status === "fulfilled").length, 1);
     const first = await progress.findByPlayerId("first-reward");
     assert(first._id.equals(id), "claim preserves Mongo identity");
@@ -92,8 +93,8 @@ async function main() {
     assert.equal((await pass.getState("all-rewards")).level, 29);
     await pass.adminAddPoints("all-rewards", 1);
     assert.equal((await pass.getState("all-rewards")).level, 30);
-    await pass.unlock("all-rewards", "Test");
-    for (let level = 1; level <= 30; level++) for (const track of ["free", "paid"]) await pass.claim("all-rewards", "Test", level, track);
+    await pass.unlock("all-rewards", "Test", seasonKey);
+    for (let level = 1; level <= 30; level++) for (const track of ["free", "paid"]) await pass.claim("all-rewards", "Test", level, track, seasonKey);
     assert.equal((await wallet("all-rewards")).gold, 100000 + 114750 + 229500);
     assert.equal((await wallet("all-rewards")).diamond, 8);
     const full = await progress.findByPlayerId("all-rewards");
@@ -112,11 +113,11 @@ async function main() {
       if (failOnce) { failOnce = false; throw new Error("injected-backpack-failure"); }
       return original(...args);
     };
-    await assert.rejects(() => pass.claim("retry", "Test", 1, "free"), /injected-backpack-failure/);
+    await assert.rejects(() => pass.claim("retry", "Test", 1, "free", seasonKey), /injected-backpack-failure/);
     assert.equal((await wallet("retry")).gold, 101650);
     assert.deepEqual((await pass.getState("retry")).claimedFree, []);
     progress.saveIfUnchanged = original;
-    await makePass().claim("retry", "Test", 1, "free");
+    await makePass().claim("retry", "Test", 1, "free", seasonKey);
     assert.equal((await wallet("retry")).gold, 101650, "retry cannot duplicate committed gold");
     assert.equal(countItem(await progress.findByPlayerId("retry"), "72fde92d-e33f-42fb-8d86-2e811d03f84d"), 3);
 

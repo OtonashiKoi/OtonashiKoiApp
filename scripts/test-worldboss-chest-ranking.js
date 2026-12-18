@@ -8,6 +8,11 @@ const {
 } = require("../src/bot/handlers/monsterZoneHandlers");
 const { buildWorldBossRankings } = require("../src/api/routes/playerAppRoutes");
 
+const { formatChestNotice } = require("../src/services/battle/worldBossChestRewards");
+assert.strictEqual(formatChestNotice("大史王", "大史王寶箱", [
+  {rank: 1, name: "甲", count: 2}, {rank: 3, name: "乙\n丙", count: 1},
+]), "🎁 **大史王** 討伐結算，① 甲 ×2、③ 乙 丙 獲得 **大史王寶箱**。");
+
 const ranked = _rankWorldBossChestContributors([
   { pid: "support", damage: 700_000, assist: 100_000, cScore: 770_000 },
   { pid: "spender", damage: 500_000, assist: 0, cScore: 500_000, spent: 9_999_999 },

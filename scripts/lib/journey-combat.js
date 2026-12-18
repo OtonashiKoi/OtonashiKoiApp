@@ -18,13 +18,12 @@ async function fight(r, monster, hp, zone) {
   const p = r.progress, eq = await mergeEquippedFromLibrary(p.equipment, r.itemRepository);
   const stats = calcPlayerStats(p.attributes, eq, p.activeEffects, p.inventory, { zone });
   const gaugeCfg = ja.getGauge(eq.job_eq), war = gaugeCfg ? berserk.read(p, gaugeCfg, r.now) : 0;
-  const full = !!gaugeCfg && berserk.isFull(war, gaugeCfg);
   const sac = ja.getSacrifice(eq.job_eq);
   const sr = await sanctum.read(zone, zone, r.now);
   const opts = { playerLevel:p.level, equipped:eq, inventory:p.inventory, zone,
     zoneComboCount:combo.readCombo(p,zone,r.now),
     stance:ja.getDefaultStance(eq.job_eq),
-    playerActiveEffects:full?berserk.buffs(gaugeCfg):[], warGaugeCritBonus:full?gaugeCfg.critRateBonus:0,
+    playerActiveEffects:[], warGaugeCount:gaugeCfg?war:undefined, warGaugeRemaining:berserk.remaining(p,gaugeCfg),
     sacrificeHpCostPct:sac?.hpCostPct||0, sacrificeAtkUpPct:sac?.atkUpPct||0,
     shadowGaugeGrids:gauges.shadowGauge.read(p,zone,r.now), oniGaugeGrids:gauges.oniGauge.read(p,zone,r.now),
     sniperGaugeGrids:gauges.sniperGauge.read(p,zone,r.now), sageGaugeGrids:gauges.sageGauge.read(p,zone,r.now),
@@ -72,7 +71,7 @@ async function fight(r, monster, hp, zone) {
   }
   if(gauges.diceGauge.hasGauge(eq.job_eq))p.diceLuck=gauges.diceGauge.nextLuck(result.diceLuck||0);
   if(gauges.sunSpirit.hasSpirit(eq.job_eq))p.sunSpirit=gauges.sunSpirit.next(result.sunSpirit?.hpPct??opts.sunSpiritHpPct,zone,r.now);
-  if(gaugeCfg)p.berserkGauge=berserk.next(war,gaugeCfg,{consumed:full},r.now);
+  if(gaugeCfg)p.berserkGauge=berserk.settle(result,{count:war,remaining:opts.warGaugeRemaining},r.now);
   if(songResult){const streak=result.outcome==='lose'?0:songResult.streak,old=song.readLevel(p,zone,r.now),lv=result.outcome==='lose'?0:streak>0?Math.max(old,song.levelFromStreak(streak)):Math.max(0,old-1);p.bardStreak=song.nextStreak(streak,zone,lv,r.now);p.bardScore=song.newChallenge(lv);}
   if(sanctum.canKnock(eq.job_eq))await sanctum.knock(zone,zone,1,'isolated',r.now,r.id,eq.job_eq.itemId,eq.job_eq.itemName);
   return { result, ms, rounds, stats, job:structuredClone(eq.job_eq||null) };

@@ -116,7 +116,7 @@ async function main() {
   assert.equal(third.activeSlot, 3);
   await assert.rejects(
     () => service.switchCharacter(MEMBER_ID, 4),
-    (error) => error?.status === 400 && /1、2 或 3/.test(error.message),
+    (error) => error?.status === 403 && /綁定直播帳號/.test(error.message),
   );
   assert.equal(summarizeCharacterLevels(stored).characterCount, 3);
 

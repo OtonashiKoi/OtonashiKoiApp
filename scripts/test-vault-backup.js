@@ -1,0 +1,42 @@
+'use strict';
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),assert=require('node:assert/strict');
+const {execFileSync}=require('node:child_process'),{randomBytes}=require('node:crypto');
+const {MongoMemoryServer}=require('mongodb-memory-server'),{MongoClient}=require('mongodb');
+const {legacyCandidates,gameDay}=require('./lib/vault-retention');
+(async()=>{
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'test-vault-'));
+  const mongo=await MongoMemoryServer.create(),client=await MongoClient.connect(mongo.getUri());
+  try{
+    const db=client.db('equipmentGame');
+    const env={PATH:process.env.PATH,HOME:home,MONGODB_URI:mongo.getUri(),MONGODB_DB_NAME:db.databaseName};
+    assert.equal(execFileSync(process.execPath,['-e',"const s=require('./src/config').storage; if(s.mongoUri!==process.env.MONGODB_URI||require('os').homedir()!==process.env.HOME)process.exit(1);process.stdout.write('isolated')"],{env,encoding:'utf8'}),'isolated');
+    for(const name of ['wallets','normalLiveSettlements','transactions'])await db.collection(name).insertOne({test:true});
+    const root=path.join(home,'Documents/game-db-backups'),v=path.join(home,'.otonashikoi-runtime/db-vault');
+    const local=path.join(v,'local'),key=path.join(v,'key'),remote=path.join(home,'Library/CloudStorage/GoogleDrive-test/equipmentGame-backups/restic-v1');
+    for(const dir of [root,v,path.dirname(remote)])fs.mkdirSync(dir,{recursive:true});
+    fs.writeFileSync(key,randomBytes(48).toString('hex'),{mode:0o600});
+    fs.writeFileSync(path.join(v,'destination'),remote);
+    const r=(repo,...args)=>execFileSync('/opt/homebrew/bin/restic',['-r',repo,'--password-file',key,...args],{env,encoding:'utf8'});
+    r(local,'init');r(remote,'init','--copy-chunker-params','--from-repo',local,'--from-password-file',key);
+    const backup=()=>execFileSync(process.execPath,['scripts/run-vault-backup.js','--now'],{env,encoding:'utf8'});
+    const first=backup();
+    assert(first.includes('"daily":true'));
+    await db.collection('wallets').insertOne({test:2});
+    const second=backup();
+    assert(second.includes('"daily":false'));
+    for(const repo of [local,remote])assert.equal(JSON.parse(r(repo,'snapshots','--json')).length,2);
+    const cache=JSON.parse(fs.readFileSync(path.join(v,'success.json')));
+    assert(cache.copied);
+    const old=path.join(root,'auto-2026-10-12T01-02-03-456Z'),data=path.join(old,'equipmentGame');
+    fs.mkdirSync(data,{recursive:true});
+    fs.writeFileSync(path.join(data,'x.bson.gz'),'test');
+    fs.writeFileSync(path.join(old,'verified.json'),JSON.stringify({database:'equipmentGame',completedAt:new Date().toISOString(),ok:true,files:[{name:'x.bson.gz',bytes:4}]}));
+    assert.equal(legacyCandidates(Date.now(),root,[]).length,0);
+    assert.equal(legacyCandidates(Date.now()+72*3600000,root,[]).length,1);
+    assert.equal(legacyCandidates(Date.now()+72*3600000,root,[data]).length,0);
+    assert.notEqual(gameDay(Date.parse('2026-01-02T03:59:00+08:00')),gameDay(Date.parse('2026-01-02T04:00:00+08:00')));
+    fs.writeFileSync(path.join(root,'.backup.lock'),'test');
+    assert.throws(backup);
+    console.log('PASS encrypted daily + hourly, replica, restore, history protection, lock');
+  }finally{await client.close();await mongo.stop();fs.rmSync(home,{recursive:true,force:true});}
+})().catch(e=>{console.error(e.message.slice(0,320));process.exitCode=1;});

@@ -1,0 +1,17 @@
+"use strict";
+const assert = require("node:assert/strict");
+const { loadBson } = require("./verify-normal-progression");
+const { candidate } = require("./lib/steel-crown-live-content");
+const snapshot = process.argv.find(arg => arg.startsWith("--snapshot="))?.slice(11);
+assert.ok(snapshot, "Pass a parse-verified live snapshot with --snapshot=");
+const monster = loadBson(`${snapshot}/monsters.bson`).find(row => row.id === "metal-steel-crown");
+const config = loadBson(`${snapshot}/worldBossConfig.bson`).find(row => row._id === "steel_crown");
+assert.ok(monster && config, "Steel crown records missing from snapshot");
+const next = candidate(monster, config);
+assert.equal(next.config.value.enabled, false);
+assert.equal(next.monster.maxHp, 6000000);
+assert.equal(next.monster.entryFee, monster.entryFee);
+assert.deepEqual(next.monster.drops, monster.drops);
+assert.deepEqual(next.monster.equipment, monster.equipment);
+assert.deepEqual(next.config.value.phaseConfig.map(p => p.hpBelowPercent), [70, 30, 0]);
+console.log("PASS: closed-gate 6m candidate preserves steel drops, card equipment and fee");

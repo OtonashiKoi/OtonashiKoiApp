@@ -18,9 +18,9 @@ for (const [phase,hp] of [[1,1400000],[2,800000],[3,300000]]) {
   assert.equal(r.steelCrownEvents.length,6);
   for (const e of r.steelCrownEvents) assert.deepEqual(e.hits,attacks(phase,e.action));
 }
-assert.deepEqual(attacks(3,6).map(x=>x.factor),[2.5,.9,.9]);
+assert.deepEqual(attacks(3,6).map(x=>x.factor),[3.5,1.25,1.25]);
 const segments = splitAttacks(attacks(3,6),165,1,1,100,3);
-assert.ok(Math.abs(segments.reduce((s,x)=>s+x.factor,0)-4.3)<1e-10);
+assert.ok(Math.abs(segments.reduce((s,x)=>s+x.factor,0)-6)<1e-10);
 for (const [diff,count] of [[5,8],[6,7],[15,7],[16,4]]) {
   const r=battle(300000,8,opts,{...p,agi:20+diff});
   assert.equal(r.steelCrownEvents.length,count);
@@ -35,4 +35,28 @@ assert.ok(crossed.steelCrownEvents.some(x=>x.phase===3));
 const log=battle(300000,6,opts,{...p,agi:20}).roundLogs.join("\n");
 assert.ok(log.includes("爐心過載") && log.includes("浮游兵裝"));
 assert.ok(!log.includes("發動【"));
-console.log("PASS: 赫鋼HP邊界、跨階段、430%疊招、G6拆段、AGI計數、停止攻擊與舊區隔離");
+for (const [hp, phase, factors] of [[1400000,1,[2]],[800000,2,[1.25,1.25]],[300000,3,[3.5,1.25,1.25]]]) {
+  const live = battle(hp, 15, {...opts, liveNormalCombat:true, actionSession:{}, startMonsterHp:hp,
+    startPlayerHp:p.maxHp, steelCrownAction:6, skipPlayerAttack:true}, {...p,agi:20});
+  assert.equal(live.steelCrownEvents.length,1);
+  assert.equal(live.steelCrownEvents[0].phase,phase);
+  assert.deepEqual(live.steelCrownEvents[0].hits.map(hit=>hit.factor),factors);
+}
+const pressure = battle(1000000, 15, {...opts, liveNormalCombat:true, actionSession:{},
+  startMonsterHp:1000000, startPlayerHp:10000, steelCrownAction:6, playerLevel:50},
+  {...p,maxHp:10000,def:54.5,flatDef:3,agi:20,dodge:0},
+  {...m,maxHp:6000000,atk:345,level:65,agi:90,defIgnorePct:15,int:20,hit:100});
+assert.equal(pressure.steelCrownEvents[0].segments,7);
+assert.ok(pressure.damageTaken >= 1300 && pressure.damageTaken <= 1625,
+  `phase 3 stack should threaten a geared defender, got ${pressure.damageTaken}`);
+const dotEffects = ["poison", "burn", "bleed", "shock_dot", "curse_dot"].map(key => ({
+  key, params: { value: 100, damagePercent: 100, duration: { mode: "turns", value: 100 } }, appliedAt: 1
+}));
+dotEffects.push({ key: "shield", params: { value: 25, amount: 25, duration: { mode: "turns", value: 100 } }, appliedAt: 1 });
+const immune = battle(1000000, 15, { ...opts, liveNormalCombat: true, actionSession: {},
+  startPlayerHp: 1, startMonsterHp: 1000000, skipMonsterAttack: true, steelCrownSealImmune: true,
+  playerActiveEffects: dotEffects, equipped: {} });
+assert.equal(immune.finalPlayerHp, 1, "seal immunity blocks every persistent damage type");
+assert.equal(immune.damageTaken, 0);
+assert.equal(immune.playerActiveEffects.find(e => e.key === "shield").params.amount, 25, "immunity cannot consume shields");
+console.log("PASS: 赫鋼階段與招式、拆段、AGI計數、狙鎖持續傷害免疫與護盾保留");

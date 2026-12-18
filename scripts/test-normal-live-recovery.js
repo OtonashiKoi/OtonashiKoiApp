@@ -5,11 +5,12 @@ const {ZoneCombatScene}=require('../src/services/realtime/zoneCombatScene');
 const {recoverNormalLive}=require('../src/services/realtime/normalLiveRecovery');
 const {encounterKey}=require('../src/services/realtime/normalLiveJournal');
 (async()=>{
- let state={activeMonsterSeq:7,currentHp:80,killCount:{rabbit:9},damageMap:{A:{damage:20}},participants:['A'],normalLive:{actors:{A:{id:'original-session',name:'A',hp:50,maxHp:100,active:false,result:{shadowGauge:3,roundLogs:['已命中20'],jobSkillComboSpent:2},recovery:{comboBefore:5,comboBenefits:true}}}}};
+ let state={activeMonsterSeq:7,currentHp:80,killCount:{rabbit:9},damageMap:{A:{damage:20}},participants:['A'],normalLive:{actors:{A:{id:'original-session',name:'A',hp:50,maxHp:100,active:false,result:{warGaugeCount:0,warGaugeRemaining:3,shadowGauge:3,roundLogs:['已命中20'],jobSkillComboSpent:2},recovery:{berserkGauge:{count:5,remaining:0},comboBefore:5,comboBenefits:true}}}}};
  state.normalLive.encounterKey=encounterKey('normal',7,state);let progress={playerId:'A'},writes=0;
  const sc={monsterService:{getState:async z=>z==='normal'?structuredClone(state):{activeMonsterSeq:8,currentHp:100},saveStateIfActiveMonster:async next=>{state=structuredClone(next);return true;}},progressRepository:{findByPlayerId:async()=>structuredClone(progress),updateFields:async(id,fields)=>{writes++;Object.assign(progress,fields);}}};
  const engine=new NormalLiveCombat({now:()=>10000,auto:false,starterNpcs:false,scene:new ZoneCombatScene({now:()=>10000,emit:()=>{}}),emit:()=>{}});
  await recoverNormalLive(sc,engine);assert.equal(state.currentHp,80);assert.equal(state.damageMap.A.damage,20);assert.equal(state.normalLive.actors.A.active,false);assert.equal(engine.status('A').outcome,'interrupted');assert.deepEqual(progress.normalLiveSessionReceipts,['original-session']);assert.equal(progress.shadowGauge.grids,3);assert.ok(progress.zoneCombo.count<=5,'restart cannot increase combo');
+ assert.deepEqual(progress.berserkGauge,{count:0,remaining:3,updatedAt:10000});
  await recoverNormalLive(sc,engine);assert.equal(writes,1,'restart resource recovery repeated');
  state.normalLive.actors.old={id:"pre-journal",active:true,result:{shadowGauge:99}};
  await recoverNormalLive(sc,engine);assert.equal(writes,1,"legacy journal must not replay already settled resources");assert.equal(state.normalLive.actors.old.active,false);

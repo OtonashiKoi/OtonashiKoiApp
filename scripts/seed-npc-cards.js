@@ -7,18 +7,10 @@
 require("dotenv").config();
 const { getMongoDb } = require("../src/adapters/mongo/createMongoClient");
 const NOW = new Date().toISOString();
+const storyArt = require("./lib/story-npc-art.json");
 
-// —— NPC 立繪(來自 storyNpcs.portraitUrl) ——
-const PORTRAIT = {
-  "npc-ch1-examiner":   "https://res.cloudinary.com/dxcbxpqmj/image/upload/e_trim,f_auto,q_auto/v1783321845/equipment-game/story-npcs/xvemqt2xzp3mfwfhwoje.png",
-  "npc-player-sister":  "https://res.cloudinary.com/dxcbxpqmj/image/upload/e_trim,f_auto,q_auto/v1783321871/equipment-game/story-npcs/zgr8pirlnvuio2t8040c.png",
-  "npc-ikea-koi":       "https://res.cloudinary.com/dxcbxpqmj/image/upload/e_trim,f_auto,q_auto/v1783276609/equipment-game/story-npcs/zodjlxojykjcy6dkeqm9.png",
-  "npc-ch1-registrar":  "https://res.cloudinary.com/dxcbxpqmj/image/upload/e_trim,f_auto,q_auto/v1783321849/equipment-game/story-npcs/lfcepctis5jzozm6tlgj.png",
-  "npc-ch1-student":    "https://res.cloudinary.com/dxcbxpqmj/image/upload/e_trim,f_auto,q_auto/v1783321858/equipment-game/story-npcs/hqokdyn3boh8gwet55ke.png",
-  "npc-ch1-passerby-a": "https://res.cloudinary.com/dxcbxpqmj/image/upload/e_trim,f_auto,q_auto/v1783321862/equipment-game/story-npcs/ag72wzipoewhazedafzc.png",
-  "npc-ch1-passerby-b": "https://res.cloudinary.com/dxcbxpqmj/image/upload/e_trim,f_auto,q_auto/v1783321867/equipment-game/story-npcs/axvyil41kfsajjalmbuv.png",
-  "npc-ch1-staff":      "https://res.cloudinary.com/dxcbxpqmj/image/upload/e_trim,f_auto,q_auto/v1783321854/equipment-game/story-npcs/xquqqrxrb0jqh6ztddjt.png"
-};
+const config = require("../src/config");
+const cardArtBase = (config.api.publicBaseUrl || "").replace(/\/$/, "") + "/uploads/story-npcs/";
 
 const RARITY = { A: "epic", B: "rare", C: "uncommon", D: "common" };
 
@@ -107,8 +99,11 @@ const CARDS = [
 
   for (const c of CARDS) {
     const id = `npc-card-${c.npcId}`;
-    const img = PORTRAIT[c.npcId];
-    if (!img) { console.log("⚠️ 缺立繪:", c.npcId); continue; }
+    const exist = await items.findOne({ id });
+    const art = storyArt[c.npcId];
+    const img = exist?.imageUrl || (c.npcId === "npc-ikea-koi"
+      ? cardArtBase + "20261202/npc-ikea-koi-portrait.webp"
+      : art.card);
     const doc = {
       id, itemId: id, name: c.name, itemName: c.name,
       description: c.desc,
@@ -122,7 +117,7 @@ const CARDS = [
       equipStats: c.equipStats,
       weaponType: null, isTwoHanded: false, atkStat: null,
       tier: c.tier, rarity: RARITY[c.tier],
-      imageUrl: img, imageThumbnailUrl: img,
+      imageUrl: img, imageThumbnailUrl: exist?.imageThumbnailUrl || (img === art?.card ? art.cardThumb : img),
       isNpcCard: true,
       npcCardOf: c.npcId,
       npcCardMeta: { npcName: npcNames[c.npcId] || c.name.replace(/卡$/, ""), chapter: "ch1" },
@@ -136,7 +131,6 @@ const CARDS = [
         trigger: c.skill.trigger, procEffects: c.skill.procEffects
       };
     }
-    const exist = await items.findOne({ id });
     if (exist) {
       await items.updateOne({ id }, { $set: doc });
       console.log(`♻️  更新 ${c.name} (${c.tier}/${RARITY[c.tier]})`);

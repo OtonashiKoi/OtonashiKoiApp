@@ -57,6 +57,8 @@ async function main() {
       assert.equal((row.value?.participants || []).length, 0, "Cannot change an occupied encounter");
       assert.equal(Object.keys(row.value?.damageMap || {}).length, 0, "Cannot erase existing contribution");
       assert.ok(!row.value?.rabbit, "Cannot change an active rabbit mechanic");
+      assert.equal(Object.keys(row.value?.normalLive?.actors || {}).length, 0, "Cannot change an active live encounter");
+      assert.ok(!row.value?.worldBossPartsHp || Object.keys(row.value.worldBossPartsHp).every(k => k === "body"), "Rabbit must have only one body");
       const value = structuredClone(row.value);
       // Use the state's own max so a fresh-backup resume after partial application
       // cannot multiply an already-updated HP pool a second time.
@@ -72,7 +74,7 @@ async function main() {
       }
       states.push({ collection, row, value });
     }
-    console.log(JSON.stringify({ apply: process.argv.includes("--apply"), before: Object.fromEntries(Object.keys(RABBIT_BOSS_DIFFICULTY).map(k => [k, monster[k]])), after: RABBIT_BOSS_DIFFICULTY, phases: RABBIT_BOSS_PHASES, closed: true, stateRows: states.length }, null, 2));
+    console.log(JSON.stringify({ apply: process.argv.includes("--apply"), before: Object.fromEntries(Object.keys(RABBIT_BOSS_DIFFICULTY).map(k => [k, monster[k]])), after: RABBIT_BOSS_DIFFICULTY, phases: RABBIT_BOSS_PHASES, respawnCooldownMinutes: 30, closed: true, stateRows: states.length }, null, 2));
     if (!process.argv.includes("--apply")) return;
     const updatedAt = new Date().toISOString();
     for (const state of states) {
@@ -86,11 +88,11 @@ async function main() {
     );
     assert.equal(result.matchedCount, 1, "Monster CAS failed");
     const phaseResult = await db.collection("worldBossConfig").updateOne(
-      { _id: BOSS_KEY, value: bossConfig.value }, { $set: { "value.phaseConfig": structuredClone(RABBIT_BOSS_PHASES), updatedAt } },
+      { _id: BOSS_KEY, value: bossConfig.value }, { $set: { "value.phaseConfig": structuredClone(RABBIT_BOSS_PHASES), "value.respawnCooldownMinutes": 30, updatedAt } },
     );
     assert.equal(phaseResult.matchedCount, 1, "Config CAS failed");
     assert.deepEqual(await db.collection("monsters").findOne({ id: BOSS_ID }), { ...monster, ...RABBIT_BOSS_DIFFICULTY, updatedAt });
-    assert.deepEqual(await db.collection("worldBossConfig").findOne({ _id: BOSS_KEY }), { ...bossConfig, value: { ...bossConfig.value, phaseConfig: structuredClone(RABBIT_BOSS_PHASES) }, updatedAt });
+    assert.deepEqual(await db.collection("worldBossConfig").findOne({ _id: BOSS_KEY }), { ...bossConfig, value: { ...bossConfig.value, phaseConfig: structuredClone(RABBIT_BOSS_PHASES), respawnCooldownMinutes: 30 }, updatedAt });
     for (const state of states) assert.deepEqual(await db.collection(state.collection).findOne({ _id: state.row._id }), { ...state.row, value: state.value, updatedAt });
     assert.deepEqual(await db.collection("maintenanceState").find({}).toArray(), beforeMaintenance);
     console.log("PASS: rabbit stats, phases and unoccupied HP read back; closure, drops, artwork and maintenance preserved");

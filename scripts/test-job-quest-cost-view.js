@@ -12,7 +12,9 @@ async function main() {
   const service = new WeeklyQuestService({ getPlayerProgress: async () => ({}) }, {});
   for (const [owned, cost] of [[0, 250000], [1, 1000000], [2, 3000000], [3, 3000000]]) {
     const context = {
-      level: 50, ownedT2Count: owned, ownedT2BaseKeys: new Set(),
+      level: 50, ownedT2Count: 0, ownedT2BaseKeys: new Set(),
+      progress: { jobTransfers: Object.fromEntries(Array.from({ length: owned }, (_, i) =>
+        [`quest:${i}`, "2026-12-01T00:00:00Z"])) },
       inventoryItemIds: new Set(["job_swordsman_v1"]), equippedItemIds: new Set(),
       t2Eligibility: { [badge]: { eligible: true } },
     };

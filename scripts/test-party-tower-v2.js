@@ -109,13 +109,22 @@ async function main() {
   });
   await check("職業資源結算CAS防重、重新組隊沿用並保留其他玩家欄位", async () => {
     const f = fixture();
+    f.opts.encounterRandom = () => 0;
+    f.opts.fightFloor = async (...args) => {
+      const previous = Math.random;
+      Math.random = () => 0.4; // One successful, lethal hit per encounter.
+      try { return await fightFloor(...args); } finally { Math.random = previous; }
+    };
     const jobs = require("../src/shared/jobAdvancement");
     const p = f.players.get("party-test-1");
     const branch = jobs.T2_BRANCHES.warrior.find(b => b.id === "job_berserker_t2_v1");
     p.equipment.job_eq = { itemId: branch.id, itemName: branch.name };
+    p.attributes.agi = 400;
     p.berserkGauge = { count: 3 }; p.storyFlags = { keep: true };
     const s = await setup(f); await s.startRoom("party-test-1"); await s.tick();
     const inFight = [...f.rooms.values()][0];
+    assert.equal(inFight.lastFloorResult.memberLogs[0].actorId, p.playerId);
+    assert.equal(inFight.lastFloorResult.memberLogs[0].monsterHpAfter, 0);
     assert.equal(inFight.members[0].partyJobState.berserkGauge, 4);
     await s.retreat("party-test-1");
     const stored = clone(f.players.get("party-test-1"));
@@ -124,7 +133,9 @@ async function main() {
     await s.returnLobby("party-test-1");
     for (const id of ["party-test-1", "party-test-2"]) await s.setReady(id);
     await s.startRoom("party-test-1"); await s.tick();
-    assert.equal([...f.rooms.values()][0].members[0].partyJobState.berserkGauge, 5);
+    const rejoined = [...f.rooms.values()][0].members[0];
+    assert.equal(rejoined.partyJobState.berserkGauge, 5);
+    assert.equal(rejoined.partyJobState.warGaugeRemaining, 0);
     await s.disband("party-test-1");
   });
   await check("擊敗後連續接怪，沒有整備倒數，戰中策略runId及倒地操作防呆", async () => {

@@ -163,12 +163,8 @@ async function main() {
     let consumed = false;
     if (flags.shadow) extras.shadowGaugeGrids = ctx.grids;
     if (flags.berserk) {
-      const full = ctx.gauge >= 5;
-      if (full) {
-        extras.warGaugeCritBonus = 30;
-        extras.playerActiveEffects.push(...bgm.buffs({ critRateBonus: 30 }));
-      }
-      ctx._gaugeFull = full;
+      extras.warGaugeCount = ctx.gauge ?? 0;
+      extras.warGaugeRemaining = ctx.warRemaining ?? 0;
     }
     if (flags.sacrifice) {
       extras.sacrificeHpCostPct = 30;
@@ -211,7 +207,10 @@ async function main() {
     });
     ctx.combo = nx.count; ctx.diedOnce = nx.diedOnce;
     if (flags.shadow) ctx.grids = Number(r.shadowGauge) || 0;
-    if (flags.berserk) ctx.gauge = ctx._gaugeFull ? 1 : Math.min(5, ctx.gauge + 1);
+    if (flags.berserk) {
+      ctx.gauge = r.warGaugeCount;
+      ctx.warRemaining = r.warGaugeRemaining;
+    }
     if (flags.spirit) ctx.spiritPct = Number(r.sunSpirit?.hpPct) || 0;
     if (flags.sniperG) ctx.sniperGrids = Number(r.sniperGauge) || 0;
     if (flags.sageG) ctx.sageGrids = Number(r.sageGauge) || 0;

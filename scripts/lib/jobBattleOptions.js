@@ -33,7 +33,7 @@ const shadowGauge = require("../../src/shared/shadowGauge");
 const MECHANIC_MAP = [
   { name: "殘影亂舞",   detect: (b) => shadowGauge.hasGauge(b),          options: ["shadowGaugeGrids"] },
   { name: "氣力・斬",   detect: (b) => hasOniGauge(b),                    options: ["oniGaugeGrids"] },
-  { name: "戰意全開",   detect: (b) => !!jobAdvancement.getGauge?.(b),    options: ["warGaugeCritBonus"] },
+  { name: "戰意全開",   detect: (b) => !!jobAdvancement.getGauge?.(b),    options: ["warGaugeCount", "warGaugeRemaining"] },
   { name: "血祭",       detect: (b) => !!jobAdvancement.getSacrifice?.(b), options: ["sacrificeHpCostPct", "sacrificeAtkUpPct"] },
   { name: "日之精靈",   detect: (b) => !!jobAdvancement.getSunSpirit?.(b), options: ["sunSpiritHpPct"] },
   { name: "掩護射擊",   detect: (b) => !!jobAdvancement.getSniper?.(b),    options: ["sniperGaugeGrids"] },
@@ -122,7 +122,10 @@ function buildBattleOptions({ equipped, pStats, inventory = [], ctx = null, stan
   }
   // ── 狂戰士：戰意全開 ──
   const gauge = safe(() => jobAdvancement.getGauge(badge));
-  if (gauge) opts.warGaugeCritBonus = ctx?.warGaugeCritBonus ?? (Number(gauge.critRateBonus) || 30);
+  if (gauge) {
+    opts.warGaugeCount = ctx?.warGaugeCount ?? gauge.max;
+    opts.warGaugeRemaining = ctx?.warGaugeRemaining ?? 0;
+  }
   // ── 狂戰士：血祭 ──
   const sac = safe(() => jobAdvancement.getSacrifice(badge));
   if (sac) {

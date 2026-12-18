@@ -1,9 +1,11 @@
 "use strict";
 const assert = require("node:assert/strict");
-const { MongoMemoryServer } = require("mongodb-memory-server");
+const { MongoMemoryServer, MongoMemoryReplSet } = require("mongodb-memory-server");
 
 async function main() {
-  const mongo = await MongoMemoryServer.create();
+  const mongo = process.argv.includes("--replica")
+    ? await MongoMemoryReplSet.create({ replSet: { count: 1 } })
+    : await MongoMemoryServer.create();
   process.env.MONGODB_URI = mongo.getUri();
   process.env.MONGODB_DB_NAME = "crafting_public_isolated";
   process.env.JWT_SECRET = "isolated-crafting-test-secret-01234567890123456789";
@@ -22,7 +24,7 @@ async function main() {
     await db.collection("craftingRecipes").insertMany([recipe, { ...recipe, id: "private", accessMode: "owner_test", testerIds: [] }]);
     await db.collection("items").insertMany(["material", "product"].map(id => ({ id, name: id, itemType: "consumable" })));
     const player = "ordinary-public-craft";
-    const repository = createCraftingRepository();
+    const repository = createCraftingRepository({ rollPercent: () => 10 });
     const createService = (repo = repository) => new CraftingService({ craftingRepository: repo,
       progressRepository: { findByPlayerId: playerId => db.collection("progress").findOne({ playerId }) },
       walletRepository: { findByPlayerId: playerId => db.collection("wallets").findOne({ playerId }) },
@@ -56,6 +58,7 @@ async function main() {
     await db.collection('craftingOperations').deleteMany({ playerId: player });
     await reset();
     assert.equal((await service.getPlayerState(player)).recipes.length, 1);
+    assert.equal((await service.getPlayerState(player)).greatSuccessChancePct, 10);
     await assert.rejects(() => service.craft(player, "private", 1, "private-request"), e => e.status === 404);
     const unchanged = await snapshot();
     for (const qty of [0, -1, 1.5, 100, NaN, Infinity]) {
@@ -65,6 +68,7 @@ async function main() {
     const results = await Promise.all(Array.from({ length: 10 }, () => service.craft(player, recipe.id, 2, "same-request-0001")));
     assert.equal(new Set(results.map(r => r.transactionId)).size, 1);
     assert.equal(results.filter(r => !r.replayed).length, 1);
+    assert(results.every(r => r.greatSuccess === false));
     const after = await snapshot();
     assert.equal(after.wallet.gold, 800); assert.equal(after.wallet.diamond, 77);
     assert.equal(after.progress.inventory.find(i => i.uuid === "locked").stackCount, 100);
@@ -108,12 +112,55 @@ async function main() {
         expectedUpdatedAt: "before", nextInventory: [{ uuid: "result", itemId: "product", itemType: "consumable", stackCount: 1 }], safeGoldCost: 100, transaction }));
       const recovered = await createService().craft(player, recipe.id, 1, requestId);
       assert.equal(recovered.replayed, point === "after_inventory");
+      assert.equal(recovered.greatSuccess, false, "legacy receipts and legacy refunded orders preserve normal yield");
       const state = await snapshot();
       assert.equal(state.wallet.gold, 900);
       assert.equal(state.progress.inventory.find(i => i.itemId === "product").stackCount, 1);
       await recoverCraftingOperations(db, player);
       assert.deepEqual(await snapshot(), state);
     }
+    // Winner fixed before the first write, including a lost response, refunded CAS
+    // conflict and a new process. Double stacked and individual outputs together.
+    await reset(15);
+    const twoOutputs = { ...recipe, id: "multi-output", outputs: [
+      { itemId: "product", quantity: 2 }, { itemId: "sword", quantity: 1 },
+    ] };
+    delete twoOutputs._id;
+    await db.collection("craftingRecipes").insertOne(twoOutputs);
+    await db.collection("items").insertOne({id:"sword",name:"sword",itemType:"equipment"});
+    let draws = 0;
+    const winningRepo = createCraftingRepository({ rollPercent: () => { draws++; return 9; } });
+    const beforeReservation = await snapshot();
+    const interruptedReservation = createService({ ...winningRepo,
+      executeCraftAtomic: async () => { throw Error("interrupted after roll"); },
+    });
+    await assert.rejects(interruptedReservation.craft(player, twoOutputs.id, 2, "fixed-roll-order"), /interrupted after roll/);
+    assert.equal(draws, 1);
+    assert.deepEqual(await snapshot(), beforeReservation);
+    const preflight = await require("../src/services/admin/seasonResetCoordinator").preflight();
+    assert.equal(preflight.pending.crafting, 0, "a pure roll reserves no resources");
+    const resumedRepo = createCraftingRepository({ rollPercent: () => { throw Error("unexpected reroll"); } });
+    let conflicted = false;
+    const resumed = createService({ ...resumedRepo, executeCraftAtomic: async payload => {
+      if (!conflicted) {
+        conflicted = true;
+        await db.collection("progress").updateOne({playerId:player},{$set:{updatedAt:"interfered"}});
+      }
+      return resumedRepo.executeCraftAtomic(payload);
+    } });
+    const win = await resumed.craft(player, twoOutputs.id, 2, "fixed-roll-order");
+    assert.equal(win.greatSuccess, true);
+    assert.deepEqual(win.outputs.map(x=>x.quantity), [8,4]);
+    const won = await snapshot();
+    assert.equal(won.wallet.gold, 800);
+    assert.equal(won.progress.inventory.find(x=>x.uuid==="available").stackCount, 5);
+    assert.equal(won.progress.inventory.find(x=>x.itemId==="product").stackCount, 8);
+    assert.equal(won.progress.inventory.filter(x=>x.itemId==="sword").length, 4);
+    const replay = await createService(resumedRepo).craft(player, twoOutputs.id, 2, "fixed-roll-order");
+    assert(replay.replayed && replay.greatSuccess);
+    assert.deepEqual(replay.outputs, win.outputs);
+    assert.deepEqual(await snapshot(), won);
+
     await reset(4);
     const insufficient = await snapshot();
     await assert.rejects(() => service.craft(player, recipe.id, 1, "insufficient-material"), e => e.status === 400);
@@ -134,7 +181,7 @@ async function main() {
     await maintenance.setState({ enabled: true, whitelist: [] });
     assert.equal((await fetch(`${base}/api/me/crafting`, { headers })).status, 403);
     assert.equal((await fetch(`${base}/api/me/crafting/${recipe.id}`, { method: "POST", headers, body: JSON.stringify({ quantity: 1, requestId: "closed-login-request" }) })).status, 403);
-    console.log("PASS: public crafting, locked materials, integer bounds, 10 concurrent retries, CAS refund/retry, two crash points, persisted recovery and maintenance auth (isolated MongoDB)");
+    console.log("PASS: public crafting, locked materials, integer bounds, 10 concurrent retries, fixed batch outcome, stacked + individual double yields, CAS refund/retry, three crash points, persisted recovery and maintenance auth (isolated MongoDB)");
   } finally {
     if (server) await new Promise(resolve => server.close(resolve));
     await closeMongoClient(); await mongo.stop();

@@ -7,8 +7,8 @@ const descriptions = {
   veteran: "本季累積擊敗怪物 3,000 次。",
   attendance: "本季於 15 個不同日期完成報到；不需連續，同日跨平台只計一次。",
   forge: "本季親自成功將 3 件不同的 A 級裝備強化至 +5；交易取得或同件重複強化不計。",
-  companions: "本季累積通關組隊副本 100 樓；一般與挑戰皆可，已通關樓層即計入。",
-  summit: "完整通關一次挑戰難度 50 樓；中途離隊或分次累積不計。",
+  companions: "本季於 7 個不同日期完成報到；不需連續，同日跨平台只計一次。",
+  summit: "本季累積擊敗怪物 1,500 次。",
   maple: "領取本季前六個稱號中的任意四個。裝備後經驗值 +3%、金幣 +2%。"
 };
 function titleItems() {
@@ -38,7 +38,7 @@ function questPatch(t, existing = null) {
   // 每種稱號與配套強化石只列一次；不因重跑增加獎勵。
   const extra = (base.rewardItems || []).filter(r => r.itemId !== t.itemId && !Object.values(gems).includes(r.itemId));
   return { ...base, title: t.name, description: descriptions[t.key], type: t.type, target: t.target,
-    autumnTitleKey: t.key, autumnTitleSeason: SEASON_KEY, sortOrder: 100 + TITLES.indexOf(t) * 10,
+    unlockLevel: t.unlockLevel || 0, autumnTitleKey: t.key, autumnTitleSeason: SEASON_KEY, sortOrder: 100 + TITLES.indexOf(t) * 10,
     rewardGold: bonus.gold, rewardItemId: t.itemId,
     rewardItems: [...extra, { itemId: gems[bonus.tier], qty: bonus.qty }, { itemId: t.itemId, qty: 1 }] };
 }

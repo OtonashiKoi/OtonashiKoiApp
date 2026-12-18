@@ -8,7 +8,8 @@ const presentation=require('../src/services/battle/battlePresentation');
 for(const name of ['_announceDrops','notifyHealerBonus','_announceLevelMilestone','_notifyKillRewards','_republishPanel'])presentation[name]=async()=>{};
 const {NormalLiveCombat}=require('../src/services/realtime/normalLiveCombat');
 const {zoneCombatScene}=require('../src/services/realtime/zoneCombatScene');
-const {capture,settle,handoff,scopedContext}=require('../src/services/realtime/normalLiveSettlement');
+const {capture,settle,handoff}=require('../src/services/realtime/normalLiveSettlement');
+const {compactCompletedSettlements}=require('./compact-normal-live-settlements');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
  const db=await getMongoDb(),sc=createServiceContext(),pid='qa_handoff_A',packets=[];
@@ -46,6 +47,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  const newState=await sc.monsterService.getState('normal');unlock();
  for(let n=0;n<100&&(await sc.liveSettlementRepository.find(key)).status!=='complete';n++)await wait(20);
  assert.equal((await sc.liveSettlementRepository.find(key)).status,'complete');
+ const completed=await sc.liveSettlementRepository.find(key);
+ assert.ok(completed.rewards);
+ for(const field of ['state','rewardProgress','catalog'])assert.equal(Object.hasOwn(completed,field),false,`completed settlements should not retain ${field}`);
+ const stateBeforeReplay=await sc.monsterService.getState('normal');
+ const completedReplay=await capture(sc,{zone:'normal',seq:monster.seq,members:new Map()},pending.state);
+ assert.equal(completedReplay.status,'complete');
+ assert.deepEqual(await sc.monsterService.getState('normal'),stateBeforeReplay,'completed replay must not require or replay removed snapshots');
  assert.deepEqual(await sc.monsterService.getState('normal'),newState,'late rewards cannot write the new monster state');
  assert.equal(engine.results.get(pid).payload.liveBattleId,activeId,'old rewards cannot replace newer reconnect state');
  assert.equal(packets.find(x=>x.type==='normal_live_drops').data.encounterId,pending.encounterId,'late loot keeps the defeated encounter identity');
@@ -55,7 +63,6 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  const originalRandom=Math.random;Math.random=()=>.99;await settle(sc,pending);Math.random=originalRandom;
  assert.equal((await sc.walletRepository.findByPlayerId(pid)).gold,wallet.gold);
  assert.equal((await sc.progressRepository.findByPlayerId(pid)).inventory.filter(e=>e.itemId===item.id).length,1);
- const shadow=await scopedContext(sc,pending).monsterService.getState('normal');assert.ok(shadow.normalLive.rewardPlans);
  // Recovery after a crash between transition save and journal acknowledgment.
  await handoff(sc,{...pending,handoffComplete:false});assert.deepEqual(await sc.monsterService.getState('normal'),newState,'handoff replay must not advance another spawn');
  // Fail a second award after gold commits; recover it from its own snapshot.
@@ -76,6 +83,17 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  assert.equal(recovered.expGrantReceipts.length,2);
  assert.deepEqual(await sc.monsterService.getState('normal'),afterSecondHandoff,'startup recovery cannot write the successor');
  assert.ok(recovered.normalLiveSessionReceipts.includes(activeId),'startup recovery acknowledges interrupted resource postprocessing');
+ const settlementCollection=db.collection('normalLiveSettlements');
+ await settlementCollection.insertMany([
+  {_id:'qa_compact_complete',status:'complete',state:{large:'snapshot'},rewardProgress:[{large:'snapshot'}],catalog:{large:'snapshot'},rewards:{[pid]:{gold:1}}},
+  {_id:'qa_compact_pending',status:'pending',state:{keep:true},rewardProgress:[{keep:true}],catalog:{keep:true}},
+ ]);
+ const compacted=await compactCompletedSettlements(settlementCollection,{batchSize:1});
+ assert.equal(compacted.updated,1);
+ const compactedComplete=await settlementCollection.findOne({_id:'qa_compact_complete'});
+ for(const field of ['state','rewardProgress','catalog'])assert.equal(Object.hasOwn(compactedComplete,field),false);
+ const untouchedPending=await settlementCollection.findOne({_id:'qa_compact_pending'});
+ for(const field of ['state','rewardProgress','catalog'])assert.ok(Object.hasOwn(untouchedPending,field),`pending settlements must retain ${field}`);
  // Reproduce the actual MongoDB 16 MB failure, then relocate verified receipts.
  const largePid='qa_handoff_16mb';await sc.playerService.ensurePlayer(largePid,largePid);
  const progressCol=db.collection('progress'),large=await progressCol.findOne({playerId:largePid});
@@ -95,6 +113,6 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
  const replay=await sc.progressRepository.grantInventoryRewardsBatch([{playerId:largePid,id:'qa-size-grant',entries:[{...newEntry,uuid:'wrong-reroll'}]}]);
  assert.equal(replay[largePid]['qa-size-grant'][0].uuid,newEntry.uuid);
  assert.equal((await progressCol.findOne({_id:large._id})).inventory.filter(e=>e.uuid===newEntry.uuid).length,1);
- const report={ok:true,testDb:db.databaseName,handoffPreparedMs:preparedMs,plannedSpawnAfterDeathMs:2150,checks:['catalog prepared during battle','next spawn before held EXP finishes','actor released before rewards','same player joins next encounter','late loot keeps encounter identity','new monster and newer lifecycle preserved','persistent reward replay does not duplicate','handoff recovery does not advance twice','partial award failure recovers after new spawn','restart preserves committed currency and loot','resource recovery acknowledges old session','actual Mongo 16 MB overflow recovers without losing inventory','full historical receipt bytes preserved','independent receipt replay returns original item']};
+ const report={ok:true,testDb:db.databaseName,handoffPreparedMs:preparedMs,plannedSpawnAfterDeathMs:2150,checks:['catalog prepared during battle','next spawn before held EXP finishes','actor released before rewards','same player joins successor before old rewards','late loot keeps encounter identity','new monster and newer lifecycle preserved','persistent reward replay does not duplicate','completed settlement snapshots are removed','completed replay does not depend on removed snapshots','migration trims complete rows only','pending settlement payload remains intact','handoff recovery does not advance twice','partial award failure recovers after new spawn','restart preserves committed currency and loot','resource recovery acknowledges old session','actual Mongo 16 MB overflow recovers without losing inventory','full historical receipt bytes preserved','independent receipt replay returns original item']};
  if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(report,null,2));console.log(JSON.stringify(report));process.exit(0);
 })().catch(e=>{console.error(e.stack);process.exit(1)});

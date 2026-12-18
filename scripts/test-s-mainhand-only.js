@@ -38,7 +38,12 @@ const rows=[];
  const weapon={tier:'S',equipSlot:'weapon',setKey:'magnetic_p'};assert.equal(isUnavailableEquipment(weapon),false);assertEquipmentAvailable(weapon);
  assert.equal(isUnavailableEquipment({tier:'S',itemType:'monster_card',equipSlot:'special_1'}),false);
  assert.equal(isUnavailableEquipment({tier:'A',equipSlot:'armor'}),false);
- const gear={weapon,...Object.fromEntries(['head_top','head_mid','head_low','armor'].map(s=>[s,{tier:'A',equipSlot:s,setKey:'magnetic_p'}]))};assert.equal(getRegionalSetProcChance(gear,'magnetic_p'),12);
+ const gear={weapon:{...weapon,itemId:'metal-s-weapon-sword_1h'},...Object.fromEntries(['head_top','head_mid','head_low','armor'].map(s=>[s,{tier:'A',equipSlot:s,setKey:'magnetic_p'}]))};assert.equal(getRegionalSetProcChance(gear,'magnetic_p'),15);
+ for(const id of ['metal-s-shield','metal-s-book','metal-s-offhand_dagger']){
+  const offhand={tier:'S',itemType:'equipment',equipSlot:'shield',itemId:id};
+  assert.equal(isUnavailableEquipment(offhand),false,id+' available');
+  assert.equal(getRegionalSetProcChance({...gear,weapon:{tier:'A',setKey:'magnetic_p'},shield:offhand},'magnetic_p'),15,id+' upgrades magnetic deflection');
+ }
  Math.random=originalRandom;
  console.log(JSON.stringify({passed:true,closedSlots:rows,playerWrites:saves,mainhandAndCardsOpen:true}));
 })().catch(e=>{console.error(e);process.exitCode=1});

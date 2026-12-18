@@ -13,7 +13,8 @@ async function main(){
  const progress={findByPlayerId:id=>db.collection('progress').findOne({playerId:id}),saveIfUnchanged:async(p,stamp)=>{if(failCas-->0)return false;return (await db.collection('progress').updateOne({playerId:p.playerId,updatedAt:stamp},{$set:p})).matchedCount===1;}};
  const sc={progressRepository:progress,itemRepository:{findById:id=>db.collection('items').findOne({id}),findAll:()=>db.collection('items').find().toArray()},rewardService:{grantCurrency:x=>currency.grantCurrencyAtomic({...x,playerId:x.discordId})}};
  const rows=new Map(),def=require('./migrate-autumn-quests').definitions().find(q=>q.id===QUEST_ID);
- const repo={listQuests:async()=>[def],getPlayerProgress:async(id,period)=>structuredClone(rows.get(id+period)||{}),savePlayerProgress:async(id,period,p)=>{if(failSave)throw Error('claim-state-write-failed');rows.set(id+period,structuredClone(p));}};
+ assert.equal(def.enabled,false,'tower weekly quest stays disabled');
+ const repo={listQuests:async()=>[{...def,enabled:true}],getPlayerProgress:async(id,period)=>structuredClone(rows.get(id+period)||{}),savePlayerProgress:async(id,period,p)=>{if(failSave)throw Error('claim-state-write-failed');rows.set(id+period,structuredClone(p));}};
  const qs=new WeeklyQuestService(repo,{getProfile:async id=>({progress:await progress.findByPlayerId(id)})},{...sc,isOpen:()=>false});
  const claim=()=>qs.claimReward('p',QUEST_ID,r=>grantAutumnQuestReward(sc,'p','tester',r));
  const count=async id=>(await progress.findByPlayerId('p')).inventory.filter(i=>i.itemId===id).reduce((a,i)=>a+(i.stackCount||1),0);
@@ -47,7 +48,7 @@ async function main(){
   const gold=(await db.collection('wallets').findOne({playerId:'p'})).gold;
   await assert.rejects(()=>grantAutumnQuestReward(sc,'p','tester',{...reward,receipt:'bad',rewardItems:[{itemId:'missing',qty:1}]}),/不存在/);
   assert.equal((await db.collection('wallets').findOne({playerId:'p'})).gold,gold);
-  console.log('PASS level 29/30, floors 19/20, repeated progress, CAS retries, interrupted claim, concurrent claims, weekly renewal, cross-character title, seasonal retention, missing-item atomic guard');
+  console.log('PASS disabled weekly definition; preserved dormant tower reward logic, level 29/30, floors 19/20, repeated progress, CAS retries, interrupted claim, concurrent claims, weekly renewal, cross-character title, seasonal retention, missing-item atomic guard');
  }finally{await client.close();await server.stop();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

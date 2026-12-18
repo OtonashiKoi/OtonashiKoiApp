@@ -190,6 +190,52 @@ async function testSeasonAndRecovery() {
     return { service, logs, get progress() { return stored; }, get gold() { return wallet.gold; },
       reset: (next, nextGold) => { stored = structuredClone(next); wallet.gold = nextGold; } };
   }
+  // 人物與直播魚共用本季費率。現用欄的快照可能是換角前的舊裝備。
+  const secondJobs = ["job_holyblade_t2_v1", "job_spiritmaster_t2_v1", "job_shadowdancer_t2_v1"];
+  for (const [count, fee] of [[0, 250000], [1, 1000000], [2, 3000000], [3, 3000000]]) {
+    const progress = fresh();
+    progress.activeCharacterSlot = 4;
+    progress.characterSlots = { 4: { equipment: { job_eq: { itemId: "job_sanctum_t2_v1" } } } };
+    for (let i = 0; i < count; i++) {
+      progress.characterSlots[i + 1] = { equipment: { job_eq: { itemId: secondJobs[i] } } };
+    }
+    const h = harness({ progress, gold: fee });
+    const quote = await h.service.checkTransferEligibility(id, target);
+    assert.equal(quote.cost, fee);
+    assert.equal(quote.eligible, true);
+    const result = await h.service.transferJob(id, target, { idempotencyKey: key, expectedCost: fee });
+    assert.equal(result.cost, fee);
+    assert.equal(h.gold, 0);
+    assert.equal(h.logs.length, 1);
+    assert.deepEqual(h.progress.characterSlots, progress.characterSlots);
+  }
+  const multi = fresh();
+  multi.jobTransfers = { "quest:old1": "2026-10-04", "quest:old2": "2026-10-05" };
+  const stale = harness({ progress: multi, gold: 3000000 });
+  for (const expectedCost of [250000, 1000000, null]) {
+    await assert.rejects(stale.service.transferJob(id, target, { idempotencyKey: key, expectedCost }),
+      e => e.code === "TRANSFER_COST_CHANGED" && e.status === 409);
+  }
+  assert.deepEqual(stale.progress, multi);
+  assert.equal(stale.gold, 3000000);
+  assert.equal(stale.logs.length, 0);
+  const poorMulti = harness({ progress: multi, gold: 2999999 });
+  await assert.rejects(poorMulti.service.transferJob(id, target, { idempotencyKey: key }), /金幣不足/);
+  assert.equal(poorMulti.logs.length, 0);
+  assert.deepEqual(poorMulti.progress, multi);
+  const same = fresh();
+  same.jobTransfers = { "quest:old1": "2026-10-04" };
+  same.characterSlots = { 4: { equipment: { job_eq: { itemId: secondJobs[0] } } } };
+  const once = harness({ progress: same, gold: 1000000 });
+  assert.equal((await once.service.checkTransferEligibility(id, target)).cost, 1000000);
+  const previouslyPaid = harness({ gold: 250000, failSave: true });
+  await assert.rejects(previouslyPaid.service.transferJob(id, target, { idempotencyKey: key }), /interrupted/);
+  previouslyPaid.reset(multi, 0);
+  const resumed = await previouslyPaid.service.transferJob(id, target, { idempotencyKey: key, expectedCost: 3000000 });
+  assert.equal(resumed.cost, 250000);
+  assert.equal(previouslyPaid.logs.length, 1);
+  assert.equal(previouslyPaid.gold, 0);
+  console.log("✅ account fees, stored characters, live fish, quote mismatch and paid recovery passed");
   const previous = amount => ({ playerId: id, currencyType: "gold", amount,
     source: CURRENCY_SOURCES.JOB_TRANSFER, sourceRef: `${id}:${key}`, createdAt: "2026-08-10T08:27:55.360Z" });
 

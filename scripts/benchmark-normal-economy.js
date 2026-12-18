@@ -10,7 +10,7 @@ const {runCombatLoop}=require('../src/shared/combatLoop');
 const {calculateBattleTickMs,calculateWebBattleCooldownMs}=require('../src/shared/battleTiming');
 const {EnhanceService}=require('../src/services/enhance/enhanceService');
 const rewards=require('../src/services/battle/battleRewardRules');
-const {normalZoneExpMultiplier}=require('../src/shared/normalZoneExp');
+const {normalZoneExpMultiplier,zoneMonsterExp}=require('../src/shared/normalZoneExp');
 const {expToNextLevel}=require('../src/shared/progression');
 const {ZONE_BY_KEY}=require('../src/shared/zones');
 const JOBS=['swordsman','mage','archer'];
@@ -43,9 +43,9 @@ async function benchmark(snapshot,seedValue=20260930,runs=50,plan=null){
  sec+=calculateWebBattleCooldownMs({roundCount,perRoundMs:calculateBattleTickMs(stats.agi),lost})/1000+(hp<=0?.42:0);dead+=Number(lost);count++;fees+=Math.max(0,m.entryFee??ZONE_BY_KEY[zone].defaultEntryFee??0)*w;}
  assert.ok(hp<=0,`${job} Lv${level} ${m.name} unkillable`);
  gold+=Math.round(Math.max(m.goldReward||0,rewards.getDynamicGoldPoolFloor(zone,1))*mod.goldMultiplier)*w;
- exp+=Math.round(m.expReward*mod.expMultiplier*normalZoneExpMultiplier(zone,level))*w;weight+=w;}
+ exp+=Math.round(zoneMonsterExp(zone,m.expReward)*mod.expMultiplier*normalZoneExpMultiplier(zone,level))*w;weight+=w;}
  seconds+=sec*w;deaths+=dead*w;bouts+=count*w;
- details.push({zone,level,job,id:m.id,name:m.name,weight:w,gold:m.goldReward,exp:m.expReward,secondsPerKill:sec/runs,goldMultiplier:mod.goldMultiplier,expMultiplier:mod.expMultiplier,deathPct:dead/count*100});
+ details.push({zone,level,job,id:m.id,name:m.name,weight:w,gold:m.goldReward,exp:zoneMonsterExp(zone,m.expReward),secondsPerKill:sec/runs,goldMultiplier:mod.goldMultiplier,expMultiplier:mod.expMultiplier,deathPct:dead/count*100});
  }
  rows.push({zone,level,tier:tier(level),job,secondsPerKill:seconds/weight,killsPerHour:weight/seconds*3600,goldPerHour:gold/seconds*3600,netGoldPerHour:(gold-fees)/seconds*3600,expPerHour:exp/seconds*3600,deathPct:deaths/bouts*100,goldMultiplier:mod.goldMultiplier,expMultiplier:mod.expMultiplier});
  }

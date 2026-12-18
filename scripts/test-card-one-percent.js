@@ -1,0 +1,40 @@
+'use strict';
+const fs=require('node:fs');
+const assert=require('node:assert/strict');
+const {BSON}=require('mongodb');
+const {calculateFinalDropChance,isMonsterCardItem,buildMonsterDropPool}=require('../src/services/battle/battleRewardRules');
+const {ShopService}=require('../src/services/shop/shopService');
+const {isUnavailableEquipment}=require('../src/shared/equipmentAvailability');
+const snapshot=process.argv.find(a=>a.startsWith('--snapshot='))?.slice(11);
+assert.ok(snapshot,'Pass --snapshot= with parse-verified monsters/items BSON');
+function rows(name){const bytes=fs.readFileSync(`${snapshot}/${name}.bson`),out=[];for(let p=0;p<bytes.length;){const n=bytes.readInt32LE(p);assert.ok(n>=5&&p+n<=bytes.length);out.push(BSON.deserialize(bytes.subarray(p,p+n)));p+=n;}return out;}
+const card={id:'monster-card-test',equipSlot:'special',monsterCardOf:'test',tier:'A'};
+assert.ok(isMonsterCardItem(card));
+assert.equal(calculateFinalDropChance(1,{dropPct:400,rareDropPct:300},card),1);
+assert.equal(calculateFinalDropChance(5,{},card),1);
+assert.equal(calculateFinalDropChance(.4,{},card),.4);
+assert.equal(calculateFinalDropChance(1,{dropPct:400,rareDropPct:300},{id:'ordinary',tier:'A'}),8);
+(async()=>{const monsters=rows('monsters'),items=new Map(rows('items').map(i=>[i.id,i]));const monster=monsters.find(m=>m.id==='metal-steel-crown');assert.ok(monster);const shop=Object.create(ShopService.prototype);shop.itemRepository={findById:async id=>items.get(id)};
+const mongo=require('../src/adapters/mongo/createMongoClient');const oldDb=mongo.getMongoDb,oldRandom=Math.random;
+try{mongo.getMongoDb=async()=>({collection:name=>{assert.equal(name,'monsters');return {findOne:async()=>monster}}});
+ const pool=(await buildMonsterDropPool(shop,monster)).filter(d=>Number(d.chance)>0&&items.has(d.itemId)&&!isUnavailableEquipment(items.get(d.itemId)));
+ const cardWeight=pool.filter(d=>isMonsterCardItem(items.get(d.itemId))).reduce((s,d)=>s+Number(d.chance),0);
+ const nonCardWeight=pool.filter(d=>!isMonsterCardItem(items.get(d.itemId))).reduce((s,d)=>s+Number(d.chance),0);
+ assert.ok(cardWeight/(cardWeight+nonCardWeight)>.01,'baseline must expose the over-1% chest bug');
+ const chest=await require('../src/services/battle/worldBossChestWeights').buildWorldBossChestPool(shop,monster);
+ const total=chest.reduce((sum,drop)=>sum+drop.chance,0);
+ const cardId='monster-card-metal-steel-crown';
+ const index=chest.findIndex(drop=>drop.itemId===cardId);
+ assert.ok(index>=0);
+ const start=chest.slice(0,index).reduce((sum,drop)=>sum+drop.chance,0)/total;
+ const probability=chest[index].chance/total;
+ const combined=chest.reduce((sum,drop)=>sum+(isMonsterCardItem(items.get(drop.itemId))?drop.chance:0),0)/total;
+ assert.ok(combined<=.01+1e-12 && probability>0);
+ const epsilon=1e-8;
+ for(const [roll,expected] of [[start-epsilon,false],[start+epsilon,true],[start+probability-epsilon,true],[start+probability+epsilon,false]]){
+   if(roll<0||roll>=1)continue;
+   Math.random=()=>roll;
+   assert.equal((await shop._rollWorldBossChest(monster.id)).entry.itemId===cardId,expected);
+ }
+ console.log(JSON.stringify({baselineCardPct:cardWeight/(cardWeight+nonCardWeight)*100,afterCardPct:combined*100,availableRewards:chest.length,directCardCapPct:calculateFinalDropChance(1,{dropPct:400,rareDropPct:300},items.get(cardId))}));
+}finally{mongo.getMongoDb=oldDb;Math.random=oldRandom;}})().catch(e=>{console.error(e.stack);process.exitCode=1});

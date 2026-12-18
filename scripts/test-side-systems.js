@@ -6,33 +6,37 @@ const {MongoClient,BSON}=require('mongodb');
 const fs=require('fs');
 async function main(){
  const mongo=await MongoMemoryServer.create(),client=await MongoClient.connect(mongo.getUri()),db=client.db('side_systems_isolated');
+ process.env.MONGODB_URI=mongo.getUri(); process.env.MONGODB_DB_NAME='side_systems_isolated';
  require('../src/adapters/mongo/createMongoClient').getMongoDb=async()=>db;
+ const seasonKey='test-season';
  const {createStandaloneCurrencySettlement}=require('../src/adapters/mongo/standaloneCurrencySettlement');
  const currency=createStandaloneCurrencySettlement({getDb:async()=>db});
  const progress={findByPlayerId:id=>db.collection('progress').findOne({playerId:id}),save:async p=>{const {_id,...doc}=p;await db.collection('progress').updateOne({playerId:p.playerId},{$set:doc},{upsert:true});},saveIfUnchanged:async(p,stamp)=>{const {_id,...doc}=p;return(await db.collection('progress').updateOne({playerId:p.playerId,updatedAt:stamp},{$set:doc})).matchedCount===1;},updateFields:async(id,fields)=>db.collection('progress').updateOne({playerId:id},{$set:fields})};
  const wallet={findByPlayerId:id=>db.collection('wallets').findOne({playerId:id}),save:async w=>{const {_id,...doc}=w;await db.collection('wallets').updateOne({playerId:w.playerId},{$set:doc});}};
  const items={findById:id=>db.collection('items').findOne({id}),findAll:()=>db.collection('items').find().toArray()};
  const reward={grantCurrency:async x=>currency.grantCurrencyAtomic({...x,playerId:x.discordId})};
- const fresh=async(id,gold=100000,diamond=10)=>{await db.collection('progress').insertOne({playerId:id,level:50,equipment:{},inventory:[],pets:[],flags:{},updatedAt:new Date().toISOString()});await db.collection('wallets').insertOne({playerId:id,gold,diamond});};
+ const fresh=async(id,gold=100000,diamond=10)=>{await db.collection('progress').insertOne({playerId:id,seasonKey,level:50,equipment:{},inventory:[],pets:[],flags:{},updatedAt:new Date().toISOString()});await db.collection('wallets').insertOne({playerId:id,seasonKey,gold,diamond});};
  try{
   const raw=fs.readFileSync(process.argv.find(x=>x.startsWith('--items-snapshot='))?.slice(17) || '/Users/riuchen/Documents/game-backups/side-systems-20261004/items.bson');const docs=[];for(let p=0;p<raw.length;){const n=raw.readInt32LE(p);const d=BSON.deserialize(raw.subarray(p,p+n));delete d._id;docs.push(d);p+=n;}await db.collection('items').insertMany(docs);
   await db.collection('wallets').createIndex({playerId:1},{unique:true});
-  await db.collection('serverEventConfig').insertOne({_id:'default',passSeasonKey:'test-season'});
+  await require('../src/services/access/seasonStateStore').activate(seasonKey);
+  await require('../src/services/access/maintenanceStore').setState({enabled:false,strict:false,openAt:null,activateAt:null});
+  await db.collection('serverEventConfig').insertOne({_id:'default',passSeasonKey:seasonKey});
   await fresh('pass');
   const {PassService}=require('../src/services/pass/passService');const pass=new PassService({progressRepository:progress,itemRepository:items,rewardService:reward});
-  assert.equal((await pass.getState('pass')).pointsPerLevel,1000);
-  await assert.rejects(()=>pass.claim('pass','P',1,'free'));
-  await pass.adminAddPoints('pass',30000,{set:true});
-  const unlock=await Promise.allSettled(Array.from({length:10},()=>pass.unlock('pass','P')));assert.equal(unlock.filter(x=>x.status==='fulfilled').length,1);assert.equal((await wallet.findByPlayerId('pass')).diamond,5);
-  const claims=await Promise.allSettled(Array.from({length:10},()=>pass.claim('pass','P',1,'free')));assert.equal(claims.filter(x=>x.status==='fulfilled').length,1);
-  for(let level=1;level<=30;level++){if(level>1)await pass.claim('pass','P',level,'free');await pass.claim('pass','P',level,'paid');}
+  assert.equal((await pass.getState('pass')).pointsPerLevel,250);
+  await assert.rejects(()=>pass.claim('pass','P',1,'free',seasonKey));
+  await pass.adminAddPoints('pass',7500,{set:true});
+  const unlock=await Promise.allSettled(Array.from({length:10},()=>pass.unlock('pass','P',seasonKey)));assert.equal(unlock.filter(x=>x.status==='fulfilled').length,1);assert.equal((await wallet.findByPlayerId('pass')).diamond,5);
+  const claims=await Promise.allSettled(Array.from({length:10},()=>pass.claim('pass','P',1,'free',seasonKey)));assert.equal(claims.filter(x=>x.status==='fulfilled').length,1);
+  for(let level=1;level<=30;level++){if(level>1)await pass.claim('pass','P',level,'free',seasonKey);await pass.claim('pass','P',level,'paid',seasonKey);}
   assert.equal((await wallet.findByPlayerId('pass')).gold,100000+114750+229500);assert.equal((await wallet.findByPlayerId('pass')).diamond,8);
   assert(!(await progress.findByPlayerId('pass')).inventory.some(x=>x.itemId==='chest-a-weapon-select'));
   assert.equal((await progress.findByPlayerId('pass')).inventory.filter(x=>x.itemId==='gem-s-tier').reduce((n,x)=>n+(x.stackCount||x.quantity||1),0),5);
-  for(const level of [0,31,1.5,'bad'])await assert.rejects(()=>pass.claim('pass','P',level,'free'));
-  await fresh('retry');await pass.adminAddPoints('retry',1000,{set:true});let broken=true;const original=progress.saveIfUnchanged;progress.saveIfUnchanged=async(...args)=>{if(broken){broken=false;throw Error('injected-backpack-failure');}return original(...args);};await assert.rejects(()=>pass.claim('retry','R',1,'free'),/injected/);await pass.claim('retry','R',1,'free');assert.equal((await wallet.findByPlayerId('retry')).gold,101650);progress.saveIfUnchanged=original;
+  for(const level of [0,31,1.5,'bad'])await assert.rejects(()=>pass.claim('pass','P',level,'free',seasonKey));
+  await fresh('retry');await pass.adminAddPoints('retry',1000,{set:true});let broken=true;const original=progress.saveIfUnchanged;progress.saveIfUnchanged=async(...args)=>{if(broken){broken=false;throw Error('injected-backpack-failure');}return original(...args);};await assert.rejects(()=>pass.claim('retry','R',1,'free',seasonKey),/injected/);await pass.claim('retry','R',1,'free',seasonKey);assert.equal((await wallet.findByPlayerId('retry')).gold,101650);progress.saveIfUnchanged=original;
   const pts=await Promise.all(Array.from({length:20},()=>pass.addPointsOnce('retry',50,'same-run')));assert.equal(pts.filter(Boolean).length,1);assert.equal((await pass.getState('retry')).points,1050);
-  await fresh('pass-poor',0,0);await assert.rejects(()=>pass.unlock('pass-poor','Poor'));await db.collection('wallets').updateOne({playerId:'pass-poor'},{$set:{diamond:5}});await pass.unlock('pass-poor','Poor');assert.equal((await wallet.findByPlayerId('pass-poor')).diamond,0);
+  await fresh('pass-poor',0,0);await assert.rejects(()=>pass.unlock('pass-poor','Poor',seasonKey));await db.collection('wallets').updateOne({playerId:'pass-poor'},{$set:{diamond:5}});await pass.unlock('pass-poor','Poor',seasonKey);assert.equal((await wallet.findByPlayerId('pass-poor')).diamond,0);
   await pass.resetSeason('next');assert.equal((await pass.getState('pass')).level,0);assert.equal((await pass.getState('pass')).unlocked,false);
   console.log('PASS pass: 60 rewards, 10-way unlock/claim, crash retry, 20-way points, season reset, budget');
   const {AuctionService}=require('../src/services/auction/auctionService');const {auctionRepository}=require('../src/services/auction/auctionRepository');

@@ -1,0 +1,72 @@
+'use strict';
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const assert=require('node:assert/strict');
+const {MongoMemoryServer}=require('mongodb-memory-server');
+const {MongoClient,BSON}=require('mongodb');
+const {createStandaloneCurrencySettlement}=require('../src/adapters/mongo/standaloneCurrencySettlement');
+const {maintain,unpack,change,eligible}=require('./lib/history-storage');
+(async()=>{
+  const mongo=await MongoMemoryServer.create(),client=await MongoClient.connect(mongo.getUri());
+  const db=client.db('isolatedHistory'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'history-'));
+  const m={database:db.databaseName,completedAt:new Date().toISOString()};
+  const old=new Date(Date.now()-40*86400000);
+  const battle={_id:'a',key:'a',status:'complete',handoffAt:old,handoffComplete:true,completedAt:old,monster:{name:'boss',seq:10,drops:['x'.repeat(1024)]},rewards:{p:{exp:2}}};
+  const input={playerId:'p',currencyType:'gold',amount:30,source:'monster:kill-reward',sourceRef:'unique',operator:'system'};
+  const journal=db.collection('currencyOperations'),tx=db.collection('transactions'),battles=db.collection('normalLiveSettlements');
+  const daily=db.collection('goldDailyHistory');
+  const raw=async c=>c.find({},{raw:true}).toArray();
+  const snapshot=async()=>{for(const c of [tx,journal,battles])fs.writeFileSync(path.join(dir,db.databaseName,c.collectionName+'.bson'),Buffer.concat(await raw(c)));};
+  try{
+    fs.mkdirSync(path.join(dir,db.databaseName));
+    await db.collection('wallets').insertOne({playerId:'p',gold:3});
+    const repo=createStandaloneCurrencySettlement({getDb:async()=>db});
+    const first=await repo.grantCurrencyAtomic(input);
+    await journal.updateOne({},{$set:{completedAt:old}});
+    await battles.insertOne(battle);
+    for(const override of [{handoffComplete:false},{status:'pending'},{completedAt:new Date()},{rewardProgress:{}}])
+      assert(!change('normalLiveSettlements',{...battle,...override},Date.now()));
+    const sample={playerId:'p',source:'level:exp-overflow',currencyType:'gold',sourceRef:'',direction:'credit',amount:1,operator:'system',createdAt:old.toISOString()};
+    for(const override of [{currencyType:'diamond'},{sourceRef:'a'},{source:'donation'},{createdAt:new Date().toISOString()}])
+      assert(!eligible({...sample,_id:new BSON.ObjectId(),...override},Date.now()));
+    await tx.insertMany(Array.from({length:600},()=>({...sample})));
+    await tx.insertMany(Array.from({length:105},()=>({...sample,createdAt:new Date().toISOString()})));
+    const all=await raw(tx);
+    await snapshot();
+    const preview=await maintain(db,dir,m);
+    assert.equal(preview.transactions.rows,600);
+    assert.equal(preview.currencyOperations.rows,1);
+    assert.equal(await tx.countDocuments(),706);
+    const applied=await maintain(db,dir,m,{apply:true,throttle:0});
+    assert.deepEqual({...preview,apply:true},applied);
+    const saved=await daily.find().toArray();
+    assert.deepEqual([...saved.flatMap(unpack),...await raw(tx)].sort(Buffer.compare),all.sort(Buffer.compare));
+    assert.deepEqual((await battles.findOne()).rewards,battle.rewards);
+    const retry=await repo.grantCurrencyAtomic(input);
+    assert.equal(retry.duplicated,true);assert.equal(retry.wallet.gold,33);
+    assert.deepEqual(retry.transaction,first.transaction);
+    await assert.rejects(repo.grantCurrencyAtomic({...input,amount:1}),e=>e.code==='IDEMPOTENCY_CONFLICT');
+    // Simulate a stopped batch with a durable history bucket and a subset of the originals left.
+    await daily.updateOne({_id:saved[0]._id},{$set:{pending:true}});
+    await tx.insertMany(unpack(saved[0]).slice(0,10).map(b=>BSON.deserialize(b)));
+    await snapshot();
+    await maintain(db,dir,m,{apply:true,throttle:0});
+    assert.equal(await daily.countDocuments({pending:true}),0);
+    assert.equal(await tx.countDocuments(),106);
+    assert.equal(await daily.countDocuments(),2);
+    await snapshot();
+    assert.equal((await maintain(db,dir,m)).transactions.rows,0);
+    const uuid=()=> 'currency:'+require('node:crypto').randomUUID();
+    const fee={...sample,_id:uuid(),amount:-50,direction:'debit',source:'monster:entry-fee',operator:'monster_zone:web_enter_battle',expireAt:new Date(Date.now()+86400000)};
+    const pending={...fee,_id:uuid()}, premium={...fee,_id:uuid(),currencyType:'diamond'},ref={...fee,_id:uuid(),sourceRef:'paid'};
+    await journal.insertOne({_id:pending._id,status:'pending'});
+    await tx.insertMany([fee,pending,premium,ref]);
+    await snapshot();
+    const retention=await maintain(db,dir,m,{apply:true,throttle:0});
+    assert.equal(retention.transactions.extended,1);
+    assert.equal((await tx.findOne({_id:fee._id})).expireAt,undefined);
+    assert.equal(await tx.countDocuments({expireAt:{$exists:true}}),3);
+    assert(!eligible(premium,Date.now()));
+    assert(eligible({...fee,expireAt:undefined},Date.now()));
+    console.log('PASS replay, conflict, protected history, BSON recovery, interrupted resume, repeat');
+  }finally{await client.close();await mongo.stop();fs.rmSync(dir,{recursive:true,force:true});}
+})().catch(e=>{console.error(e);process.exitCode=1;});

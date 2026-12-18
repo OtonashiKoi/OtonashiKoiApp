@@ -33,6 +33,43 @@ async function main() {
    assert.ok(boostDamage>baseDamage);assert.equal(chords,1);
    const restarted=clone(a.room);assert.deepEqual(createLiveCombat().advance(restarted,15000),a.engine.advance(a.room,15000));
  });
+ await check("狂戰士本人命中 5 回合集滿戰意，爆發 7 回合，重播與換層保留剩餘次數",()=>{
+   const war=member("war","job_berserker_t2_v1");
+   war.progressSnapshot={berserkGauge:{count:5}};
+   const {room,engine}=begin([war]);
+   const party=require("../src/shared/partyCombatState");
+   // [戰意格數, 爆發剩餘次數]，依序為入場、首輪爆發、重新集氣、下輪發動。
+   const expected = [
+     [5,0], [0,6], [0,5], [0,4], [0,3], [0,2], [0,1], [0,0],
+     [1,0], [2,0], [3,0], [4,0], [5,0], [0,6],
+   ];
+   let hits=0,enemyActions=0;
+   for(let i=1;i<=80 && hits<expected.length-1;i++){
+     const {action}=engine.advance(room,1000*i);
+     const current=room.members[0];
+     if(action.type==="monster"){
+       enemyActions++;
+       assert.equal(current.floorAttackRounds,hits);
+     }
+     hits=current.floorAttackRounds;
+     const { warGaugeCount, warGaugeRemaining } = action.jobStateAfter;
+     assert.deepEqual([warGaugeCount, warGaugeRemaining], expected[hits]);
+   }
+   assert.equal(hits,13);assert.ok(enemyActions>0);
+   const saved=clone(room);
+   assert.deepEqual(createLiveCombat().advance(saved,99000),engine.advance(room,99000));
+   assert.deepEqual(saved.members[0].partyJobState,room.members[0].partyJobState);
+   const current=room.members[0];
+   const before=party.battleOptions(current);
+   assert.ok([5,6].includes(before.warGaugeRemaining));
+   party.endFloor(current,true);
+   party.beginFloor(current,monster);
+   assert.equal(party.battleOptions(current).warGaugeRemaining,before.warGaugeRemaining);
+   const restored={...war,progressSnapshot:party.persistedState(current,100000)};
+   party.beginFloor(restored,monster);
+   assert.equal(party.battleOptions(restored).warGaugeRemaining,before.warGaugeRemaining);
+   assert.equal(party.battleOptions(restored).warGaugeCount,0);
+ });
  await check("戰中血祭開啟於下一次出手扣HP一次，關閉後移除攻擊加成；無需重置戰鬥",()=>{
    const a=begin([member("war","job_berserker_t2_v1")]);a.engine.advance(a.room,1000);
    const before=a.room.members[0].currentHp;a.room.members[0].strategy={sacrifice:true,sacrificeActivationId:"blood-1"};

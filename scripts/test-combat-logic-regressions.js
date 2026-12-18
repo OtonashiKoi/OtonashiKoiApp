@@ -26,6 +26,30 @@ function withFixedRandom(fn, value = 0.5) {
   try { return fn(); } finally { Math.random = original; }
 }
 
+// 固定普攻傷害並保證追擊觸發，檢查來源從寵物實例一路傳到最終戰報。
+const { PetService } = require("../src/services/pet/petService");
+const petService = new PetService({});
+const echoEffect = value => ({ key: "echo_strike", trigger: "passive", params: { chance: 100, value } });
+function echoBattle(equipped, playerActiveEffects = []) {
+  return withFixedRandom(() => runCombatLoop(
+    { ...PLAYER, atk: 1251 }, { ...MONSTER, maxHp: 1309591 }, "追擊木樁", 1309591, 1,
+    { equipped, playerActiveEffects, forcePlayerHit: true, skipMonsterAttack: true }
+  ));
+}
+const pausedAnchor = { itemId: "s-legend-resonance", equipSlot: "anchor", passiveEffects: [echoEffect(90)] };
+for (const [speciesName, percent, damage] of [["月影狼王", 35, 438], ["焰牙狼", 30, 375]]) {
+  const pet = { uuid: "wolf", speciesName, nickname: "小狼", stage: "grown", satiety: 100, combatPassives: [echoEffect(percent)] };
+  const entry = petService.buildPetCombatEntry({ activePetUuid: pet.uuid, pets: [pet] });
+  const result = echoBattle({ pet_companion: entry, anchor: pausedAnchor });
+  assert(result.roundLogs[0].includes(`**${speciesName}的咬擊追打**！再造成 **${damage}** 點傷害！（怪物剩 ${1308340 - damage} HP）`));
+  assert.equal(result.totalDamage, 1251 + damage);
+  assert.equal(pet.combatPassives[0].params.petName, undefined);
+}
+assert.equal(echoBattle({ anchor: pausedAnchor }).totalDamage, 1251);
+assert(echoBattle({}, [echoEffect(35)]).roundLogs[0].includes("**追擊**！再造成 **438**"));
+const echoGear = { itemName: "測試裝備", passiveEffects: [echoEffect(35)] };
+assert(echoBattle({ weapon: echoGear }).roundLogs[0].includes("**測試裝備的追擊**"));
+
 // 三元牌的固定補打也算命中連擊：龍王戰意逐段疊層，後段傷害吃到先前層數。
 const dragonTripleEffects = [
   { key: "triple_strike", params: { value: 3 } },
@@ -53,7 +77,7 @@ assert(dragonTripleCombo.roundLogs[0].includes("連擊疊加！攻擊 **+12%**")
   "三元補打後的一般連擊應從已累積的戰意層數繼續增加");
 
 // 以實際三回合反擊傷害驗證門檻，避免只比對條件文字。
-for (const [diff, damage] of [[5, 255], [6, 170], [15, 170], [16, 85]]) {
+for (const [diff, damage] of [[5, 333], [6, 222], [15, 222], [16, 111]]) {
   const result = withFixedRandom(() => runCombatLoop(
     { ...PLAYER, agi: MONSTER.agi + diff }, { ...MONSTER }, "敏捷門檻木樁", MONSTER.maxHp, 3,
     { skipPlayerAttack: true }
@@ -104,7 +128,7 @@ const monsterCard = {
 };
 // AGI 跳過整個怪物主動行動：普攻及傷害技能需同步跳過，BOSS 共用規則。
 for (const isWorldBoss of [false, true]) {
-  for (const [diff, damage, activations] of [[5, 555, 3], [6, 370, 2], [15, 370, 2], [16, 185, 1]]) {
+  for (const [diff, damage, activations] of [[5, 723, 3], [6, 482, 2], [15, 482, 2], [16, 241, 1]]) {
     const result = withFixedRandom(() => runCombatLoop(
       { ...PLAYER, agi: MONSTER.agi + diff }, { ...MONSTER }, "敏捷技能木樁", MONSTER.maxHp, 3,
       { skipPlayerAttack: true, monsterEquipped: monsterCard, isWorldBoss, monsterIsBoss: isWorldBoss }

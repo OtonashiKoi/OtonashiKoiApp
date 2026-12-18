@@ -17,7 +17,7 @@ const {
   seasonResetAllPlayers,
   buildSeasonResetBackup,
 } = require("../src/services/admin/seasonResetService");
-const { createRun, getRun } = require("../src/services/admin/seasonResetCoordinator");
+const { createRun, getRun, resumeRun, seasonBackupDirectory } = require("../src/services/admin/seasonResetCoordinator");
 
 const APPLY = process.env.APPLY === "1";
 const PLAYER_ID = String(process.env.PLAYER_ID || "").trim() || null;
@@ -25,14 +25,14 @@ const KEEP_LEDGER = process.env.KEEP_LEDGER === "1";
 const SEASON_KEY = String(process.env.SEASON_KEY || "").trim() || null;
 
 function backupPath(label) {
-  const dir = path.resolve(__dirname, "../backups");
-  fs.mkdirSync(dir, { recursive: true });
+  const dir = seasonBackupDirectory();
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   return path.join(dir, `season-reset-${label}-${stamp}.json`);
 }
 
 function writeBackup(file, payload) {
-  fs.writeFileSync(file, JSON.stringify(payload));
+  fs.writeFileSync(file, JSON.stringify(payload), { mode: 0o600, flag: "wx" });
   console.log(`✅ 備份已寫入：${file}`);
 }
 
@@ -48,7 +48,9 @@ async function resetOne() {
 
 async function resetAll() {
   if (!APPLY) return seasonResetAllPlayers({ dryRun: true, keepLedger: KEEP_LEDGER });
-  const queued = await createRun({ seasonKey: SEASON_KEY, keepLedger: KEEP_LEDGER });
+  const queued = process.env.SEASON_RUN_ID
+    ? await resumeRun(process.env.SEASON_RUN_ID)
+    : await createRun({ seasonKey: SEASON_KEY, keepLedger: KEEP_LEDGER });
   console.log(`✅ 已建立安全背景工作：${queued._id}`);
   const terminal = new Set(["completed", "failed", "blocked"]);
   let run = queued;
@@ -57,6 +59,7 @@ async function resetAll() {
     run = await getRun(queued._id);
     console.log(`進度：${run.status} ${run.processed || 0}/${run.total || "?"}`);
   }
+  if (run.status !== "completed") throw new Error(`換季 ${run._id} ${run.status}：${run.error || "請查工作紀錄"}`);
   return run;
 }
 

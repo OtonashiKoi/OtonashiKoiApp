@@ -10,13 +10,15 @@ const stats={atk:100,maxHp:10000,str:0,agi:1,vit:0,int:0,dex:100,luk:0,level:65,
 function fixture(){
  let now=1000,state={activeMonsterSeq:1,normalLiveSpawnAt:1000,currentHp:1000000,damageMap:{},participants:[]},fail=false,failProgress=false,writeCount=0,wipeCount=0;
  const progress=new Map(),gold=new Map(),operations=new Map(),monster={id:'hutao-fixture',seq:1,name:'胡桃',zone,calc:{...stats,atk:30,maxHp:1000000}};
- const sc={worldBossServiceFor:()=>({markBossWiped:async()=>{wipeCount++;}}),progressRepository:{findByPlayerId:async id=>structuredClone(progress.get(id)),updateFields:async(id,fields)=>{writeCount++;Object.assign(progress.get(id),structuredClone(fields));},saveIfUnchanged:async(next,expected)=>{if(failProgress||progress.get(next.playerId).updatedAt!==expected)return false;progress.set(next.playerId,structuredClone(next));return true;}},
+ const sc={
+ worldBossRepository:{getEventChoice:async()=>null,replaceEventChoice:async()=>true,finishEventChoice:async()=>{}},
+ hutaoEventService:{ensureRun:async()=>({resolvedMarks:[],blocking:false,effect:null}),startQuiz:async()=>({resolvedMarks:[],blocking:true,quiz:{endsAt:now+13200}})},worldBossServiceFor:()=>({getConfigWithStatus:async()=>({state:{},config:{enabled:true},status:{canChallenge:true}}),markBossWiped:async()=>{wipeCount++;}}),progressRepository:{findByPlayerId:async id=>structuredClone(progress.get(id)),updateFields:async(id,fields)=>{writeCount++;Object.assign(progress.get(id),structuredClone(fields));},saveIfUnchanged:async(next,expected)=>{if(failProgress||progress.get(next.playerId).updatedAt!==expected)return false;progress.set(next.playerId,structuredClone(next));return true;}},
  monsterService:{getState:async()=>structuredClone(state),listMonsters:async()=>[monster],saveStateIfActiveMonster:async(next,z,seq,hp)=>{if(fail||state.activeMonsterSeq!==seq||state.currentHp!==hp)return false;state=structuredClone(next);return true;}},
  rewardService:{grantCurrency:async input=>{const previous=operations.get(input.sourceRef);if(previous){if(previous.error)throw previous.error;return previous;}
  if((gold.get(input.discordId)||0)+input.amount<0){const error=Object.assign(Error('gold insufficient'),{code:'INSUFFICIENT_BALANCE'});operations.set(input.sourceRef,{error});throw error;}
  gold.set(input.discordId,(gold.get(input.discordId)||0)+input.amount);operations.set(input.sourceRef,input);return input;}}};
  const scene=new ZoneCombatScene({now:()=>now,emit:()=>{}}),engine=new NormalLiveCombat({now:()=>now,auto:false,starterNpcs:false,scene,emit:()=>{}});
- function add(id,extra={}){progress.set(id,{playerId:id,activeCharacterSlot:1,seasonKey:'test',inventory:[],updatedAt:'0',...extra});gold.set(id,100000);}
+ function add(id,extra={}){progress.set(id,{playerId:id,activeCharacterSlot:1,seasonKey:'test',combatPotionSettings:{autoHeal:false},inventory:[],updatedAt:'0',...extra});gold.set(id,100000);}
  async function join(id,card=false,extra={}){const promise=engine.join({sc,zone,monster,actorId:id,actorName:id,stats:{...stats,...extra},monsterStats:monster.calc,options:{playerName:id,playerLevel:65,equipped:card?{special_1:{monsterCardSkill:{key:'hutao_riichi'}}}:{}}});promise.catch(()=>{});await engine.queues.get(zone);return {promise,actor:engine.players.get(id)};}
  return {sc,engine,scene,add,join,progress,gold,operations,state:()=>state,time:n=>now=n,now:()=>now,setState:s=>state=structuredClone(s),fail:v=>fail=v,failProgress:v=>failProgress=v,writes:()=>writeCount,wipes:()=>wipeCount,close:()=>{const r=engine.zones.get(zone);if(r&&!r.closed)engine.failRoom(r,Error('fixture completed'));}};
 }
@@ -28,6 +30,11 @@ await check('opening 50% tsumo: only holder four 30% ATK hits; party AGI+15; no 
  assert.equal(f.engine.players.get('A').attacks,0);assert.equal(f.state().normalLive.actors.B.riichi.agiUntil,16000);
  assert.equal(rules.timedStats(stats,f.progress.get('B').hutaoRiichi,15999).agi,16);assert.equal(rules.timedStats(stats,f.progress.get('B').hutaoRiichi,16000).agi,1);
  assert.ok(f.scene.publicSnapshot(f.scene.scenes.get(zone)).events.some(e=>e.fx==='tsumo'));
+ const contacts=f.scene.publicSnapshot(f.scene.scenes.get(zone)).events.filter(e=>e.kind==='hit'&&e.fx==='chain');
+ assert.deepEqual(contacts.map(e=>e.damage),[30,30,30,30]);
+ assert.equal(f.state().normalLive.actors.A.hp,stats.maxHp);
+ assert.equal(f.engine.vitals.get('A').events.filter(e=>e.kind==='hit').length,0,'tsumo must not publish self-damage');
+ assert.equal(f.engine.vitals.get('B').events.filter(e=>e.kind==='hit').length,0,'tsumo must not hurt teammates');
  const written=f.writes();await riichi.flush(f.sc,f.state());assert.equal(f.writes(),written,'same committed buff must not repeatedly rewrite progress');f.close();
 });
 await check('50% boundary misses: current HP cost 10%, party LUK+5 for exactly 15s, no attack/extra proc',async()=>{

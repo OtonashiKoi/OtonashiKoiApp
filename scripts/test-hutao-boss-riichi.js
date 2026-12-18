@@ -10,7 +10,10 @@ const stats={atk:100,maxHp:10000,str:0,agi:1,vit:0,int:0,dex:100,luk:0,level:65,
 function fixture(){
  let now=1000,state={activeMonsterSeq:1,normalLiveSpawnAt:1000,currentHp:1000000,damageMap:{},participants:[]},fail=false,failProgress=false,writeCount=0;
  const progress=new Map(),gold=new Map(),operations=new Map(),monster={id:'hutao-fixture',seq:1,name:'胡桃',zone,calc:{...stats,atk:30,maxHp:1000000}};
- const sc={hutaoEventService:{ensureRun:async()=>({resolvedMarks:[],blocking:false,effect:null}),startQuiz:async()=>({resolvedMarks:[],blocking:true,quiz:{endsAt:now+13200}})},progressRepository:{findByPlayerId:async id=>structuredClone(progress.get(id)),updateFields:async(id,fields)=>{writeCount++;Object.assign(progress.get(id),structuredClone(fields));},saveIfUnchanged:async(next,expected)=>{if(failProgress||progress.get(next.playerId).updatedAt!==expected)return false;progress.set(next.playerId,structuredClone(next));return true;}},
+ const sc={
+ worldBossRepository:{getEventChoice:async()=>null,replaceEventChoice:async()=>true,finishEventChoice:async()=>{}},
+ worldBossServiceFor:()=>({getConfigWithStatus:async()=>({state:{},config:{enabled:true},status:{canChallenge:true}})}),
+ hutaoEventService:{ensureRun:async()=>({resolvedMarks:[],blocking:false,effect:null}),startQuiz:async()=>({resolvedMarks:[],blocking:true,quiz:{endsAt:now+13200}})},progressRepository:{findByPlayerId:async id=>structuredClone(progress.get(id)),updateFields:async(id,fields)=>{writeCount++;Object.assign(progress.get(id),structuredClone(fields));},saveIfUnchanged:async(next,expected)=>{if(failProgress||progress.get(next.playerId).updatedAt!==expected)return false;progress.set(next.playerId,structuredClone(next));return true;}},
  monsterService:{getState:async()=>structuredClone(state),listMonsters:async()=>[monster],saveStateIfActiveMonster:async(next,z,seq,hp)=>{if(fail||state.activeMonsterSeq!==seq||state.currentHp!==hp)return false;state=structuredClone(next);return true;}},
  rewardService:{grantCurrency:async input=>{const previous=operations.get(input.sourceRef);if(previous){if(previous.error)throw previous.error;return previous;}
  if((gold.get(input.discordId)||0)+input.amount<0){const error=Object.assign(Error('gold insufficient'),{code:'INSUFFICIENT_BALANCE'});operations.set(input.sourceRef,{error});throw error;}
@@ -61,9 +64,9 @@ await check('actual core heavy attack is one300% hit, next action returns normal
  const session={},p={...stats,agi:1},m={...stats,atk:100,agi:90,hit:100,critRate:0,comboChance:100,maxHp:1000000};
  const options={actionSession:session,liveNormalCombat:true,allowCoopRevive:true,skipPlayerAttack:true,startPlayerHp:10000,startMonsterHp:1000000,playerName:'A',playerLevel:65,equipped:{},monsterIsBoss:true};
  const r=runCombatLoop(p,m,'胡桃',1000000,15,{...options,hutaoBossStrike:true});
- assert.equal(r.damageTaken,300,JSON.stringify(r.roundLogs));assert.equal(r.roundLogs.filter(l=>l.includes('立直重擊')).length,1);
+ assert.equal(r.damageTaken,390,JSON.stringify(r.roundLogs));assert.equal(r.roundLogs.filter(l=>l.includes('立直重擊')).length,1);
  const next=runCombatLoop(p,{...m,comboChance:0},'胡桃',1000000,15,{...options,startPlayerHp:r.finalPlayerHp,hutaoBossStrike:false,liveMonsterStats:{...m,comboChance:0}});
- assert.equal(next.damageTaken,100,JSON.stringify(next.roundLogs));
+ assert.equal(next.damageTaken,130,JSON.stringify(next.roundLogs));
  const controlled=runCombatLoop(p,m,'胡桃',1000000,15,{...options,actionSession:{},hutaoBossStrike:true,liveControlActive:true});assert.equal(controlled.damageTaken,0);
 });
 await check('resolved Mahjong tsumo crushes living players once in durable live state',async()=>{
@@ -84,15 +87,15 @@ await check('real shared room rolls once for all alive players and publishes aft
 });
 await check('shared heavy attack reaches each living actor exactly once',async()=>{
  const f=fixture();f.add('A');f.add('B');await f.join('A');await f.join('B');const room=f.engine.zones.get(zone);room.enemyAt=16000;f.time(16000);Math.random=()=>.6;
- await f.engine.advance(zone);assert.equal(f.state().normalLive.actors.A.hp,9910);assert.equal(f.state().normalLive.actors.B.hp,9910);
- assert.equal(f.state().damageMap.A.taken,90);assert.equal(f.state().damageMap.B.taken,90);
+ await f.engine.advance(zone);assert.equal(f.state().normalLive.actors.A.hp,9883);assert.equal(f.state().normalLive.actors.B.hp,9883);
+ assert.equal(f.state().damageMap.A.taken,117);assert.equal(f.state().damageMap.B.taken,117);
  assert.equal(f.scene.publicSnapshot(f.scene.scenes.get(zone)).events.filter(e=>e.fx==='boss-riichi-strike').length,1);f.close();Math.random=()=>.49;
 });
 await check('crit buff reaches actual combat calculation without doubling base damage',()=>{
  const s={normalLive:{actors:{}}};boss.initialize(s,0);boss.claim(s,15000,true,false,()=>.8);
  const m={...stats,atk:100,agi:90,critRate:0,comboChance:0,maxHp:1000000};
  const r=runCombatLoop(stats,boss.monsterStats(m,s,15000),'胡桃',1000000,15,{actionSession:{},liveNormalCombat:true,skipPlayerAttack:true,startPlayerHp:10000,startMonsterHp:1000000,playerName:'A',playerLevel:65,equipped:{},monsterIsBoss:true});
- assert.equal(r.damageTaken,150,JSON.stringify(r.roundLogs));
+ assert.equal(r.damageTaken,195,JSON.stringify(r.roundLogs));
 });
 await check('failed room CAS does not publish cast, slow or crit buffs',async()=>{
  const f=fixture();f.add('A');await f.join('A');const room=f.engine.zones.get(zone);room.enemyAt=16000;f.time(16000);f.fail(true);await f.engine.advance(zone);

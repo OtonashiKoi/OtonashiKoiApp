@@ -10,7 +10,7 @@ const {MongoMemoryServer}=require('mongodb-memory-server');
  const parse=name=>{const bytes=fs.readFileSync(root+'/snapshot/'+name+'.bson'),docs=[];for(let i=0;i<bytes.length;){const n=bytes.readInt32LE(i);docs.push(require('mongodb').BSON.deserialize(bytes.subarray(i,i+n)));i+=n;}return docs;};
  await db.collection('items').insertMany(parse('items'));await db.collection('monsters').insertMany(parse('monsters'));
  const sc=require('../src/bot/runtimeContext').serviceContext,engine=require('../src/services/realtime/normalLiveCombat').normalLiveCombat;
- engine.starterNpcs=process.env.QA_NPC!=='0';
+ engine.starterNpcs=process.env.QA_NPC==='1';
  const id='qa-flow-player';await sc.playerService.ensurePlayer(id,'流程驗收冒險者');
  const items=await sc.itemService.listItems(),monsters=await sc.monsterService.listMonsters({zone:'normal',includeDisabled:false});
  const npc=require('../src/services/realtime/starterCompanions').buildCompanion('archer','normal',items,monsters);

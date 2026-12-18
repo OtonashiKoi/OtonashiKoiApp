@@ -106,15 +106,15 @@ const casts = (packets, actorId) => packets.filter(p => p.actorId === actorId &&
         }
       } finally { Math.random = () => 0.5; }
     });
-    await check("castle B uses real max HP, decays once per shared cast, and stays at 10%", async () => {
+    await check("ancient city golem heals on its first low-HP cast only; later defensive casts keep their cadence", async () => {
       const f = fixture(monster), turns = []; await f.join("A");
       try {
         for (let t = 1; t <= 31; t++) {
           if (t === 12) await f.join("late");
           const packets = await f.pulse(t);
-          if (casts(packets, "A").length) { turns.push(t); assert.equal(f.state().currentHp, 20000 + Math.round(monster.calc.maxHp * [25, 20, 15, 12.5, 10][Math.min(turns.length - 1, 4)] / 100)); }
-          else assert.equal(f.state().currentHp, 20000);
-          assert.equal(f.state().normalLive.monster.skillTriggerCounts[key], turns.length);
+          if (casts(packets, "A").length) turns.push(t);
+          assert.equal(f.state().currentHp, t === 1 ? 20000 + heal : 20000);
+          assert.equal(f.state().normalLive.monster.skillTriggerCounts[key], 1);
         }
         assert.deepEqual(turns, [1, 6, 11, 16, 21, 26, 31]);
       } finally { await f.close(); }
@@ -139,16 +139,21 @@ const casts = (packets, actorId) => packets.filter(p => p.actorId === actorId &&
         assert.deepEqual(turns, [2, 8, 14]);
       } finally { await f.close(); }
     });
-    await check("late participant shares cooldown and full-HP healing after the first participant dies", async () => {
+    await check("late participant shares the spent heal after the first participant dies", async () => {
       const f = fixture(monster); await f.join("A");
       try {
         await f.pulse(1); await f.join("B");
         f.engine().players.get("A").hp = 1;
-        for (let t = 2; t < 6; t++) assert.equal(casts(await f.pulse(t), "B").length, 0);
-        assert.equal(f.engine().players.has("A"), false);
+        f.state().normalLive.actors.A.hp = 1;
+        for (let t = 2; t < 6; t++) {
+          const actions = await f.pulse(t);
+          assert.equal(casts(actions, "B").length, 0);
+          if (t > 2) assert.ok(actions.every(p => p.actorId !== "A"));
+        }
+        assert.equal(f.state().normalLive.actors.A.hp, 0);
         assert.equal(casts(await f.pulse(6), "B").length, 1);
-        assert.equal(f.state().normalLive.monster.skillTriggerCounts[key], 2);
-        assert.equal(f.state().currentHp, 20000 + Math.round(monster.calc.maxHp * .20));
+        assert.equal(f.state().normalLive.monster.skillTriggerCounts[key], 1);
+        assert.equal(f.state().currentHp, 20000);
         assert.equal(f.state().normalLive.monster.skillReadyTurns[key], 11);
       } finally { await f.close(); }
     });
@@ -211,8 +216,8 @@ const casts = (packets, actorId) => packets.filter(p => p.actorId === actorId &&
         f.time(100 + 4 * calculateBattleTickMs(monster.calc.agi)); f.createEngine(); await f.join("B");
         assert.equal(casts(await f.pulse(5), "B").length, 0);
         assert.equal(casts(await f.pulse(6), "B").length, 1);
-        assert.equal(f.state().currentHp, 20000 + Math.round(monster.calc.maxHp * .20));
-        assert.equal(f.state().normalLive.monster.skillTriggerCounts[key], 2);
+        assert.equal(f.state().currentHp, 20000);
+        assert.equal(f.state().normalLive.monster.skillTriggerCounts[key], 1);
       } finally { await f.close(); }
     });
     await check("lagged pulses use elapsed monster turns and duplicate processing never casts twice", async () => {
@@ -290,7 +295,7 @@ const casts = (packets, actorId) => packets.filter(p => p.actorId === actorId &&
         await lowHp(); assert.equal(casts(await f.pulse(6), "B").length, 1);
         const after = (await canonical.findOne({ _id: `monsterState:${monster.zone}` })).value;
         assert.equal(after.normalLive.monster.skillReadyTurns[key], 11);
-        assert.equal(after.currentHp, 20000 + Math.round(monster.calc.maxHp * .20));
+        assert.equal(after.currentHp, 20000);
       } finally { await f.close(); await db.dropDatabase(); await client.close(); }
     });
     await check("NPC targets share the same monster cooldown and never multiply its heal", async () => {
@@ -307,7 +312,7 @@ const casts = (packets, actorId) => packets.filter(p => p.actorId === actorId &&
         const packets = await f.pulse(2); assert.equal(casts(packets, "A").length, 0);
         assert.equal(f.state().currentHp, 20000);
         for (const npc of room.companions) assert.equal(npc.result.cardCooldowns.monster[key], 4);
-        await f.pulse(6); assert.equal(f.state().currentHp, 20000 + Math.round(monster.calc.maxHp * .20));
+        await f.pulse(6); assert.equal(f.state().currentHp, 20000);
         assert.equal(f.state().normalLive.monster.skillReadyTurns[key], 11);
         assert.ok(buildCompanion("barrier-mage", "ancient_city", items, monsters).stats.maxHp > 0);
       } finally { await f.close(); }

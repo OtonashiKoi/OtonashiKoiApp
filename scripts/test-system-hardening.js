@@ -57,6 +57,15 @@ async function main() {
     await silent({ ...input, sourceRef: "notice-failure" });
     assert.equal((await db.collection("wallets").findOne({ playerId: "p" })).gold, 50);
 
+    await db.collection("wallets").insertOne({ playerId: "season-pass", seasonKey: "new", gold: 0, diamond: 5 });
+    for (const [currencyType, amount] of [["gold", 100], ["diamond", -5], ["diamond", 1]]) {
+      const payment = { playerId: "season-pass", amount, currencyType, expectedSeasonKey: "old", source: "pass:reward", sourceRef: `old:${currencyType}:${amount}` };
+      await assert.rejects(() => settle(payment), error => error.code === "STALE_SEASON_WRITE");
+    }
+    const protectedWallet = await db.collection("wallets").findOne({ playerId: "season-pass" });
+    assert.equal(protectedWallet.diamond, 5);
+    assert.equal(protectedWallet.gold, 0);
+    assert.equal(await db.collection("transactions").countDocuments({ playerId: "season-pass" }), 0);
     let lost = null;
     const lease = await acquireRuntimeLease(db, { leaseMs: 5000, heartbeatMs: 100, onLost: error => { lost = error; } });
     await assert.rejects(() => acquireRuntimeLease(db), /GAME_RUNTIME_ALREADY_RUNNING/);

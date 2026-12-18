@@ -78,7 +78,7 @@ async function check(name,work){try{const evidence=await work();report.checks.pu
  const inventory=await request(0,'/api/me/inventory');assert.equal(inventory.status,200);return {remaining:4,revivedHp:(await sc.monsterService.getState(zone)).normalLive.actors[target].hp};
  });
  await check('continuous fight pauses for both Mahjong questions and resumes alongside 15s boss riichi',async()=>{
- const history=[];let beyond15=false,beyond120=false,buffSeen=false;let seed=2026100801;const marks=new Set(),answered=new Set();let pausedHp=null,pausedAttacks=null;
+ const history=[];let beyond15=false,beyond120=false,buffSeen=false;let seed=Number(process.argv.find(x=>x.startsWith('--seed='))?.slice(7))||2026100801;const marks=new Set(),answered=new Set();let pausedHp=null,pausedAttacks=null;
  const random=Math.random,realNow=Date.now;Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);Date.now=()=>clock;
  try{for(let step=0;step<3000&&!engine.zones.get(zone).closed;step++){
  clock+=250;await engine.advance(zone);

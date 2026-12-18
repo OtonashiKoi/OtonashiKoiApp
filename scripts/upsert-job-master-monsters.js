@@ -16,7 +16,7 @@ require("dotenv").config();
 const { getMongoDb } = require("../src/adapters/mongo/createMongoClient");
 
 const APPLY = process.argv.includes("--apply");
-const ART = "https://otonashikoi.org/monster-art/masters";
+const art = require("./lib/story-npc-art.json");
 
 // [職業key, 師傅名, 實測單場輸出, 攻擊力]
 const MASTERS = [
@@ -61,8 +61,8 @@ const MASTERS = [
       isBoss: true,
       enabled: false,              // ← 不進怪物池，只有劇情戰叫得到
       spawnRate: 0,
-      imageUrl: `${ART}/${key}.png`,
-      imageThumbnailUrl: `${ART}/${key}.png`,
+      imageUrl: art[`npc-${id}`].portrait,
+      imageThumbnailUrl: art[`npc-${id}`].thumb,
       drops: [],
       dropTheme: "job_master",
       monsterCardSkill: null,
@@ -78,6 +78,5 @@ const MASTERS = [
     }
   }
   console.log(`\n新增 ${created} 隻、更新 ${updated} 隻。${APPLY ? "✅ 已寫入" : "（試跑，加 --apply 才生效）"}`);
-  console.log(`圖請放到 ${ART}/<職業key>.png（使用者自備）`);
   process.exit(0);
 })().catch((e) => { console.error("失敗：", e.message); process.exit(1); });

@@ -1,0 +1,92 @@
+{
+  "npc-unknown-adventurer": {
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/77ec1e93413a6eab77d9-fa86d36dee56-full.webp",
+    "thumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/77ec1e93413a6eab77d9-dc5e32b3abd5-thumb.webp"
+  },
+  "npc-player-sister": {
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/e58c8995990e47b5561d-9e007d75893a-full.webp",
+    "thumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/e58c8995990e47b5561d-36018f21a202-thumb.webp",
+    "card": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/e58c8995990e47b5561d-2fa46f0094f7-card.webp",
+    "cardThumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/e58c8995990e47b5561d-f480a5afab07-card-thumb.webp"
+  },
+  "npc-ch1-passerby-a": {
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/4dbd8a09702bdd4eedbe-d03918bd8c7b-full.webp",
+    "thumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/4dbd8a09702bdd4eedbe-1e3525ba6874-thumb.webp",
+    "card": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/4dbd8a09702bdd4eedbe-f938dc7a95fd-card.webp",
+    "cardThumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/4dbd8a09702bdd4eedbe-e9ed45da00c9-card-thumb.webp"
+  },
+  "npc-ch1-passerby-b": {
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/0e66bf87addca447b71d-a60716e6e796-full.webp",
+    "thumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/0e66bf87addca447b71d-409b8f107715-thumb.webp",
+    "card": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/0e66bf87addca447b71d-77e5f0b2d018-card.webp",
+    "cardThumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/0e66bf87addca447b71d-f1a42491864b-card-thumb.webp"
+  },
+  "npc-ch1-registrar": {
+    "portrait": "https://otonashikoi.org/uploads/story-npcs/20261204-fujisuzu/npc-ch1-registrar-portrait.webp",
+    "thumb": "https://otonashikoi.org/uploads/story-npcs/20261204-fujisuzu/npc-ch1-registrar-thumb.webp",
+    "card": "https://otonashikoi.org/uploads/story-npcs/20261204-fujisuzu/npc-ch1-registrar-card.webp",
+    "cardThumb": "https://otonashikoi.org/uploads/story-npcs/20261204-fujisuzu/npc-ch1-registrar-card-thumb.webp"
+  },
+  "npc-ch1-examiner": {
+    "portrait": "https://otonashikoi.org/uploads/story-npcs/20261204-fujisuzu/npc-ch1-examiner-portrait.webp",
+    "thumb": "https://otonashikoi.org/uploads/story-npcs/20261204-fujisuzu/npc-ch1-examiner-thumb.webp",
+    "card": "https://otonashikoi.org/uploads/story-npcs/20261204-fujisuzu/npc-ch1-examiner-card.webp",
+    "cardThumb": "https://otonashikoi.org/uploads/story-npcs/20261204-fujisuzu/npc-ch1-examiner-card-thumb.webp"
+  },
+  "npc-ch1-student": {
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/94b163cf82d253173864-ae6e24c726e9-full.webp",
+    "thumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/94b163cf82d253173864-6bdb124a7879-thumb.webp",
+    "card": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/94b163cf82d253173864-230529fdfc92-card.webp",
+    "cardThumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/94b163cf82d253173864-49884d11a5b3-card-thumb.webp"
+  },
+  "npc-ch1-staff": {
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/3435473deb74cbbaa2b9-b26c08b2c361-full.webp",
+    "thumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/3435473deb74cbbaa2b9-3541bcdc254b-thumb.webp",
+    "card": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/3435473deb74cbbaa2b9-ee05142542f8-card.webp",
+    "cardThumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/3435473deb74cbbaa2b9-54f8c257e45c-card-thumb.webp"
+  },
+  "npc-master-swordsman": {
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-swordsman-1186e8520108-full.webp",
+    "thumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-swordsman-9fc2c011b4d1-thumb.webp"
+  },
+  "npc-master-warrior": {
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-warrior-85abf7c8e75e-full.webp",
+    "thumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-warrior-1b978b7b7662-thumb.webp"
+  },
+  "npc-master-dwarf-warrior": {
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-dwarf-warrior-8240fa8e22ab-full.webp",
+    "thumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-dwarf-warrior-2cd94db16eb6-thumb.webp"
+  },
+  "npc-master-rogue": {
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-rogue-2a87da8addea-full.webp",
+    "thumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-rogue-39c0a1a6a946-thumb.webp"
+  },
+  "npc-master-mage": {
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-mage-586f6b21bc3f-full.webp",
+    "thumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-mage-9d0ac4e8307e-thumb.webp"
+  },
+  "npc-master-healer": {
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-healer-87ae49470a41-full.webp",
+    "thumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-healer-382c1cad9798-thumb.webp"
+  },
+  "npc-master-archer": {
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-archer-6af7c0504690-full.webp",
+    "thumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-archer-e6d0b866dcf6-thumb.webp"
+  },
+  "npc-master-tactician": {
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-tactician-b2f04bc1ae59-full.webp",
+    "thumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-tactician-fec11231161a-thumb.webp"
+  },
+  "npc-master-bard": {
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-bard-f5fb369055a6-full.webp",
+    "thumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-bard-01ce25f167f5-thumb.webp"
+  },
+  "npc-master-barrier-mage": {
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-barrier-mage-a841c265890d-full.webp",
+    "thumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-barrier-mage-efc028278ddc-thumb.webp"
+  },
+  "npc-master-gambler": {
+    "portrait": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-gambler-7817b6c7b060-full.webp",
+    "thumb": "https://otonashikoi.org/uploads/fujisuzu-art/20261204/master-gambler-8e58433b74f9-thumb.webp"
+  }
+}

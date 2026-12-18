@@ -26,6 +26,19 @@ async function main() {
       assert.deepEqual(merged.special_1.monsterCardSkill, card.monsterCardSkill);
       assert.equal(merged.special_1.uuid, "existing-card");
     });
+    await check("in the ancient city a spent monster heal still mitigates damage and does not spend the player's heal", () => {
+      const equipped = { special_1: { ...card, itemId: card.id } };
+      const options = { normalMapZone: "ancient_city", equipped, monsterEquipped: equipped,
+        cardTriggerCounts: { monster: { [card.id]: 1 }, player: { [card.id]: 1 } },
+        startMonsterHp: 2000, startPlayerHp: 2000 };
+      const defense = runCombatLoop(stats, enemy, golem.name, 10000, 1, { ...options, skipPlayerAttack: true });
+      assert.equal(defense.finalMonsterHp, 2000);
+      assert.ok(defense.monsterActiveEffects.some(e => e.key === "damage_reduction" && e.params.value === 50));
+      const player = runCombatLoop(stats, enemy, golem.name, 10000, 1, { ...options, skipMonsterAttack: true });
+      assert.equal(player.finalPlayerHp, 4000);
+      assert.equal(player.cardTriggerCounts.player[card.id], 2);
+      assert.equal(player.cardTriggerCounts.monster[card.id], 1);
+    });
     for (const owner of ["player", "monster"]) {
       const equipped = { special_1: { ...card, itemId: card.id } };
       const opts = hp => owner === "player" ? { equipped, startPlayerHp: hp, skipMonsterAttack: true } : { monsterEquipped: equipped, startMonsterHp: hp, skipPlayerAttack: true };

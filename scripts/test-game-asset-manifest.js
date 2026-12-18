@@ -10,11 +10,11 @@ const { buildCatalogAssets, canonicalMedia, isCollection } = require('../src/ser
   {itemType:'equipment',imageUrl:'/uploads/items/private.png'},
   {itemType:'equipment',imageUrl:'http://bad-host.example/a.png'},
   {itemType:'equipment',imageUrl:'/api/me/profile'},
- ],documents:[{portraitUrl:'/uploads/npcs/npc.webp',expressions:{smile:{imageUrl:'/uploads/npcs/smile.webp'}}},
+ ],documents:[{portraitUrl:'/uploads/npcs/npc.webp',expressions:{smile:'/uploads/npcs/smile.webp'}, stagePortraitUrl:'/uploads/npcs/stage.webp'},
   {id:'npc-master-swordsman',portraitUrl:'/npc-art/masters/swordsman.png'},
   {id:'master-warrior',imageUrl:'/monster-art/masters/warrior.png'}],
  readLocal:async()=>({bytes:3,revision:'a'.repeat(64)})});
- assert.deepEqual(result.assets.map(x=>x.url).sort(),['/uploads/items/new.png?art=test-art','/uploads/npcs/npc.webp','/uploads/npcs/smile.webp']);
+ assert.deepEqual(result.assets.map(x=>x.url).sort(),['/uploads/items/new.png?art=test-art','/uploads/npcs/npc.webp','/uploads/npcs/smile.webp','/uploads/npcs/stage.webp']);
  assert(result.assets.every(x=>x.integrity&&x.bytes===3));
  assert.equal(result.unavailable.length,0,'unreleased job masters must not count as download failures');
  assert.equal(canonicalMedia('https://cdn.invalid/a.png',manifest,origin),null);

@@ -17,7 +17,7 @@ function fixture(zone='normal',hp=100000,monsterAtk=1){
   let now=1000,fail=false,state={activeMonsterSeq:1,normalLiveSpawnAt:1000,currentHp:hp,encounterCount:1,encounterMonsterSeq:1,damageMap:{},participants:[]};
   const monster={seq:1,id:'starter-test',name:'陪練驗收怪',zone,level:ZONES[zone]?.level||30,calc:{atk:monsterAtk,agi:1,hit:100,dodge:0,crit:0,flatDef:0,def:0,maxHp:hp,dmgMin:1,dmgMax:1}};
   const sc={itemService:{listItems:async()=>items},monsterService:{getState:async()=>structuredClone(state),saveStateIfActiveMonster:async(next,z,seq,expected)=>{if(fail||state.currentHp!==expected)return false;state=structuredClone(next);return true;}}};
-  const scene=new ZoneCombatScene({now:()=>now,emit:()=>{}}),engine=new NormalLiveCombat({now:()=>now,scene,auto:false,emit:()=>{}}),pending=[];
+  const scene=new ZoneCombatScene({now:()=>now,emit:()=>{}}),engine=new NormalLiveCombat({starterNpcs:true,now:()=>now,scene,auto:false,emit:()=>{}}),pending=[];
   const join=(id,options={},stats={})=>{const p=engine.join({sc,zone,monster,actorId:id,actorName:id,stats:{atk:10,maxHp:100000,agi:1,dex:10,hit:100,crit:0,dodge:0,flatDef:0,def:0,dmgMin:1,dmgMax:1,...stats},monsterStats:monster.calc,options:{playerName:id,playerLevel:monster.level,equipped:{},inventory:[],...options}});p.catch(()=>{});pending.push(p);return p;};
   return {engine,scene,join,pending,state:()=>state,time:t=>{now=t;},fail:()=>{fail=true;},stop:async()=>{engine.failRoom(engine.zones.get(zone),Error('end fixture'));await Promise.allSettled(pending);}};
 }

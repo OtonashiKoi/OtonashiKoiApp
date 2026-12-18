@@ -99,13 +99,21 @@ async function main() {
     await qs.autumnTitles.record("main", { type: "battle", wins: 100, eligible: false });
     assert.equal(rules.characterState(await progress.findByPlayerId("main")).wins, undefined);
     await progress.updateFields("main", { activeCharacterSlot: 1 });
-    await qs.recordProgressBatch("main", { party_floor_clear: 100 }, { operationId: "floors" });
+    // Existing seasonal wins/days count immediately; no tower condition remains.
     await claim("main", "companions");
-    await qs.autumnTitles.record("main", { type: "challenge", floor: 50, difficulty: "normal", runId: "wrong" });
-    await qs.autumnTitles.record("main", { type: "challenge", floor: 49, difficulty: "challenge", runId: "partial" });
-    await assert.rejects(() => claim("main", "summit"), /尚未完成/);
-    await qs.autumnTitles.record("main", { type: "challenge", floor: 50, difficulty: "challenge", runId: "completed" });
     await claim("main", "summit");
+    await fresh("without-tower");
+    await qs.recordProgressBatch("without-tower", { party_floor_clear: 100 });
+    await qs.autumnTitles.record("without-tower", { type: "challenge", floor: 50, difficulty: "challenge", runId: "old" });
+    await assert.rejects(() => claim("without-tower", "companions"), /尚未完成/);
+    await assert.rejects(() => claim("without-tower", "summit"), /尚未完成/);
+    for (let day = 0; day < 7; day++) await qs.autumnTitles.record("without-tower", {
+      type: "checkin", at: new Date(rules.COUNT_FROM + day * 86400000).toISOString() });
+    await claim("without-tower", "companions");
+    await qs.recordProgressBatch("without-tower", { battle_win: 1499 });
+    await assert.rejects(() => claim("without-tower", "summit"), /尚未完成/);
+    await qs.recordProgressBatch("without-tower", { battle_win: 1 });
+    await claim("without-tower", "summit");
     const awarded = (await progress.findByPlayerId("main")).inventory;
     assert.equal(awarded.filter(i => i.equipSlot === "title_eq" && i.itemType === "equipment").length, 7);
     const gems = require("../src/shared/enhanceConfig").ENHANCE_GEMS;

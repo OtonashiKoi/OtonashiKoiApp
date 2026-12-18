@@ -1,4 +1,5 @@
 "use strict";
+const { habitatCardImages } = require("./lib/monster-card-images");
 /**
  * 期間限定活動區(event_1) 7 隻水屬性小怪的「怪物卡」seed。
  *
@@ -145,8 +146,7 @@ function buildCard(monster, def) {
     passiveEffects: def.passiveEffects || [],
     procEffects: def.procEffects || [],
     combatEffects: [],
-    imageUrl: monster.imageUrl,                  // 佔位：沿用怪物立繪，美術後補
-    imageThumbnailUrl: monster.imageThumbnailUrl,
+    ...habitatCardImages("monster-card-" + monster.id),
     equipSlot: "special",
     equipStats: { str: 0, agi: 0, vit: 0, int: 0, dex: 0, luk: 0 },
     weaponType: null,

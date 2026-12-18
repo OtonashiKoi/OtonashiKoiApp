@@ -18,7 +18,7 @@ async function main() {
     const playerId = "worldboss-level-player";
     const bindings = Object.keys(WORLD_BOSS_ZONES).map(zone => ({
       featureKey: zones.zoneToFeatureKey(zone), enabled: true, channelId: `test-${zone}`,
-      minLevel: zone === "elite" ? 30 : 40, maxLevel: null,
+      minLevel: zone === "event_boss_christmas_ribbon" ? 30 : zone === "elite" ? 30 : 40, maxLevel: null,
     }));
     const layout = { discord: { bindings } };
     const bossServices = Object.fromEntries(Object.entries(WORLD_BOSS_ZONES).map(([zone, bossKey]) => [zone,
@@ -57,12 +57,12 @@ async function main() {
     };
     let cases = 0;
     for (const zone of Object.keys(WORLD_BOSS_ZONES)) {
-      const min = zone === "elite" ? 30 : 40;
+      const min = zone === "event_boss_christmas_ribbon" ? 30 : zone === "elite" ? 30 : 40;
       assert.equal(zones.getZoneLevelLimits(zone).minLevel, min);
       assert.ok(zones.checkZoneLevelRequirement(zone, min - 1));
       assert.equal(zones.checkZoneLevelRequirement(zone, min), null);
       assert.equal(zones.checkZoneLevelRequirementWithBinding(zone, min, bindings.find(b => b.featureKey === zones.zoneToFeatureKey(zone))), null);
-      if (zone.startsWith("event_boss")) assert.equal(zones.canPlayerAccessZone(zone, "865264891991425055"), false);
+      if (["event_boss", "event_boss_hutao_preview", "event_boss_rabbit_preview"].includes(zone)) assert.equal(zones.canPlayerAccessZone(zone, "865264891991425055"), false);
       cases++;
     }
     const dc = require("../src/bot/handlers/monsterZoneHandlers");
@@ -86,8 +86,13 @@ async function main() {
           user: { id: playerId, username: "隔離測試" }, member: { displayName: "隔離測試" },
           deferReply: async () => {}, editReply: async reply => { replies.push(reply.content); } });
         dcMode = false;
-        assert.equal(beyondLevelGate > 0, level >= min);
-        if (level < min) assert.ok(replies.some(text => text.includes(`Lv.${min}`)));
+        if (zone === "metal_throne") {
+          assert.equal(beyondLevelGate, 0);
+          assert.ok(replies.some(text => text.includes("網頁持續共鬥")));
+        } else {
+          assert.equal(beyondLevelGate > 0, level >= min);
+          if (level < min) assert.ok(replies.some(text => text.includes(`Lv.${min}`)));
+        }
         assert.equal((await repos.walletRepository.findByPlayerId(playerId)).gold, 1000000);
         assert.equal(dc.activeSessions.has(playerId), false); cases++;
       }

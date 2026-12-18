@@ -20,6 +20,10 @@ async function main() {
     const { ShopService } = require("../src/services/shop/shopService");
     const shop = new ShopService(null, null, null, repo, null, null, null);
     const messages = [];
+    const townMessages = [];
+    const town = require("../src/shared/announceTownChat");
+    town.announceTownChat = async message => { townMessages.push(message); };
+    town.resolveDiscordName = async () => "玩家";
     const runtime = require("../src/bot/runtimeContext");
     runtime.getBotClient = () => ({ isReady: () => true, channels: { fetch: async () => ({ isTextBased: () => true, send: async (message) => messages.push(message) }) } });
     const { _announceChestOpen } = require("../src/bot/playerPanel");
@@ -88,6 +92,7 @@ async function main() {
       await _announceChestOpen("玩家", opened.chestReward);
     }
     assert.equal(messages.length, 3, "every card appears, including repeated B cards");
+    assert.equal(townMessages.length, 0, "world-boss cards must never produce a false anchor-pack announcement");
 
     shop._rollRandomWeapon = async () => ({ entry: reward("random-s") });
     const randomUuid = await seed("random", 2, "open_random_weapon");
@@ -99,6 +104,19 @@ async function main() {
     assert.equal(pack.chestReward.isCard, true);
     await _announceChestOpen("玩家", pack.chestReward);
     assert.equal(messages.length, 4, "D card is still announced");
+    for (const tier of ["S", "A", "B"]) {
+      shop._rollAnchorPack = async () => ({ entry: reward(`npc-${tier}`, { itemType: "monster_card", equipSlot: "special_1", tier, isNpcCard: true }), isCard: true });
+      const id = `pack-${tier}`, ref = await seed(id, 1, "open_anchor_pack");
+      const opened = await shop.useItem(id, ref, "玩家");
+      const genericCount = messages.length, townCount = townMessages.length;
+      assert.equal(opened.chestReward.sourceEffectType, "open_anchor_pack");
+      await _announceChestOpen("玩家", opened.chestReward);
+      assert.equal(messages.length, genericCount, "high anchor card uses only the existing town-chat delivery");
+      assert.equal(townCount, ["S", "A", "B"].indexOf(tier) + 1);
+      const saved = await repo.findByPlayerId(id);
+      assert.equal(saved.inventory.filter(item => item.itemId === `npc-${tier}`).length, 1);
+      assert.equal(saved.inventory.some(item => item.uuid === ref), false);
+    }
     console.log("PASS chest announcements: first S, repeat and sold suppression, equipped history, concurrent opens, CAS retry, all cards, random weapon and card pack");
   } finally {
     await db.dropDatabase();

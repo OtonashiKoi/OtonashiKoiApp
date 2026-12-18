@@ -26,7 +26,7 @@ async function battle(monster,zone,job,count,group){
   const config=ZONES[zone],build=buildPlayer(items,config.level,config.tier,job),stats=calcPlayerStats(build.attrs,build.equipped,[],[],{zone});
   let now=1000,state={activeMonsterSeq:monster.seq,normalLiveSpawnAt:1000,currentHp:monster.calc.maxHp*group,encounterCount:group,encounterMonsterSeq:monster.seq,damageMap:{},participants:[]};
   const sc={itemService:{listItems:async()=>items},monsterService:{listMonsters:async()=>[monster,...monsters.filter(m=>m.zone===zone&&m.seq!==monster.seq)],getState:async()=>structuredClone(state),saveStateIfActiveMonster:async(next,z,seq,hp)=>{if(state.currentHp!==hp)return false;state=structuredClone(next);return true;}}};
-  const engine=new NormalLiveCombat({now:()=>now,auto:false,scene:new ZoneCombatScene({now:()=>now,emit:()=>{}}),emit:()=>{}}),pending=[];
+  const engine=new NormalLiveCombat({starterNpcs:true,now:()=>now,auto:false,scene:new ZoneCombatScene({now:()=>now,emit:()=>{}}),emit:()=>{}}),pending=[];
   const join=(i)=>{const p=engine.join({sc,zone,monster,actorId:'audit-'+battles+'-'+i,actorName:'驗收'+i,stats,monsterStats:monster.calc,options:{...buildBattleOptions({equipped:build.equipped,pStats:stats}),playerName:'驗收'+i,playerLevel:config.level,equipped:build.equipped,inventory:[],monsterEquipped:monster.equipment||{},monsterElement:monster.element,monsterElementLevel:monster.elementLevel,monsterIsBoss:!!monster.isBoss,encounterCount:group,encounterUnitHp:monster.calc.maxHp}});p.catch(()=>{});pending.push(p);};
   for(let i=0;i<count;i++)join(i);
   if(!count)await ensureStarterRoom(engine,sc,zone);

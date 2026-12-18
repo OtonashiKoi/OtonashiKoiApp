@@ -38,7 +38,7 @@ const monster={maxHp:10000,atk:70,def:10,flatDef:0,level:35,agi:30,int:1,dex:30,
 function run(seq,seed,boss=false){const eq={special_1:{itemId:'card'+seq,monsterCardSkill:skillForMistwoodMonster(seq)}};
  if(seq===4)eq.special_2={itemId:'damage-card',monsterCardSkill:{key:'test_chain',name:'測試連擊',chance:100,procEffects:[{key:'proc_chain_hit',target:'enemy',params:{chainCount:3,damageMultiplier:0.3}}]}};
  const enemy={special_1:{itemId:'monster',monsterCardSkill:{key:'test_buff',name:'敵方強化',chance:100,procEffects:[{key:seq===7?'atk_down':'atk_up',target:seq===7?'enemy':'self',params:{value:50,duration:{mode:'turns',value:3}}}]}}};
- return withSeed(seed,()=>runCombatLoop({...stats},monster,'測試怪',10000,15,{playerLevel:35,equipped:eq,monsterEquipped:enemy,monsterIsBoss:boss}));}
+ return withSeed(seed,()=>runCombatLoop(seq===4?{...stats,maxHp:100000}:{...stats},monster,'測試怪',10000,15,{playerLevel:35,equipped:eq,monsterEquipped:enemy,monsterIsBoss:boss}));}
 const totals=[];
 for(let seq=1;seq<=7;seq++){
  const sum={};const count=process.argv.includes('--simulate')?10000:100;let deaths=0,rounds=0,damage=0;

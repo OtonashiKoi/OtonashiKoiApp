@@ -65,6 +65,7 @@ async function main() {
   const logs = [];
 
   const craftingRepository = {
+    async reserveCraftOutcome() { return false; },
     async findPlayerTransaction(_playerId, id) { return logs.find((log) => log.id === id) || null; },
     async listAccessible() { return [recipe]; },
     async findRecipeById(id) { return id === recipe.id ? recipe : null; },

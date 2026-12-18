@@ -28,7 +28,7 @@ async function main() {
   let now = 1000, reads = 0;
   const scene = new ZoneCombatScene({ now: () => now, emit: () => {} });
   const live = new NormalLiveCombat({ now: () => now, scene, auto: false, starterNpcs: false });
-  const actor = { actorId: "clock-test", actorName: "測試", hp: 100, maxHp: 100, attackAt: 1500, done: false, stats: { weaponType: "sword_1h" } };
+  const actor = { actorId: "clock-test", actorName: "測試", hp: 100, maxHp: 100, attackAt: 1500, done: false, options: { equipped: {} }, stats: { weaponType: "sword_1h" } };
   const active = { zone: "normal", seq: 1, closed: false, enemyAt: 2000, npcWakeAt: 1800, members: new Map([[actor.actorId, actor]]), companions: [],
     monster: { id: "qa", seq: 1, name: "驗收怪", maxHp: 1000, agi: 1 }, sc: { monsterService: { getState: async () => { reads++; return { activeMonsterSeq: 1, currentHp: 1000, normalLive: { npcs: {} } }; } } } };
   live.zones.set("normal", active);

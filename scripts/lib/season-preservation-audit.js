@@ -11,7 +11,9 @@ const MUTABLE_COLLECTIONS = new Set([
   "viewerState", "scBarHistory", "serverEventConfig", "monsterState", "monsters", "maintenanceState", "gameSeasonState",
   "seasonResetRuns", "seasonResetRunPlayers", "seasonResetLocks", "runtimeLeases", "authConfig",
 ]);
-const PERMANENT_PROGRESS = ["playerId", "createdAt", "playerTier", "storyProgress", "petDex", "cardDex", "cardDexClaims", "donateCode", "compensationRefs", "idleRewardReversal", "isTestAccount", "excludeFromLeaderboards"];
+const { CATALOG, definition } = require("../../src/shared/ownedCompanions");
+const SEASONAL_SHARD_KEYS = new Set(CATALOG.filter(entry => entry.stars === 3 || entry.shardId).map(entry => entry.key));
+const PERMANENT_PROGRESS = ["summonCounters", "playerId", "createdAt", "playerTier", "storyProgress", "petDex", "cardDex", "cardDexClaims", "donateCode", "compensationRefs", "idleRewardReversal", "isTestAccount", "excludeFromLeaderboards"];
 function stable(value) {
   if (value === undefined) return null;
   if (Array.isArray(value)) return value.map(stable);
@@ -27,6 +29,17 @@ function keptAssets(row, ids) {
   return [...(row.inventory || []), ...equipped].filter(item => item && (isTitle(item) || isCollectible(item) || isSeasonPersistentItem(item, ids)))
     .map(item => JSON.stringify(stable(slimInventoryEntry(item)))).sort();
 }
+function retainedCompanions(row) {
+  const state = row.ownedCompanions;
+  const shards = Object.fromEntries(Object.entries(row.companionShards || {}).filter(([key]) => !SEASONAL_SHARD_KEYS.has(key)));
+  if (!state) return { shards };
+  const roster = state.roster.map(c => ({
+    id: c.id, key: c.key, obtainedAt: c.obtainedAt, bagCapacity: c.bagCapacity ?? 6,
+    appearanceStage: Math.max(c.advanceStage || 0, c.appearanceStage || 0),
+    permanentStage: definition(c.key).stars >= 4 ? (c.advanceStage || 0) : 0,
+  }));
+  return { roster, shards, deployed: state.deployed, receipts: state.receipts, transferred: state.transferred };
+}
 async function digest(db, name) {
   const h = crypto.createHash("sha256");let count = 0;
   for await (const doc of db.collection(name).find({}).sort({ _id: 1 })) { h.update(JSON.stringify(stable(doc)));count++; }
@@ -37,7 +50,7 @@ async function capture(db) {
   const rows = await db.collection("progress").find({}).toArray();
   const players = Object.fromEntries(rows.map(row => [String(row.playerId), {
     fields: Object.fromEntries(PERMANENT_PROGRESS.map(k => [k, stable(row[k])])), assets: keptAssets(row, ids),
-    slots: Object.keys(row.characterSlots || {}).sort(),
+    slots: Object.keys(row.characterSlots || {}).sort(), companions: retainedCompanions(row),
   }]));
   const wallets = Object.fromEntries((await db.collection("wallets").find({}).toArray()).map(row => {
     const { gold, seasonBackpackSlots, seasonKey, updatedAt, ...keep } = row;return [String(row.playerId), stable(keep)];
