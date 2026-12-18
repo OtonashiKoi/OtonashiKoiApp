@@ -1,0 +1,76 @@
+/* Stage colour lives around the lettering so the swimming school stays in view. */
+:where(#tank-notice) {
+  --ink:#633046; --accent:#bc7245; --rim:#f3c678; --paper:#fff0dbec;
+  --token:url(/static/app/atoms/clean/icon-gold.png);
+  position:absolute; inset:0; z-index:15; isolation:isolate; display:grid; place-items:center;
+  overflow:hidden; pointer-events:none; color:var(--ink);
+}
+#tank-notice[hidden],.notice-avatar[hidden]{display:none}
+.notice-line{width:100%;height:100%;display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,64%) minmax(0,1fr)}
+.notice-person{position:relative;isolation:isolate;min-width:0;display:flex;align-items:center;justify-content:center;gap:clamp(8px,2vw,26px);padding:clamp(5px,4vh,16px) clamp(9px,2.2vw,30px)}
+.notice-person::before,.notice-person::after{content:"";position:absolute;pointer-events:none;z-index:-1}
+.notice-person::before{inset:0;background:linear-gradient(110deg,#fffdf0ec,var(--paper) 56%,#fff9ebe0);border:2px solid var(--rim);box-shadow:inset 0 0 0 3px #fffa,inset 0 0 0 4px var(--accent),0 4px 16px #24434930}
+.notice-person::after{left:9%;right:8%;height:3px;bottom:-3px;background:linear-gradient(90deg,transparent,var(--rim) 25% 75%,transparent)}
+.notice-mark{flex:0 0 auto;position:relative;display:grid;place-items:center;width:clamp(42px,min(14vw,46vh),148px);aspect-ratio:1;isolation:isolate}
+.notice-mark::before{content:"";position:absolute;inset:2%;border:3px double var(--accent);border-radius:50%;background:radial-gradient(ellipse at 38% 28%,#ffffef,#fff2c4c4 50%,var(--rim));box-shadow:0 2px 4px #53314140}
+.notice-avatar,.notice-token{grid-area:1/1;position:relative;width:81%;aspect-ratio:1}
+.notice-avatar{object-fit:cover;border-radius:50%;border:2px solid #fff9de}
+.notice-token{background:var(--token) center/contain no-repeat;filter:drop-shadow(0 2px 1px #49302938)}
+.notice-canopy{display:none}
+.notice-copy{min-width:0;display:grid;justify-items:start;align-content:center;padding:2px 0}
+.notice-copy strong{font:750 clamp(13px,min(2.4vw,8.5vh),25px)/1.2 system-ui;color:var(--ink);letter-spacing:.07em}
+.notice-copy bdi{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:850 clamp(20px,min(4.5vw,18vh),58px)/1.22 system-ui}
+.notice-value{font:900 clamp(22px,min(6.2vw,23vh),72px)/1.08 Georgia,"PingFang TC",serif;font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.025em;overflow-wrap:anywhere;max-width:100%}
+.notice-value:empty{display:none}
+.notice-burst{width:115%;height:86%;min-width:0;object-fit:contain;justify-self:center;opacity:.92}
+.notice-burst.right{transform:scaleX(-1);filter:hue-rotate(25deg)}
+.notice-scatter{position:absolute;inset:0;z-index:-1}
+.notice-scatter i{position:absolute;top:var(--y);left:var(--x);width:clamp(13px,min(4.4vw,16vh),53px);aspect-ratio:1;background:var(--token) center/contain no-repeat;animation-delay:var(--delay)!important}
+.notice-scatter i:nth-child(1){--x:5%;--y:15%;--delay:-1.3s}.notice-scatter i:nth-child(2){--x:18%;--y:74%;--delay:-.2s}
+.notice-scatter i:nth-child(3){--x:27%;--y:8%;--delay:-1.9s}.notice-scatter i:nth-child(4){--x:43%;--y:77%;--delay:-.7s}
+.notice-scatter i:nth-child(5){--x:57%;--y:4%;--delay:-.4s}.notice-scatter i:nth-child(6){--x:71%;--y:79%;--delay:-1.5s}
+.notice-scatter i:nth-child(7){--x:81%;--y:10%;--delay:-.8s}.notice-scatter i:nth-child(8){--x:93%;--y:70%;--delay:-1.8s}
+[data-design=donation] .notice-person::before{transform:skewX(-9deg);border-radius:14px 2px}
+[data-design=donation] .notice-value{color:#843d16;text-shadow:0 2px #ffe3a2}
+[data-design=ecpay]{--ink:#105446;--accent:#47947b;--rim:#aed7ab;--paper:#e2f5dcf2}
+[data-design=ecpay] .notice-person{flex-direction:row-reverse}
+[data-design=ecpay] .notice-person::before{border:0;border-radius:8px;background:repeating-linear-gradient(135deg,#ffffff26 0 1px,transparent 1px 6px),linear-gradient(110deg,#f9ffecea,var(--paper));mask:radial-gradient(circle at 0 50%,transparent 10px,#000 11px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 10px,#000 11px) right/51% 100% no-repeat}
+[data-design=ecpay] .notice-mark{border-left:2px dashed #4a937880;padding-left:2%;box-sizing:content-box}
+[data-design=ecpay] .notice-mark::before{inset:14% 5% 14% 18%;outline:2px dashed #639577;outline-offset:3px;background:#eff7da}
+[data-design=ecpay] .notice-token{width:50%}
+[data-design=ecpay] .notice-scatter i{width:clamp(16px,4vw,48px);aspect-ratio:1.8;border:3px double #568b6d;background:radial-gradient(circle,#82b28a 19%,transparent 21%),#dff2ce;border-radius:3px}
+[data-design=bits]{--ink:#4a267e;--accent:#8c63c3;--rim:#bc9bfa;--paper:#f2e8fff1;--token:url(/static/app/atoms/clean/icon-diamond.png)}
+[data-design=bits] .notice-person::before{clip-path:polygon(5% 0,100% 0,100% 75%,95% 100%,0 100%,0 25%);background:linear-gradient(128deg,#e0d2ffde 23%,#fff5 23.2%,#fbf4ffe8 24% 79%,#d6c0fbe0 79.4%)}
+[data-design=bits] .notice-mark::before{border-radius:17%;transform:rotate(45deg) scale(.79);background:#ddc9f9}
+[data-design=bits] .notice-token,[data-design=bits] .notice-scatter{filter:hue-rotate(48deg)}
+[data-design=raid]{--ink:#204872;--accent:#5888ae;--rim:#a3cad8;--paper:#e1f5fff2;--token:url(/static/app/assets/split/ui-nav-mail.png)}
+[data-design=raid] .notice-person{padding-block:clamp(8px,5vh,24px)}
+[data-design=raid] .notice-person::before{border:5px solid transparent;border-radius:6px;background:linear-gradient(105deg,#fff9eaf2,var(--paper)) padding-box,repeating-linear-gradient(125deg,#467cab 0 12px,#f3ead8 12px 24px,#c16c64 24px 36px,#f3ead8 36px 48px) border-box;transform:rotate(-1deg);box-shadow:0 3px 12px #31587930}
+[data-design=raid] .notice-mark{width:clamp(44px,min(13vw,40vh),135px);margin-top:4vh}
+[data-design=raid] .notice-canopy{display:block;position:absolute;bottom:79%;width:78%;height:49%;z-index:2;overflow:visible}
+[data-design=raid] .notice-scatter i{height:3px;width:8vw;background:repeating-linear-gradient(90deg,#f9fdff 0 8px,transparent 8px 15px);transform:rotate(-14deg)}
+[data-design=member],[data-design=anniversary],[data-design=gift]{--ink:#733a52;--accent:#b67b78;--rim:#e3bca0;--paper:#fff0e6ee;--token:url(/static/app/ui/kopa/deco/emblem_01.png)}
+[data-design=member] .notice-person::before,[data-design=anniversary] .notice-person::before{border-radius:48% 14px 14px 48% / 45% 14px 14px 45%}
+[data-design=member] .notice-mark::before{outline:7px dotted #cb947c;outline-offset:-3px}
+[data-design=member] .notice-token::after{content:"✦";display:grid;place-items:center;height:100%;font:800 clamp(24px,18vh,56px)/1 Georgia;color:#ab606a}
+[data-design=member] .notice-scatter i{background:linear-gradient(135deg,#ffd9a2,#c97998);clip-path:polygon(50% 0,64% 36%,100% 50%,64% 65%,50% 100%,36% 65%,0 50%,36% 36%)}
+[data-design=gift]{--token:url(/uploads/items/christmas-2026/gift.webp);--ink:#77374a}
+[data-design=gift] .notice-person::before{background:linear-gradient(90deg,transparent 14%,#c6758290 14% 18%,transparent 18%),linear-gradient(105deg,#fff6dcef,#ffe5deed);border-radius:5px}
+[data-design=gift] .notice-mark::before{display:none}
+[data-design=anniversary]{--ink:#574072;--token:url(/static/app/atoms/clean/icon-diamond.png);--paper:#f6ecfff0}
+[data-design=anniversary] .notice-mark::before{border:6px double #cfa66d;outline:2px dotted #97649e;outline-offset:3px}
+[data-design=anniversary] .notice-scatter i{background:transparent;border:3px double #e2cbff;border-radius:50%}
+@keyframes coin-shower{0%{opacity:0;transform:translate(12px,-55%) rotate(-32deg)}25%,72%{opacity:1}100%{opacity:0;transform:translate(-16px,68%) rotate(42deg)}}
+@keyframes stamp{from{transform:scale(1.23) rotate(-9deg);opacity:0}70%{transform:scale(.97) rotate(2deg)}to{transform:none;opacity:1}}
+@keyframes lift-crystal{0%{opacity:0;transform:translateY(65%) scale(.6)}40%{opacity:1}100%{opacity:0;transform:translateY(-65%) scale(1.1)}}
+@keyframes canopy-drift{from{transform:translate(12%,-27%) rotate(6deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes unveil{from{transform:scaleX(.85) translateY(8%);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+  .notice-person{animation:unveil .48s ease-out both}
+  .notice-scatter i{animation:coin-shower 2.2s ease-in-out infinite}
+  [data-design=ecpay] .notice-mark{animation:stamp .65s ease-out both}
+  [data-design=bits] .notice-scatter i,[data-design=anniversary] .notice-scatter i{animation:lift-crystal 1.7s ease-in-out infinite}
+  [data-design=raid] .notice-mark{animation:canopy-drift 1.15s ease-out both}
+}
+@media(prefers-reduced-motion:reduce){.notice-burst{visibility:hidden}}
+@media(max-width:520px){.notice-line{grid-template-columns:9% minmax(0,82%) 9%}.notice-person{gap:6px}.notice-copy strong{letter-spacing:0}.notice-burst{width:160%}}

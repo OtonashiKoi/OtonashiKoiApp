@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="336" height="40" viewBox="0 0 336 40" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Each cell sits above the eye of the left-facing fish. -->
+  <g stroke="#663748">
+    <path fill="#bd4350" d="M5 29Q10 9 21 6q10-4 20 10l-2 6-8-8 2 13Z"/>
+    <path fill="#8e3749" d="m26 9 7 5-1 12-8 1q7-7 2-18Z" stroke="none"/>
+    <path fill="#fff0df" d="M5 25q14-7 28-3l1 7q-15-1-27 6l-4-3Z"/><circle cx="40" cy="21" r="5" fill="#fff1de"/>
+    <path fill="#477d59" d="m10 27-5-4 4-3 4 5 1-7 5 1-3 8Z"/><circle cx="13" cy="26" r="2.2" fill="#cf3c4b"/>
+  </g>
+  <g transform="translate(48)" stroke="#624535">
+    <path fill="#ce9862" d="M13 28 9 17 4 14l-2-6 3-1 3 6 4 1-2-10 3-1 4 12-1 6 4 6Zm15-4 4-9-1-8 3-4 1 10 4-2 3-6 3 2-3 7-6 4-3 9Z"/>
+    <path d="M8 32q12-17 31-10l-1 5q-16-7-27 9Z" fill="#88464b"/>
+    <path fill="#bd494c" d="m32 24 6-6 5 2-2 7-6-2 1 6-5-1-2-5-5 2-1-6Z"/><circle cx="32" cy="24" r="2.4" fill="#f4cf81"/>
+  </g>
+  <g transform="translate(96)" stroke="#713140">
+    <path fill="#c14952" d="M21 23q-9-12-17-10-5 6 0 19 9 1 18-6Zm3 0Q31 8 40 8q7 4 6 15-8 6-20 2Z"/>
+    <path fill="#922f49" d="m22 25-9 12-1-5-7 1 11-10Zm3-2 16 5-4 1 2 5-15-8Z"/>
+    <path fill="none" stroke="#f5b395" d="m4 17 11 4m15-3 9-5"/>
+    <path fill="#ebbd65" d="m19 19 7-2 4 8-6 5-5-3Z"/>
+  </g>
+  <g transform="translate(144)" stroke="#404f70">
+    <path fill="#7598bc" d="M4 23Q3 14 14 9t22 0q10 5 10 13l-8 6-28 5Z"/>
+    <path fill="#536c91" d="M8 25q16-2 32-8l-1 9q-13 7-30 8Z"/>
+    <path fill="#c5dee2" d="m21 7 1-5 5 1-1 5Z"/>
+    <path d="m32 13 4 12m-9-8 14 3m-12 4 10-10" stroke="#f6f1d9" stroke-width="2.4"/>
+  </g>
+  <g transform="translate(192)" stroke="#74432e">
+    <path fill="#edc573" d="m4 34 33-25 4 4L7 35Z"/>
+    <path fill="#c95640" d="m14 23-9-6 7-1-2-8 6 4 4-10 3 10 6-6-1 10 6-2-5 8-9 2-5 5Z"/>
+    <path fill="none" stroke="#f5b461" d="m17 23 3-14m-3 14-4-7m6 5 8-5"/>
+    <path d="m36 13 2 9-2 7" fill="none"/><path fill="#e69a47" d="m36 25 4 6-3 6-5-5Z"/>
+  </g>
+  <g transform="translate(240)" stroke="#624738">
+    <path fill="#d4a453" d="M6 26Q5 10 21 6q17-4 20 15l3 3-7 5-27 5Z"/>
+    <path fill="#9d713c" d="M4 27q19-2 37-11l3 6q-17 10-40 12Z"/>
+    <path fill="#e8c17c" d="m21 6 5-2q7 2 9 13l-5 2q-1-10-9-13Z"/>
+    <circle cx="14" cy="24" r="8.8" fill="#6c6962"/><circle cx="14" cy="24" r="6" fill="#ffdf91"/><path d="m11 23 3-2" stroke="#fff5d8" stroke-width="2.5"/>
+  </g>
+  <g transform="translate(288)" stroke="#504060">
+    <path fill="#715790" d="M8 26 22 5l13-3-8 8 11 15Z"/>
+    <path fill="#513f72" d="m22 8 5 2 11 15-12 4Z" stroke="none"/>
+    <path fill="#d3a65e" d="m12 20 18-6 2 5-23 8Z"/>
+    <path fill="#705880" d="M2 30q4-5 16-8t21-3q7 0 7 3-3 4-19 8T3 34Z"/>
+    <path fill="#f9d589" d="m34 1 2 3 4 1-3 3v4l-4-2-4 1 1-4-2-3 4-1Z"/>
+  </g>
+</svg>

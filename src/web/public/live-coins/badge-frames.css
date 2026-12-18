@@ -1,0 +1,61 @@
+/* The same frame sits behind live text on the shelf, in the fitting room and in OBS. */
+[data-plate="pearl"] .name { --frame:url(merch/park/holly-ribbon.webp); }
+.product[data-id="pearl"] { --top:#421928; --bottom:#8e233c; }
+[data-plate="coral"] .name { --frame:url(merch/park/clocktower.webp); }
+.product[data-id="coral"] { --top:#171e32; --bottom:#343756; }
+[data-plate="aurora"] .name { --frame:url(merch/park/wish-ticket.webp); }
+.product[data-id="aurora"] { --top:#382c53; --bottom:#784b8e; }
+[data-plate="village-sign"] .name { --frame:url(merch/park/village-sign.webp); }
+.product[data-id="village-sign"] { --top:#253d30; --bottom:#426542; }
+[data-title="tide-reader"] .fish-title { --frame:url(merch/park/gift-courier.webp); }
+.product[data-id="tide-reader"] { --top:#11392f; --bottom:#236048; }
+[data-title="bubble-captain"] .fish-title { --frame:url(merch/park/bell-keeper.webp); }
+.product[data-id="bubble-captain"] { --top:#302740; --bottom:#53516e; }
+[data-title="reef-ranger"] .fish-title { --frame:url(merch/park/rose-attendant.webp); }
+.product[data-id="reef-ranger"] { --top:#35162e; --bottom:#762441; }
+[data-title="star-pilot"] .fish-title { --frame:url(merch/park/ruin-pilgrim.webp); }
+.product[data-id="star-pilot"] { --top:#352d32; --bottom:#60483d; }
+[data-title="meadow-traveler"] .fish-title { --frame:url(merch/park/meadow-traveler.webp); }
+.product[data-id="meadow-traveler"] { --top:#343f2e; --bottom:#6a663d; }
+[data-plate="cocoa-menu"] .name { --frame:url(merch/park/cocoa-menu.webp); }
+[data-plate="midnight-mail"] .name { --frame:url(merch/park/midnight-mail.webp); }
+[data-plate="first-frost"] .name { --frame:url(merch/park/first-frost.webp); }
+[data-plate="mine-brass"] .name { --frame:url(merch/park/mine-brass.webp); }
+[data-title="cocoa-brewer"] .fish-title { --frame:url(merch/park/cocoa-brewer.webp); }
+[data-title="midnight-post"] .fish-title { --frame:url(merch/park/midnight-post.webp); }
+[data-title="frost-lamplighter"] .fish-title { --frame:url(merch/park/frost-lamplighter.webp); }
+[data-title="mine-prospector"] .fish-title { --frame:url(merch/park/mine-prospector.webp); }
+:is([data-plate="pearl"],[data-plate="coral"],[data-plate="aurora"],[data-plate="village-sign"],[data-plate="cocoa-menu"],[data-plate="midnight-mail"],[data-plate="first-frost"],[data-plate="mine-brass"]) .name,
+:is([data-title="tide-reader"],[data-title="bubble-captain"],[data-title="reef-ranger"],[data-title="star-pilot"],[data-title="meadow-traveler"],[data-title="cocoa-brewer"],[data-title="midnight-post"],[data-title="frost-lamplighter"],[data-title="mine-prospector"]) .fish-title {
+  background:transparent var(--frame) center / 100% 100% no-repeat;
+  box-sizing:border-box;
+  color:#fff7de;
+  padding:2px 1.25em 2px 1.65em;
+  min-width:7.8em;
+  text-align:center;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  text-shadow:0 1px 2px #241824;
+}
+.product .swatch :is(.name,.fish-title) {
+  min-width:0;
+  font-size:clamp(9px,8.5cqw,20px);
+}
+
+/* Position each brim or fastening over the brow in the 112 × 80 swim frame. */
+.gear .crown { translate:-8px 8px; }
+[data-head="holly-cap"] { --hat-x:0px; --brow-x:6px; --brow-y:-1px; }
+[data-head="reindeer-band"] { --hat-x:-48px; --brow-x:3px; --brow-y:-2px; }
+[data-head="gift-bow"] { --hat-x:-96px; --brow-x:3px; --brow-y:4px; }
+[data-head="frost-beret"] { --hat-x:-144px; --brow-x:4px; --brow-y:0px; }
+[data-head="maple-pin"] { --hat-x:-192px; --brow-x:8px; --brow-y:3px; }
+[data-head="miner-lamp"] { --hat-x:-240px; --brow-x:4px; --brow-y:0px; }
+[data-head="star-hat"] { --hat-x:-288px; --brow-x:3px; --brow-y:1px; }
+.fish-headwear { display:none; pointer-events:none; }
+[data-head]:not([data-head=""]) .fish-headwear {
+  display:block; position:absolute; z-index:2; left:var(--brow-x); top:var(--brow-y); transform:rotate(-12deg); width:48px; height:40px;
+  background:url(merch/headwear.svg?v=1) var(--hat-x) 0 / 336px 40px no-repeat;
+}
+[data-head]:not([data-head=""]) .gear .crown { display:none; }
+[data-facing="right"][data-head]:not([data-head=""]) .fish-headwear { left:auto; right:var(--brow-x); transform:scaleX(-1) rotate(-12deg); }

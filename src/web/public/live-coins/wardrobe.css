@@ -1,0 +1,24 @@
+/* The same sprite, fabric colours and ornaments are worn in the shop and OBS.
+   The overlay's drained layer grayscales this entire composite as HP falls. */
+[data-skin="sailor"] { --fabric:sepia(.78) saturate(2.1) hue-rotate(156deg); --ornament:0px; }
+[data-skin="sakura"] { --fabric:sepia(.72) saturate(2.1) hue-rotate(278deg) brightness(1.06); --ornament:-112px; }
+[data-skin="matsuri"] { --fabric:sepia(.6) saturate(1.8) hue-rotate(341deg); --ornament:-224px; }
+[data-skin="lunar"] { --fabric:sepia(.8) saturate(2.15) hue-rotate(209deg) brightness(.86); --ornament:-336px; }
+[data-skin="spring-lily"] { --fabric:sepia(.22) saturate(.94); --ornament:-448px; }
+[data-skin="summer-fan"] { --fabric:saturate(1.12); --ornament:-560px; }
+[data-skin="autumn-maple"] { --fabric:sepia(.24) saturate(1.08); --ornament:-672px; }
+[data-skin="winter-knit"] { --fabric:saturate(.74) brightness(1.06); --ornament:-784px; }
+[data-skin]:not([data-skin=""]) :is(.sprite,.fish)::before,
+[data-skin]:not([data-skin=""]) :is(.sprite,.fish)::after { content:""; position:absolute; inset:0; }
+[data-skin]:not([data-skin=""]) :is(.sprite,.fish)::before { background:inherit; filter:var(--fabric); }
+[data-skin]:not([data-skin=""]) :is(.sprite,.fish)::after { background:url(outfits.svg?v=seasons1) var(--ornament) 0 / 896px 80px no-repeat; }
+[data-facing="right"] .sprite::after { transform:scaleX(-1); }
+.fish-title { width:max-content; max-width:134px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  padding:0 6px; border:1px solid currentColor; border-radius:3px; background:#172632; color:#a2ecdc;
+  font:700 10px/12px system-ui,sans-serif; letter-spacing:.06em; }
+.fish-title:empty { display:none; }
+[data-title="bubble-captain"] .fish-title { background:#403229; color:#ffdb87; }
+[data-title="reef-ranger"] .fish-title { background:#482d39; color:#ffc0af; }
+[data-title="star-pilot"] .fish-title { background:#30283f; color:#e5c4ff; }
+.swimmer .fish-title { position:absolute; top:96px; left:50%; transform:translateX(-50%); }
+.swimmer[data-title]:not([data-title=""]) .name { top:75px; }

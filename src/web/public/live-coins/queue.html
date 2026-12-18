@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>排隊名單｜音無 Live Studio</title><link rel="stylesheet" href="queue.css?v=1"><script defer src="queue.js?v=1"></script></head>
+<body><main><header><a href="/static/studio.html#queue">‹ 排隊管理</a><button id="logout" hidden>登出</button></header>
+<h1>排隊名單</h1>
+<form id="login" hidden><label for="password">Live Studio 管理員密碼</label><input id="password" type="password" autocomplete="current-password" required><button>登入查看</button></form>
+<p id="status" role="status">確認登入狀態中…</p>
+<section id="board" hidden><h2 id="purpose"></h2><p id="state"></p>
+<div class="head"><strong>本輪名單</strong><span id="counts"></span></div>
+<ol id="list" aria-label="報名順序"></ol><p id="empty">本輪還沒有人排隊。</p></section>
+</main></body></html>

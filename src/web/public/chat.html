@@ -625,14 +625,32 @@
     }
   </style>
   <link rel="stylesheet" href="/static/chat-ro.css?v=20261004-maple-frame">
+  <style>
+    #preview-live {
+      position: fixed; bottom: 10px; right: 10px; z-index: 40;
+      max-width: calc(100% - 20px); padding: 8px 12px;
+      border: 1px solid #d9bd83; border-radius: 5px;
+      color: #fff2d0; background: #253228;
+      font-size: 12px; line-height: 1.5; text-decoration: none;
+    }
+  </style>
   <script>
-    if (new URLSearchParams(location.search).get('theme') === 'mahjong') {
+    const chatTheme = new URLSearchParams(location.search).get('theme');
+    const usesSeasonalTrim = ['pixel', 'mahjong', 'shogi'].includes(chatTheme);
+    const chatSkins = {
+      pixel: '/static/chat-pixel.css?v=gift-stripe3',
+      mahjong: '/static/chat-mahjong-table.css?v=1',
+      shogi: '/static/chat-shogi.css?v=season-2',
+    };
+    if (Object.prototype.hasOwnProperty.call(chatSkins, chatTheme)) {
+      document.documentElement.dataset.chatTheme = chatTheme;
       const skin = document.createElement('link');
       skin.rel = 'stylesheet';
-      skin.href = '/static/chat-mahjong.css?v=20261004-public-v1';
+      skin.href = chatSkins[chatTheme];
       document.head.appendChild(skin);
     }
   </script>
+  <link rel="stylesheet" href="/static/chat-christmas.css?v=20261203-letter2">
 </head>
 <body>
   <div id="ws-dot"></div>
@@ -663,19 +681,24 @@
     // ── 玩家資料快取 ──
     const profileCache = new Map();
 
-    async function fetchProfile(platform, userId) {
-      const key = `${platform}|${userId}`;
+    function fetchProfile(platform, userId) {
+      const key = platform + '|' + userId;
       const hit = profileCache.get(key);
-      if (hit && Date.now() - hit.fetchedAt < CACHE_TTL) return hit.data;
-      try {
-        const r = await fetch(`${API_BASE}/api/chat/viewer-profile?platform=${encodeURIComponent(platform)}&userId=${encodeURIComponent(userId)}`);
-        if (!r.ok) return { found: false };
-        const j = await r.json();
-        profileCache.set(key, { data: j, fetchedAt: Date.now() });
-        return j;
-      } catch (_) {
-        return { found: false };
-      }
+      if (hit && Date.now() - hit.started < CACHE_TTL) return hit.request;
+
+      const query = new URLSearchParams({ platform, userId });
+      const request = fetch('/api/chat/viewer-profile?' + query, { signal: AbortSignal.timeout(8000) })
+        .then(response => {
+          if (!response.ok) throw new Error('Profile unavailable');
+          return response.json();
+        })
+        .catch(() => {
+          if (profileCache.get(key)?.request === request) profileCache.delete(key);
+          return { found: false };
+        });
+      // 同一觀眾連續發言或重整還原時，共用進行中的查詢。
+      profileCache.set(key, { request, started: Date.now() });
+      return request;
     }
 
     // ── localStorage 持久化 ──
@@ -700,8 +723,8 @@
     function normPlatform(comment) {
       // OneComme WS 原始結構：payload.data.comments[i].data.service
       const d   = comment.data || comment;
-      const svc = (d.service || '').toLowerCase();
-      const uid = (d.userId || '').toLowerCase();
+      const svc = String(d.service || comment.service || '').toLowerCase();
+      const uid = String(d.userId || '').toLowerCase();
       if (svc.includes('youtube') || svc === 'yt') return 'youtube';
       if (svc.includes('twitch')  || svc === 'tw') return 'twitch';
       if (svc.includes('nico'))                    return 'niconico';
@@ -711,11 +734,22 @@
       return svc || 'unknown';
     }
 
-    function memberStatus(d) {
+    function memberStatus(d, platform) {
+      const twitchPixel = platform === 'twitch' && (!chatTheme || chatTheme === 'pixel');
+      if (twitchPixel) {
+        const subscribed = d.subscriber ?? d.tags?.subscriber ?? d.isSubscriber;
+        if ([true, 1, '1', 'true'].includes(subscribed)) return 'sub';
+        if (d.badges?.subscriber || d.badges?.founder || ['sub', 'resub'].includes(d.subType)) return 'sub';
+      }
       if (d.isMember === true) return 'member';
       if (d.isSubscriber === true) return 'sub';
-      if (d.badges?.some(b => /會員|member/i.test(b.label || ''))) return 'member';
-      if (d.badges?.some(b => /訂閱|subscriber/i.test(b.label || ''))) return 'sub';
+      const badges = Array.isArray(d.badges) ? d.badges : Object.values(d.badges || {});
+      if (twitchPixel && badges.some(badge => {
+        const labels = typeof badge === 'string' ? [badge] : [badge?.label, badge?.title, badge?.name, badge?.id, badge?.type];
+        return labels.some(label => /訂閱者|訂閱戶|創始者|創始會員|サブスクライバー|\b(?:subscriber|founder)\b/i.test(label || ''));
+      })) return 'sub';
+      if (badges.some(b => /會員|member/i.test(b?.label || ''))) return 'member';
+      if (badges.some(b => /訂閱|subscriber/i.test(b?.label || ''))) return 'sub';
       return '';
     }
 
@@ -805,25 +839,40 @@
         .trim();
     }
 
-    // ── 渲染單則訊息（傳入已查好的 profile） ──
-    function renderMsg(commentObj, profile) {
-      const d       = commentObj.data || commentObj;
-      const rawName = d.displayName || d.name || d.author || '匿名';
-      const rawText    = d.comment || d.body || '';
-      const images     = extractImages(d);
-      // 內容片段（含行內 emote/emoji）；用它判斷有沒有東西可顯示，避免「只有貼圖/表情」被當空訊息丟掉
-      const contentFrag = buildContentHtml(rawText);
-      const hasContent  = contentFrag.childNodes.length > 0;
+    // First sight assigns a random piece; persist by platform/account, not mutable display name.
+    const SHOGI_PIECES = ['王', '飛', '角', '金', '銀', '桂', '香', '歩'];
+    const SHOGI_STORE_KEY = 'chat_shogi_pieces_v1';
+    const shogiPieces = new Map();
+    if (chatTheme === 'shogi') {
+      try {
+        const saved = JSON.parse(localStorage.getItem(SHOGI_STORE_KEY) || '[]');
+        if (Array.isArray(saved)) saved.forEach(entry => {
+          if (Array.isArray(entry) && typeof entry[0] === 'string' && SHOGI_PIECES.includes(entry[1])) {
+            shogiPieces.set(entry[0], entry[1]);
+          }
+        });
+      } catch (_) {}
+    }
+    function shogiPieceFor(platform, userId, rawName) {
+      const key = JSON.stringify([platform, userId ? String(userId) : `name:${rawName}`]);
+      if (!shogiPieces.has(key)) {
+        const random = crypto.getRandomValues(new Uint32Array(1))[0];
+        shogiPieces.set(key, SHOGI_PIECES[random % SHOGI_PIECES.length]);
+        try { localStorage.setItem(SHOGI_STORE_KEY, JSON.stringify([...shogiPieces])); } catch (_) {}
+      }
+      return shogiPieces.get(key);
+    }
 
-      if (!hasContent && images.length === 0) return null;
-
+    function updateProfile(el, commentObj, profile) {
+      const d = commentObj.data || commentObj;
+      const rawName = [d.displayName, d.name, d.author, d.screenName]
+        .find(value => typeof value === 'string' && value.trim()) || '匿名';
       const platform = normPlatform(commentObj);
-      const mStatus  = memberStatus(d);
-      const showName = profile.found ? (profile.displayName || rawName) : rawName;
+      const mStatus  = memberStatus(d, platform);
+      const showName = profile.displayName?.trim() || rawName;
       const memberTier = String(profile.membershipTier || '').trim().toLowerCase();
       const validMemberTier = /^(c|b|a|s|ss)$/.test(memberTier) ? memberTier : '';
 
-      const el = document.createElement('div');
       el.className = [
         'msg',
         profile.found ? 'is-player' : '',
@@ -831,11 +880,27 @@
         mStatus === 'sub'    && !profile.found ? 'is-sub'    : '',
         validMemberTier ? `tier-${validMemberTier}` : '',
       ].filter(Boolean).join(' ');
+      // Older OBS pixel CSS selects .is-member, including on the unthemed URL.
+      if (platform === 'twitch' && mStatus === 'sub' && (!chatTheme || chatTheme === 'pixel')) {
+        el.classList.add('is-member', 'is-sub');
+      }
+      if (usesSeasonalTrim) {
+        // A platform-confirmed membership can precede the next game membership sync.
+        if (!validMemberTier && !profile.isMember && mStatus) el.classList.add(mStatus === 'sub' ? 'is-sub' : 'is-member');
+        if (profile.found) el.dataset.levelBand = profile.level >= 35 ? '35' : profile.level >= 20 ? '20' : '1';
+      }
+      if (profile.found && profile.chatFrame === 'christmas-letter') {
+        if (usesSeasonalTrim) el.dataset.season = 'christmas';
+        else el.dataset.chatFrame = profile.chatFrame;
+      }
       if (validMemberTier) el.dataset.memberTier = validMemberTier.toUpperCase();
 
       // ── 上排 header ──
-      const header = document.createElement('div');
-      header.className = 'msg-header';
+      const header = el.firstElementChild;
+      header.replaceChildren();
+      if (chatTheme === 'shogi') {
+        header.dataset.shogiPiece = shogiPieceFor(platform, d.userId, rawName);
+      }
 
       if (profile.found) {
         const lv = document.createElement('span');
@@ -849,19 +914,50 @@
       name.textContent = showName;
       header.appendChild(name);
 
+      if (usesSeasonalTrim && (validMemberTier || profile.isMember || mStatus)) {
+        const badge = document.createElement('span');
+        badge.className = chatTheme + '-member';
+        badge.textContent = profile.membershipLabel || validMemberTier.toUpperCase() || (mStatus === 'sub' ? '訂閱' : '會員');
+        header.appendChild(badge);
+      }
+
+      if (el.dataset.season === 'christmas') {
+        const gift = document.createElement('img');
+        gift.className = chatTheme + '-gift';
+        gift.src = '/uploads/items/christmas-2026/gift.webp';
+        gift.alt = '聖誕禮物箱';
+        header.appendChild(gift);
+      }
+
       if (profile.found && profile.title) {
         const ttl = document.createElement('span');
         ttl.className = 'badge-title';
         if (['初楓旅人', '楓紅百戰', '秋日常在', '紅葉煉成', '共登秋塔', '高塔摘楓', '楓紅漸漸'].includes(profile.title)) {
           ttl.dataset.season = 'autumn';
-          el.dataset.season = 'autumn';
+          if (!el.dataset.chatFrame && !el.dataset.season) el.dataset.season = 'autumn';
         }
         ttl.textContent = profile.title;
         ttl.title = profile.title;
         header.appendChild(ttl);
       }
+    }
 
+    // ── 渲染單則訊息（傳入已查好的 profile） ──
+    function renderMsg(commentObj, profile) {
+      const d       = commentObj.data || commentObj;
+      const rawText    = d.comment || d.body || '';
+      const images     = extractImages(d);
+      // 內容片段（含行內 emote/emoji）；用它判斷有沒有東西可顯示，避免「只有貼圖/表情」被當空訊息丟掉
+      const contentFrag = buildContentHtml(rawText);
+      const hasContent  = contentFrag.childNodes.length > 0;
+
+      if (!hasContent && images.length === 0) return null;
+
+      const el = document.createElement('div');
+      const header = document.createElement('div');
+      header.className = 'msg-header';
       el.appendChild(header);
+      updateProfile(el, commentObj, profile);
 
       const bubble = document.createElement('div');
       bubble.className = 'msg-bubble';
@@ -894,6 +990,23 @@
       return el;
     }
 
+    // 並行查詢，依收件順序等候完整名牌。每則留言只在進場前決定一次顯示資料。
+    let renderQueue = Promise.resolve();
+    function queueMessage(commentObj) {
+      const d = commentObj.data || commentObj;
+      const platform = normPlatform(commentObj);
+      const lookup = d.userId && ['youtube', 'twitch'].includes(platform)
+        ? fetchProfile(platform, d.userId)
+        : Promise.resolve({ found: false });
+      renderQueue = Promise.all([renderQueue, lookup]).then(([, profile]) => {
+        const el = renderMsg(commentObj, profile || { found: false });
+        if (!el) return;
+        wrap.prepend(el);
+        wrap.scrollTop = 0;
+        while (wrap.children.length > MAX_MSGS) wrap.lastElementChild.remove();
+      }).catch(error => console.warn('聊天室留言顯示失敗', error.message));
+    }
+
     // ── 加入一則訊息（去重 + 存檔 + 渲染） ──
     async function addMsg(commentObj, skipSave = false) {
       const d      = commentObj.data || commentObj;
@@ -918,33 +1031,11 @@
         saveHistory(history);
       }
 
-      // 查最新 profile（即時連動）
-      const platform   = normPlatform(commentObj);
-      const platformId = d.userId || '';   // d.id 是訊息ID不是玩家ID，不能混用
-      let profile = { found: false };
-      if (platformId) profile = await fetchProfile(platform, platformId);
-
-      const el = renderMsg(commentObj, profile);
-      if (!el) return;
-
-      wrap.prepend(el);
-
-      while (wrap.children.length > MAX_MSGS) {
-        wrap.lastChild.remove();
-      }
+      queueMessage(commentObj);
     }
 
-    // ── 啟動時先還原歷史訊息（最新在最上方，舊訊息往下排列） ──
-    async function restoreHistory() {
-      for (const commentObj of [...history].reverse()) {
-        const d          = commentObj.data || commentObj;
-        const platform   = normPlatform(commentObj);
-        const platformId = d.userId || '';
-        let profile = { found: false };
-        if (platformId) profile = await fetchProfile(platform, platformId);
-        const el = renderMsg(commentObj, profile);
-        if (el) wrap.appendChild(el);
-      }
+    function restoreHistory() {
+      for (const commentObj of history) queueMessage(commentObj);
     }
 
     // ── 設定狀態提示（OBS 內可見；正常連上後自動隱藏）──
@@ -986,6 +1077,13 @@
     async function renderPreview() {
       dot.style.display = 'none';
       setStatus('');
+      const liveUrl = new URL(location.href);
+      liveUrl.searchParams.delete('preview');
+      const liveLink = document.createElement('a');
+      liveLink.id = 'preview-live';
+      liveLink.href = liveUrl.href;
+      liveLink.textContent = '目前是版面預覽 · 開啟即時聊天室';
+      document.body.appendChild(liveLink);
       const fixtures = [
         {
           comment: { data: { id: 'preview-ss', service: 'youtube', userId: 'preview-ss', name: '音無恋', comment: '晚安，歡迎來到紫藤盛開的音無樂園。' } },
@@ -1004,7 +1102,27 @@
           profile: { found: false }
         }
       ];
-      fixtures.forEach(({ comment, profile }) => {
+      fixtures.unshift({
+        comment: { data: { id: 'preview-bells', service: 'youtube', name: '聖夜旅人', comment: '聽見鈴聲了！聖誕快樂，一起去打午夜鈴姬吧。' } },
+        profile: { found: true, level: 40, title: '聖夜聽鈴人', chatFrame: 'christmas-letter' }
+      });
+      let previewRows = fixtures;
+      if (usesSeasonalTrim) {
+        const [bells, autumn, , member, guest] = fixtures;
+        const sampleText = {
+          pixel: ['聽到鈴聲了！', '準備出發囉！', '今晚去賞楓。'],
+          mahjong: ['這手單騎等紅中！', '碰！這張我收下了。', '海底撈月！'],
+          shogi: ['這一手，王手！', '☗ 七六歩。請多指教！', '這盤走居飛車。'],
+        };
+        [bells.comment.data.comment, member.comment.data.comment, autumn.comment.data.comment] = sampleText[chatTheme];
+        member.profile.membershipLabel = '鯉長';
+        guest.comment.data.comment = '大家好！';
+        if (chatTheme === 'pixel') {
+          Object.assign(bells.comment.data, {service:'twitch', userId:'tw-preview', subscriber:'1', name:'Twitch 旅人'});
+        }
+        previewRows = [bells, member, guest, autumn];
+      }
+      previewRows.forEach(({ comment, profile }) => {
         const el = renderMsg(comment, profile);
         if (el) wrap.appendChild(el);
       });
@@ -1012,7 +1130,10 @@
 
     const previewMode = new URLSearchParams(location.search).get('preview') === '1';
     if (previewMode) renderPreview();
-    else restoreHistory().then(connect);
+    else {
+      restoreHistory();
+      connect();
+    }
   </script>
 </body>
 </html>

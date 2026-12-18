@@ -1,0 +1,197 @@
+{
+  "source": "ImageGen original pixel artwork using approved Otonashi style and town character references",
+  "layout": "Native pixel tiles. Bottom-center anchor for NPC and building sprites.",
+  "art": {
+    "village-house-alchemy.webp": [
+      156,
+      155
+    ],
+    "village-house-appraise.webp": [
+      165,
+      155
+    ],
+    "village-house-pets.webp": [
+      177,
+      150
+    ],
+    "village-house-quest.webp": [
+      166,
+      155
+    ],
+    "village-house-shop.webp": [
+      177,
+      154
+    ],
+    "village-house-smith.webp": [
+      163,
+      155
+    ],
+    "village-house-story.webp": [
+      160,
+      155
+    ],
+    "village-npc-alchemy.webp": [
+      34,
+      62
+    ],
+    "village-npc-appraise.webp": [
+      34,
+      62
+    ],
+    "village-npc-pets.webp": [
+      30,
+      62
+    ],
+    "village-npc-quest.webp": [
+      39,
+      62
+    ],
+    "village-npc-shop.webp": [
+      36,
+      62
+    ],
+    "village-npc-smith.webp": [
+      39,
+      62
+    ],
+    "village-npc-story.webp": [
+      37,
+      62
+    ],
+    "village-room-alchemy.webp": [
+      384,
+      192
+    ],
+    "village-room-appraise.webp": [
+      384,
+      192
+    ],
+    "village-room-pets.webp": [
+      384,
+      192
+    ],
+    "village-room-quest.webp": [
+      384,
+      192
+    ],
+    "village-room-shop.webp": [
+      384,
+      192
+    ],
+    "village-room-smith.webp": [
+      384,
+      192
+    ],
+    "village-room-story.webp": [
+      384,
+      192
+    ],
+    "village-way-bank.webp": [
+      187,
+      49
+    ],
+    "village-way-caps.webp": [
+      280,
+      49
+    ],
+    "village-way-exit.webp": [
+      102,
+      49
+    ],
+    "village-way-foundry.webp": [
+      133,
+      49
+    ],
+    "village-way-garden.webp": [
+      102,
+      49
+    ],
+    "village-way-reed.webp": [
+      187,
+      49
+    ],
+    "village-way-snow.webp": [
+      226,
+      49
+    ],
+    "village-way-town.webp": [
+      102,
+      49
+    ],
+    "village-sign-alchemy.webp": [
+      440,
+      111
+    ],
+    "village-sign-appraise.webp": [
+      440,
+      106
+    ],
+    "village-sign-pets.webp": [
+      440,
+      105
+    ],
+    "village-sign-quest.webp": [
+      440,
+      112
+    ],
+    "village-sign-shop.webp": [
+      440,
+      117
+    ],
+    "village-sign-smith.webp": [
+      440,
+      111
+    ],
+    "village-sign-story.webp": [
+      440,
+      117
+    ],
+    "village-district-foundry.webp": [
+      1152,
+      384
+    ],
+    "village-district-garden.webp": [
+      1152,
+      384
+    ],
+    "village-district-town.webp": [
+      1152,
+      384
+    ],
+    "village-prop-foundry.webp": [
+      370,
+      136
+    ],
+    "village-prop-fountain.webp": [
+      207,
+      180
+    ],
+    "village-prop-garden.webp": [
+      370,
+      121
+    ],
+    "village-prop-stone-stairs.webp": [
+      327,
+      180
+    ],
+    "village-prop-town.webp": [
+      370,
+      127
+    ],
+    "village-prop-wood-stairs.webp": [
+      317,
+      180
+    ],
+    "hud-koi-console.webp": [
+      1440,
+      96
+    ]
+  },
+  "district_art": {
+    "source": "ImageGen original district panoramas, architectural kit, guild and shop signs, and koi console. Personal Otonashi graphic style reference. No MapleStory assets used.",
+    "lettering": "Seven painted Traditional Chinese shop names. Traditional 鍊 corrected on the alchemy plaque. Direction signs use the console artwork and baked lettering.",
+    "use": "Otonashi side-scrolling game",
+    "technical_checks_passed": true,
+    "filter": "Nearest-neighbor scene sprites. Bottom-center building anchors, separately anchored sign plaques."
+  }
+}

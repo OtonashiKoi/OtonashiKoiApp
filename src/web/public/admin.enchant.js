@@ -56,7 +56,8 @@
       root.innerHTML = `
         <p class="hint" style="margin-bottom:10px;">調整各附魔池的數值範圍(min~max)與每階條數。儲存後<b>即時生效</b>（免重啟）。基礎屬性=點數；衍生詞條=%（對應效果引擎 key）。</p>
         <div class="card" style="margin-bottom:12px;">
-          <h3 style="margin:0 0 6px;">每階附魔條數</h3>
+          <h3 style="margin:0 0 6px;">其他來源與手動重骰的附魔條數</h3>
+          <p class="hint">新掉裝另依階級抽條數：D 0～1、C 1～2、B 1～3、A／S 2～3。掉裝排除六項基礎屬性點數。</p>
           <div>${lineHtml}</div>
           <p class="hint" style="font-size:11px;margin-top:4px;">可骰 band（累積制，唯讀）：${rollHtml}</p>
         </div>

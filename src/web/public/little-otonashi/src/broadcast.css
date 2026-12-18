@@ -1,0 +1,29 @@
+html, body {margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+#fish,#match {position:absolute;inset:0;width:100%;height:100%;border:0}
+#match {display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#16282f;color:#fff4cc;font:700 clamp(12px,1.35vw,21px)/1.1 system-ui}
+#match[hidden] {display:none}
+#match header,#team article {background:#18323c url("../assets/world/hud-koi-console.webp") center / cover;border:2px ridge #bb9967;box-sizing:border-box}
+#match header {display:flex;align-items:center;gap:.7em;padding:.15em 2%}
+#match .boss {flex:1;height:1.15em}
+#match .boss i {background:linear-gradient(#ef8676,#ae474f)}
+#match .boss span {text-align:center;font-size:.85em}
+.field {position:relative;overflow:hidden;min-height:0;display:grid;place-items:center;background:radial-gradient(ellipse,#34505a,#132730)}
+#arena {position:absolute;display:block;inset:0;height:100%;width:100%;object-fit:contain;image-rendering:pixelated;pointer-events:none}
+#team {display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+#team article {display:grid;grid-template-columns:clamp(26px,3.9vw,68px) minmax(0,1fr) auto;align-items:center;gap:.33em;padding:.25em;min-width:0}
+#team article.empty>* {visibility:hidden}
+#team .portrait-medal {height:auto;width:100%;aspect-ratio:1;box-sizing:border-box}
+#team .readouts {display:grid;gap:2px;width:auto;min-width:0}
+#team strong {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.94em}
+#match .meter {display:block;line-height:1.05;box-sizing:border-box;border:1px solid #6a7775}
+#team .meter {height:clamp(12px,1.1vw,19px)}
+#team .meter span {font-size:clamp(9px,.84vw,15px);font-variant-numeric:tabular-nums}
+#team .hp i {background:linear-gradient(#98cd79,#4c8b59)}
+#team .mp i {background:linear-gradient(#64badd,#39799e)}
+.skills {display:grid;grid-template-columns:repeat(2,auto);gap:2px}
+.skills:empty {display:none}
+.skills:has(span:nth-child(5)){grid-template-columns:repeat(3,auto)}
+.skills span {position:relative;width:clamp(17px,2vw,35px);aspect-ratio:1;display:grid;border:1px solid #ab9068;background:#263c44}
+.skills img {width:100%;height:100%;image-rendering:pixelated}
+.skills b:not(:empty) {position:absolute;inset:0;display:grid;place-items:center;background:#132130ba;color:white;font-size:.9em}
+#team strong.long-name {font-size:clamp(8px,.87vw,15px)}

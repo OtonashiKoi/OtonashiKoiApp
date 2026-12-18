@@ -95,6 +95,7 @@
   #login { max-width: 420px; margin: 15vh auto; }
   #main { display: none; }
   .muted { color: var(--muted); font-size: 11px; }
+#urls summary { cursor: pointer; padding: 10px 0; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -176,6 +177,7 @@
 </div>
 <div id="toast"></div>
 
+<script src="/static/obs-sources.js?v=vol75"></script>
 <script>
 (function () {
   const $ = (s) => document.querySelector(s);
@@ -314,32 +316,19 @@
   // ── Overlay 網址表 ──
   async function renderUrls() {
     const base = location.origin + "/static/";
-    const fixed = [
-      ["💬 聊天室", base + "chat.html"],
-      ["💨 聊天彈幕", base + "chat-danmaku.html"],
-      ["📜 聊天跑馬燈", base + "chat-marquee.html"],
-      ["🌈 彈幕強化版", base + "danmaku.html"],
-      ["🀄 麻將排隊框", base + "mahjong.html"],
-      ["💎 SC 累積條", base + "sc-bar-overlay.html"],
-      ["🔥 互動值條", base + "emotion-sc-meter-obs.html"],
-      ["⚔️ 戰鬥監視", base + "combat-monitor.html"],
-      ["⏳ 載入頁", base + "loading.html"],
-      ["✨ 柔光濾鏡", base + "filter.html?mode=add"],
-      ["🙏 感謝名單", base + "thanks.html"],
-      ["🚨 警報(全部・無音效)", base + "alert.html"],
-      ["🔔 警報(全部+音效)", base + "alert.html?sound=1"],
-      ["💎 警報(僅斗內)", base + "alert.html?types=donation"],
-      ["👑 警報(僅會員)", base + "alert.html?types=member,sub,raid,milestone"],
-    ];
+    const { categories, OVERLAYS, buildOverlayUrl, loadOverlayValues } = window.obsSources;
+    const groups = categories.map(name => [name, OVERLAYS.filter(source => source.category === name)
+      .map(source => [source.name, buildOverlayUrl(source, loadOverlayValues(source))])]);
     let wheels = [];
     try { wheels = await api("GET", "/admin/wheel/list"); } catch (_) {}
-    const rows = [...fixed, ...wheels.map((w) => ["🎡 " + w.name, base + "wheel.html?id=" + w.id])];
-    $("#urls").innerHTML = rows.map(([label, url]) => `
-      <div class="urlrow">
+    if (wheels.length) groups.push(["自訂轉盤", wheels.map(w => [w.name, base + "wheel.html?id=" + encodeURIComponent(w.id)])]);
+    $("#urls").innerHTML = groups.map(([name, rows]) => `
+      <details${name === "聊天室" ? " open" : ""}><summary>${esc(name)}（${rows.length}）</summary>
+      ${rows.map(([label, url]) => `<div class="urlrow">
         <span class="lbl">${esc(label)}</span>
         <code>${esc(url)}</code>
         <button data-copy="${esc(url)}">複製</button>
-      </div>`).join("");
+      </div>`).join("")}</details>`).join("");
     document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () => {
       navigator.clipboard.writeText(b.dataset.copy).then(() => toast("📋 已複製"));
     }));

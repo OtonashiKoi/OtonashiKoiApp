@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="896" height="80" viewBox="0 0 896 80" stroke-linejoin="round">
+  <!-- Accessories use the transparent 112 × 80 coordinates of the swimming fish. -->
+  <g stroke="#282745" stroke-width="2">
+    <path d="M41 23 48 19 59 29 70 31 66 39 54 36 51 47 43 50 46 37Z" fill="#fffbde"/>
+    <path d="m46 23 10 9 10 3M47 42l3-8" fill="none" stroke="#375584" stroke-width="2.5"/>
+    <path d="m51 33 7 1-1 6-6 1z M53 40l-5 13 6-2 3 3 1-14z" fill="#ee5456"/>
+  </g>
+  <g transform="translate(112 0)">
+    <path d="M58 39q9-14 21-13-3 10-15 13 9 1 11 8-10 2-15-7" stroke="#275144" stroke-width="2" fill="#80bd8e"/>
+    <g transform="translate(61 31)" fill="#ffc5ce" stroke="#954c68" stroke-width="1.8">
+      <path d="M0 0C-6-3-8-10-4-12l3 1 2-2C6-11 7-5 2 0" id="petal"/>
+      <use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/><use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/>
+      <circle r="3.6" fill="#ffc740" stroke="#924d37"/>
+    </g>
+  </g>
+  <g transform="translate(224 0)">
+    <path d="m44 23 11 9 12 4 12-2" fill="none" stroke="#772f40" stroke-width="5.5"/>
+    <path d="m44 23 11 9 12 4 12-2" fill="none" stroke="#fff2cf" stroke-width="3.6" stroke-dasharray="3.4 3.4"/>
+    <path d="M66 36q-8-10-11-5-1 5 9 7-6 4-8 6l4 2 7-8q8 4 12 1 2-6-12-3" fill="#da4438" stroke="#763545" stroke-width="1.8"/>
+    <path d="M68 38v5" stroke="#482b36" stroke-width="3"/>
+    <path d="M68 41c9 0 10 13 1 15-10 1-12-12-1-15Z" fill="#f9c748" stroke="#704624" stroke-width="2"/>
+    <path d="m62 50 12-2m-4 2v4" stroke="#82552a" stroke-width="1.8"/><path d="m64 45 3-1" stroke="#fff1b8" stroke-width="2"/>
+  </g>
+  <g transform="translate(336 0)" stroke="#49385f" stroke-width="1.6">
+    <path d="M67 23a12 12 0 1 0 8 18c-10 2-17-8-8-18Z" fill="#ffe9a0"/>
+    <path d="m78 17 1.8 4.5 4.7 1.5-4.7 1.6L78 29l-1.6-4.4L72 23l4.4-1.5Z" fill="#fff8d5"/>
+    <path d="m51 30 1.4 3.2L56 35l-3.6 1.4L51 40l-1.4-3.6L46 35l3.6-1.8Z" fill="#c8eaff"/>
+  </g>
+  <!-- Spring: folded leaves and two pendent lily bells. -->
+  <g transform="translate(448 0)" stroke-linejoin="round" stroke-linecap="round">
+    <g stroke="#385848" stroke-width="1.7">
+      <path fill="#8ca970" d="M45 24q12-11 24-8-3 8-16 14 14-7 27-4-6 12-23 14l-11-6Z"/>
+      <path fill="#bed28b" d="M45 23q15-4 22-13 1 15-15 22l-8 1Z"/>
+      <path fill="none" d="M47 30q10-6 16-12m-9 16 17-5m-23 1q10 0 12 12m-8-13q15-3 20 4"/>
+    </g>
+    <g fill="#fff5d9" stroke="#6c655c" stroke-width="1.5">
+      <path d="M56 42q3-7 7-2l4 6-4 1-2 3-3-2-4 1q0-3 2-7Z"/>
+      <path d="M68 33q3-6 6-2l4 4-1 2-3 1-1 2-3-2-4 1Z"/>
+    </g>
+    <path d="m44 29 5-3 4 3-4 4Z" fill="#d6a65e" stroke="#796340" stroke-width="1.3"/>
+  </g>
+  <!-- Summer: watermelon uchiwa with a bamboo handle. -->
+  <g transform="translate(560 0)" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#efce8e" stroke="#715039" stroke-width="1.6" d="m57 34 4 3-13 15q-3 2-4-1Z"/>
+    <path fill="#539d76" stroke="#315e50" stroke-width="2" d="M49 15q17-12 34 3l-4 9-18 13-14-20Z"/>
+    <path fill="#e5e5ad" d="M49 18q16-12 32 2l-2 4q-17-13-28-2Z"/>
+    <path fill="#ee786e" stroke="#945653" stroke-width="1.3" d="M51 22q14-13 28 1L61 38Z"/>
+    <path d="m56 24 1 2m6-6v3m7 2-2 2" fill="none" stroke="#5e4446" stroke-width="2.4"/>
+    <path d="m50 45-4-5-6 2 5 4-5 3 6 2 5-5" fill="#60b8b0" stroke="#3f6e66" stroke-width="1.5"/>
+  </g>
+  <!-- Autumn: a folded maple mantle with a pin at the stem. -->
+  <g transform="translate(672 0)" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#a94b44" stroke="#683e3d" stroke-width="2" d="M45 25q4-8 13-7l7 7 11-2-2 10 11 2-10 7 5 7-15-1-3 7-10-11-6 3 1-12-7-5Z"/>
+    <path fill="#d77847" d="m49 26 9-6 5 8 9-2-3 10 10-1-9 7 4 3-12-3-5-5Z"/>
+    <path fill="none" stroke="#f4bd72" stroke-width="1.5" d="m48 26 23 16m-15-10 3-8m2 12 9-5m-9 5 2 11"/>
+    <path fill="#f0c979" stroke="#79543b" stroke-width="1.5" d="m47 21 5 5-4 5-5-5Z"/>
+  </g>
+  <!-- Winter: wrapped knitted scarf, fringed tails and a snowflake brooch. -->
+  <g transform="translate(784 0)" stroke-linejoin="round" stroke-linecap="round">
+    <g stroke="#385270" stroke-width="1.8">
+      <path fill="#709cbb" d="m55 31 9 4q5 8 16 12l-5 6q-15-5-20-16Z"/>
+      <path fill="#95bace" d="m52 32 10 1q2 12 11 22l-10 5q-10-14-11-28Z"/>
+      <path fill="#9dbfd2" d="M43 19q4-3 8 0 8 10 20 10l-3 10q-15-1-26-13Z"/>
+      <path fill="#769dbb" d="M43 23q12 12 25 12l-1 5q-14-2-26-13Z"/>
+    </g>
+    <path fill="none" stroke="#d4e6e8" stroke-width="1.8" d="m47 21 2 4 3-1m1 1 2 4 3-1m6 26 7-3m-7 9 1 3m2-5 1 3m2-5 1 3"/>
+    <circle cx="63" cy="33" r="6.4" fill="#507b9f" stroke="#405d72" stroke-width="1.1"/>
+    <path fill="none" stroke="#fffbec" stroke-width="1.5" d="M63 28v10m-4.3-7.5 8.6 5m-8.6 0 8.6-5m-5.8-1.5 1.5 1.2 1.5-1.2"/>
+  </g>
+</svg>

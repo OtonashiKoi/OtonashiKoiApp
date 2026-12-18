@@ -4,8 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#09090b" />
-    <title>Equipment Game Admin</title>
+    <title>音無營運中心</title>
     <link rel="stylesheet" href="/static/admin.css?v=12" />
+    <link rel="stylesheet" href="/static/admin-hub.css?v=obs-groups1" />
     <link rel="stylesheet" href="https://unpkg.com/cropperjs@1.5.13/dist/cropper.min.css" />
     <style>
       /* 登入前隱藏左側功能分類（搜尋 + 各分類），避免未登入就看到有哪些功能；只留登入提示。登入成功(adminConnected)才顯示。 */
@@ -15,16 +16,17 @@
       .nav-locked-hint { display: none; margin: 8px 0 0; padding: 10px 12px; font-size: 13px; line-height: 1.6; color: #a1a1aa; background: rgba(255,255,255,0.04); border: 1px dashed rgba(255,255,255,0.16); border-radius: 8px; }
       body:not(.admin-authed) .nav-locked-hint { display: block; }
     </style>
+  <link rel="stylesheet" href="/static/admin.collection-article.css?v=1" />
   </head>
   <body>
     <div class="game-window">
       <header class="window-top">
-        <div class="window-title">Equipment Game <span style="color:var(--muted);font-weight:500;margin-left:8px;">Control Panel</span></div>
+        <div class="window-title">音無營運中心</div>
         <div class="window-controls">
-          <a class="control-btn" href="/studio" style="text-decoration:none;">Live Studio</a>
+          <a class="control-btn" id="hub-back" href="#home">功能總覽</a>
           <button class="control-btn" title="Refresh Panel" id="top-refresh">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.59-10.74l3.25 3.17"/></svg>
-            <span style="margin-left:6px;">Reload</span>
+            <span style="margin-left:6px;">重新整理</span>
           </button>
         </div>
       </header>
@@ -118,6 +120,8 @@
                 <span class="nav-group-caret">▾</span>
               </button>
               <div class="nav-group-links">
+                <button class="nav-link" data-target="section-diamond-spending">鑽石消耗</button>
+                <button class="nav-link" data-target="section-summon-history">全服抽卡紀錄</button>
                 <button class="nav-link" data-target="section-shop">金幣商店管理</button>
                 <button class="nav-link" data-target="section-merch">🛍️ 周邊商城</button>
                 <button class="nav-link" data-target="section-auction">拍賣場管理</button>
@@ -134,6 +138,7 @@
                 <button class="nav-link" data-target="section-access">權限、白名單與維護</button>
                 <button class="nav-link" data-target="section-leaderboard">排行榜</button>
                 <button class="nav-link" data-target="section-stream-records">📺 直播記錄</button>
+                <a class="nav-link" href="/admin/divination" style="text-decoration:none;">☯ 解卦工作台 ↗</a>
                 <button class="nav-link" data-target="section-wheel">🎡 直播轉盤</button>
                 <button class="nav-link" data-target="section-log">操作紀錄</button>
               </div>
@@ -142,12 +147,21 @@
         </aside>
 
         <main class="panel">
+          <section id="section-hub" class="panel-section">
+            <div class="hub-container">
+              <nav class="hub-crumb" aria-label="目前位置"><a href="#home">營運中心</a><span id="hub-path"></span></nav>
+              <div class="hub-heading"><div><h1 id="hub-title" tabindex="-1">功能總覽</h1><p id="hub-subtitle" class="hub-subtitle">選擇管理分類或搜尋功能。</p></div><input id="hub-search" type="search" aria-label="搜尋管理功能或 OBS 來源" placeholder="搜尋管理功能或 OBS 來源" autocomplete="off"></div>
+              <div id="hub-list"></div>
+              <div id="hub-work"></div>
+            </div>
+          </section>
           <section id="section-auth" class="panel-section active">
             <div class="card auth-card" style="max-width: 500px; margin: 40px auto;">
               <div class="section-head">
                 <div>
                   <p class="section-kicker">Auth</p>
                   <h2>登入系統</h2>
+                  <p class="hint">輸入管理員金鑰，開啟營運中心。</p>
                 </div>
               </div>
               <div class="grid one-up">
@@ -214,6 +228,7 @@
                 <div>
                   <p class="section-kicker">Security</p>
                   <h2>權限與白名單</h2>
+                  <p class="hint">設定可進入遊戲與管理後台的 Discord 身分組及成員。</p>
                 </div>
               </div>
               <div class="access-grid">
@@ -240,7 +255,8 @@
               </div>
             </div>
             <div class="card" style="margin-top:16px;">
-              <div class="section-head"><div><p class="section-kicker">Schedule</p><h2>🕒 開／關服排程</h2></div></div>
+              <div class="section-head"><div><p class="section-kicker">Schedule</p><h2>🕒 開／關服排程</h2>
+              <p class="hint">設定維護與開放登入的時間。</p></div></div>
               <div style="display:flex;flex-direction:column;gap:10px;max-width:660px;">
                 <div id="maint-phase" style="font-weight:900;font-size:15px;"></div>
                 <label>🟢 開服時間（此時間<b>前</b>擋登入、顯示「未開服」訊息；空=不限）
@@ -266,6 +282,7 @@
               <div>
                 <p class="section-kicker">Users</p>
                 <h2>玩家資料管理</h2>
+                <p class="hint">從玩家清單選取角色，查看等級、職業與持有資源。</p>
               </div>
               <div class="actions">
                 <button id="refresh-players-button" class="button primary">重新載入列表</button>
@@ -530,6 +547,7 @@
                 <div>
                   <p class="section-kicker">Database</p>
                   <h2>道具資料庫</h2>
+                  <p class="hint">新增道具，或修改既有道具的圖示、屬性與效果。</p>
                 </div>
                 <div style="display:flex;gap:12px;align-items:center;">
                   <button id="items-btn-new" class="button primary">＋ 新增道具</button>
@@ -538,6 +556,22 @@
                   <input id="items-search-input" type="text" placeholder="🔍 搜尋名稱…" style="width:200px;" />
                 </div>
               </div>
+              <dialog id="collection-article-editor" aria-labelledby="collection-article-title">
+                <div class="article-editor-shell">
+                  <h2 id="collection-article-title">卡背文章</h2>
+                  <p class="hint">編輯玩家翻到收藏卡背面時讀到的文字。</p>
+                  <label for="collection-article-input">文章內容</label>
+                  <textarea id="collection-article-input" maxlength="20000" placeholder="在這裡寫下想給玩家看的內容。留白時只顯示卡面。"></textarea>
+                  <article id="collection-article-preview" aria-label="卡背預覽" hidden></article>
+                  <div class="article-editor-bar">
+                    <span id="collection-article-count"></span>
+                    <button id="collection-article-toggle" type="button" class="button">預覽卡背</button>
+                    <button id="collection-article-close" type="button" class="button">關閉</button>
+                    <button id="collection-article-save" type="button" class="button primary">儲存文章</button>
+                  </div>
+                  <span id="collection-article-status" role="status"></span>
+                </div>
+              </dialog>
               <input type="file" id="items-csv-input" accept=".csv,text/csv" style="display:none;" />
               <input type="file" id="items-img-input" accept="image/*" style="display:none;" />
               <div class="tab-container">
@@ -587,6 +621,7 @@
                 <div>
                   <p class="section-kicker">Economy</p>
                   <h2>金幣虛擬商店</h2>
+                  <p class="hint">上架遊戲商品，調整金幣售價與販售狀態。</p>
                 </div>
                 <button id="shop-btn-new" class="button primary">＋ 上架新商品</button>
               </div>
@@ -641,6 +676,7 @@
                 <div>
                   <p class="section-kicker">Combat</p>
                   <h2>怪物管理（即時控制 + 資料庫）</h2>
+                  <p class="hint">選擇地區，查看目前的怪物或編輯怪物資料。</p>
                 </div>
                 <div style="display:flex;gap:8px;align-items:center;">
                   <button id="monsters-btn-new" class="button primary">＋ 新增怪物</button>
@@ -698,6 +734,7 @@
                 <div>
                   <p class="section-kicker">Combat Lab</p>
                   <h2>傷害測試工具</h2>
+                  <p class="hint">設定攻防數值，試算戰鬥傷害。</p>
                 </div>
                 <button id="combat-calc-run" class="button primary" type="button">執行模擬</button>
               </header>
@@ -949,6 +986,7 @@
                 <div>
                   <p class="section-kicker">Summary</p>
                   <h2>本週完成概況</h2>
+                  <p class="hint">查看各玩家這一週的任務進度。</p>
                 </div>
                 <button id="weekly-summary-btn" class="button">🔄 載入</button>
               </div>
@@ -993,6 +1031,7 @@
                 <div>
                   <p class="section-kicker">Economy</p>
                   <h2>🛍️ 周邊商城（實體商品）</h2>
+                  <p class="hint">新增或編輯實體周邊商品。</p>
                 </div>
                 <button id="merch-item-new" class="button primary">＋ 新增周邊</button>
               </div>
@@ -1009,6 +1048,7 @@
                 <div>
                   <p class="section-kicker">Orders</p>
                   <h2>周邊訂單</h2>
+                  <p class="hint">依付款及出貨狀態查找訂單。</p>
                 </div>
                 <div style="display:flex;gap:8px;align-items:center;">
                   <select id="merch-order-filter" class="sheet-input" style="width:140px;">
@@ -1096,12 +1136,73 @@
             </div>
           </section>
 
+          <section id="section-diamond-spending" class="panel-section">
+            <div class="card">
+              <h2>鑽石消耗</h2>
+              <p class="hint">查看鑽石使用紀錄與統計。</p>
+              <div class="tab-container" role="tablist" aria-label="鑽石報表">
+                <button type="button" class="button active" role="tab" id="diamond-spending-tab" aria-selected="true" aria-controls="diamond-spending-panel">消耗紀錄</button>
+                <button type="button" class="button" role="tab" id="diamond-holdings-tab" aria-selected="false" aria-controls="diamond-holdings-panel" tabindex="-1">流通與持有人</button>
+              </div>
+              <div id="diamond-spending-panel" role="tabpanel" aria-labelledby="diamond-spending-tab">
+                  <div><label>統計期間 <select id="diamond-period">
+                    <option value="today">今天</option><option value="7d">近 7 天</option>
+                    <option value="30d">近 30 天</option><option value="all">全部紀錄</option>
+                  </select></label> <button class="button" id="diamond-refresh">重新整理</button></div>
+                <p id="diamond-status" role="status" class="hint"></p>
+                <div id="diamond-results" hidden>
+                  <h3 id="diamond-total"></h3>
+                  <p id="diamond-other"></p>
+                  <h3>扣款用途</h3><div id="diamond-sources" style="overflow-x:auto"></div>
+                  <h3>逐筆明細</h3><div id="diamond-entries" style="overflow-x:auto"></div>
+                  <div id="diamond-pages" hidden><button class="button" id="diamond-prev">上一頁</button>
+                    <span id="diamond-page"></span> <button class="button" id="diamond-next">下一頁</button></div>
+                </div>
+                <p class="hint">依台灣時間統計實扣鑽石。抽券不扣鑽。2026 年 12 月 5 日後台更新前的背包擴充沒有逐筆收據。</p>
+              </div>
+              <div id="diamond-holdings-panel" role="tabpanel" aria-labelledby="diamond-holdings-tab" hidden>
+                <div class="section-head">
+                  <h3 id="diamond-holdings-total">流通鑽石總數</h3>
+                  <button class="button" id="diamond-holdings-refresh" type="button">重新整理</button>
+                </div>
+                <p class="hint" id="diamond-holdings-status" role="status"></p>
+                <div id="diamond-holdings-results" hidden>
+                  <label>查持有人 <input id="diamond-holdings-search" type="search" placeholder="角色名或玩家 ID" maxlength="100"></label>
+                  <div id="diamond-holdings-pages">
+                    <button class="button" type="button" id="diamond-holdings-prev">上一頁</button>
+                    <span id="diamond-holdings-page" aria-live="polite"></span>
+                    <button class="button" type="button" id="diamond-holdings-next">下一頁</button>
+                  </div>
+                  <div id="diamond-holdings-list" style="overflow-x:auto"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section id="section-summon-history" class="panel-section">
+            <div class="card">
+              <h2>全服抽卡紀錄</h2>
+              <p class="hint">查詢玩家抽卡紀錄與召喚結果。</p>
+              <form id="summon-history-form" class="control-row">
+                <label>期間 <select id="summon-history-period"><option value="today">今天</option>
+                  <option value="7d">近 7 天</option><option value="30d">近 30 天</option><option value="all">全部紀錄</option></select></label>
+                <label>玩家 <input id="summon-history-player" maxlength="100" placeholder="完整角色名或玩家 ID"></label>
+                <button class="button" type="submit">查詢</button>
+              </form>
+              <p id="summon-history-status" role="status"></p>
+              <div id="summon-history-list" style="overflow-x:auto"></div>
+              <div id="summon-history-pages" hidden><button class="button" id="summon-history-prev">上一頁</button>
+                <span id="summon-history-page"></span> <button class="button" id="summon-history-next">下一頁</button></div>
+            </div>
+          </section>
+
           <section id="section-leaderboard" class="panel-section">
             <div class="card">
               <div class="section-head">
                 <div>
                   <p class="section-kicker">Stats</p>
                   <h2>全服排行榜</h2>
+                  <p class="hint">查閱玩家排名與榜單數值。</p>
                 </div>
                 <button id="leaderboard-refresh" class="button">🔄 即時刷新</button>
               </div>
@@ -1123,6 +1224,7 @@
                 <div>
                   <p class="section-kicker">Auction House</p>
                   <h2>拍賣場管理</h2>
+                  <p class="hint">篩選上架物品，查看拍賣資料。</p>
                 </div>
               </div>
 
@@ -1224,6 +1326,7 @@
                 <div>
                   <p class="section-kicker">System Logs</p>
                   <h2>操作活動紀錄</h2>
+                  <p class="hint">查看目前後台記錄的操作訊息。</p>
                 </div>
               </div>
               <div style="display:flex;justify-content:flex-end;margin-bottom:12px;"><button id="audit-refresh" class="button">讀取伺服器稽核紀錄</button></div>
@@ -1269,7 +1372,7 @@
     <script src="/static/adminLayout.js?v=6"></script>
     <script>window.USE_IMAGE_CROPPER = true;</script>
     <script src="/static/adminPlayers.js?v=6"></script>
-    <script src="/static/admin.session.js?v=2"></script>
+    <script src="/static/admin.session.js?v=hub-1"></script>
     <script src="/static/admin.core.js?v=7"></script>
     <script src="/static/admin.effects.js?v=1"></script>
     <script src="/static/admin.effect-modules.js?v=2"></script>
@@ -1287,33 +1390,20 @@
     <script src="/static/admin.animation-studio.js?v=6"></script>
     <script src="/static/admin.weekly.js?v=6"></script>
     <script src="/static/admin.idle.js?v=1"></script>
-    <script src="/static/admin.items.js?v=6"></script>
+    <script src="/static/admin.items.js?v=collection-article-1"></script>
+    <script src="/static/admin.summon-history.js?v=2"></script>
+    <script src="/static/admin.diamond-spending.js?v=2"></script>
     <script src="/static/admin.leaderboard.js?v=6"></script>
     <script src="/static/admin.image-cropper.js?v=8"></script>
     <script src="/static/admin.auction.js?v=3"></script>
     <script src="/static/admin.casino.js?v=2"></script>
-    <script src="/static/admin.story.js?v=77"></script>
+    <script src="/static/admin.story.js?v=79"></script>
     <script src="/static/admin.stream-records.js?v=10"></script>
     <script src="/static/admin.wheel.js?v=2"></script>
     <script src="/static/admin.enchant.js?v=2"></script>
     <script src="/static/admin.maintenance.js?v=2"></script>
     <script src="/static/admin.ops.js?v=1"></script>
-    <script>
-      // 深連結：/admin#section-wheel 之類的 hash 直接開對應分頁（直播控制台的管理捷徑用）
-      (function () {
-        function openFromHash() {
-          const id = (location.hash || "").replace(/^#/, "");
-          if (!id.startsWith("section-")) return;
-          const btn = document.querySelector('.nav-link[data-target="' + id + '"]');
-          if (btn) btn.click();
-        }
-        window.addEventListener("hashchange", openFromHash);
-        // 先等共用 Session 恢復，避免深連結分頁搶先打 API 而出現一次 401。
-        document.addEventListener("adminConnected", () => setTimeout(openFromHash, 0));
-        window.addEventListener("load", () => {
-          if (window.adminSessionActive) setTimeout(openFromHash, 50);
-        });
-      })();
-    </script>
+    <script src="/static/obs-sources.js?v=vol75"></script>
+  <script src="/static/admin-hub.js?v=obs-groups2"></script>
   </body>
 </html>

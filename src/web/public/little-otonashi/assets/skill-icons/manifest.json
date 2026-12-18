@@ -1,0 +1,381 @@
+{
+  "source": "OpenAI ImageGen, original four sheets hand-directed for Little Otonashi, 2026-12-09",
+  "use": "Commissioned game UI art for this project",
+  "styleReference": "otonashi-image-style/references/drawing-style.webp",
+  "processing": "4x4 cell alignment and optical QA, 96x96 WebP",
+  "technical_checks_passed": true,
+  "files": [
+    {
+      "file": "job_swordsman_v1-training_0.webp",
+      "sha256": "a07c516beda26c35e79d29d87e0956def83f6f36f69ef3cf39333def3e833183"
+    },
+    {
+      "file": "job_swordsman_v1-training_1.webp",
+      "sha256": "2081e677ceb73e2b5cab032243eed3720399ed3effee06dc9895fe447fbbae65"
+    },
+    {
+      "file": "job_swordsman_v1-training_2.webp",
+      "sha256": "485f192f3cca53771e7a282b2323a1d2b588a816ec8a01203e405309f7dcd644"
+    },
+    {
+      "file": "swordsman_shield_bash.webp",
+      "sha256": "36b1ee772035b5bb64f2455734b14e961f3e57cfd46e396db9c28ba2e9071f60"
+    },
+    {
+      "file": "swordsman_armor_rend.webp",
+      "sha256": "491c8d3089fe9c285210bdfd2bab414655f4b82f12eea98a697825be31775c16"
+    },
+    {
+      "file": "job_warrior_v1-training_0.webp",
+      "sha256": "0566d534973ee139bd9e7a5f555034295c96d336f7fa1d110ad8b6fe3fa92ec3"
+    },
+    {
+      "file": "job_warrior_v1-training_1.webp",
+      "sha256": "2376dacd90b6bb3ee0197069c12c6891101d5e8901ac9ed7be3c3a608f76ff45"
+    },
+    {
+      "file": "job_warrior_v1-training_2.webp",
+      "sha256": "f3331fcaf1dbde5381f3b2b674e575093c22453100318325ba6aa930f49b50d6"
+    },
+    {
+      "file": "warrior_berserk.webp",
+      "sha256": "4bb6fb4ee71d9efc4170e7e58255aef6bbb01b92430cbcd9eedde7a76c2bb1d4"
+    },
+    {
+      "file": "warrior_death_will.webp",
+      "sha256": "a8ea816fffdc47c91b01678cd15219e8f4beda0f340ec1161bf4e26f5fa486f2"
+    },
+    {
+      "file": "job_dwarf_warrior_v1-training_0.webp",
+      "sha256": "e8f6829b4170a4776c3c7dce2e1faf5c13fb7024fa69f5a313850c9fadd8fae3"
+    },
+    {
+      "file": "job_dwarf_warrior_v1-training_1.webp",
+      "sha256": "64cb940d2f5f31c0b1a3d42736787bbcaba0dd1c4e85b1efc2f14d6ce4e8dafa"
+    },
+    {
+      "file": "job_dwarf_warrior_v1-training_2.webp",
+      "sha256": "defc7bab95b91626303832393299aeb8521970bfcb701a2929baecb4f7adf844"
+    },
+    {
+      "file": "dwarf_iron_wall.webp",
+      "sha256": "d4c24ef9932a33ec2798f1c3a72dd93c1e1516c08a10bca565fbc111bd25f569"
+    },
+    {
+      "file": "dwarf_quake_strike.webp",
+      "sha256": "44c33fca991b53efb881af8481508f5751a5dc5e78733bb658adfe9d3ac8b055"
+    },
+    {
+      "file": "job_rogue_v1-training_0.webp",
+      "sha256": "19cfc1a19f02a8501336d6487bb1085c26e6c3a9332d6e2147a593a28df45070"
+    },
+    {
+      "file": "job_rogue_v1-training_1.webp",
+      "sha256": "3ac6e8da0a4c3bf91eb01fd33f53ba9381388dd90d5b8d1c1ed9e3632c972a25"
+    },
+    {
+      "file": "job_rogue_v1-training_2.webp",
+      "sha256": "319b8d8057f30931338beb8e0a33839002f7d1389e98e92751482b70237fe662"
+    },
+    {
+      "file": "rogue_backstab.webp",
+      "sha256": "78ff560e0f2c81cf7a12288d917a1fd389f6d65a6e86ad84f794a0ca0763eade"
+    },
+    {
+      "file": "rogue_smoke_bomb.webp",
+      "sha256": "83a06d6b9a9d241c880d45bbe9333e4581220c316a70152d877144a670024439"
+    },
+    {
+      "file": "job_mage_v1-training_0.webp",
+      "sha256": "f0bae18a3fb11c954167f466e217fcbe8a10e10cfd909a516d927d79614d20f3"
+    },
+    {
+      "file": "job_mage_v1-training_1.webp",
+      "sha256": "18e45a4b5279565bc4f78aac42827992b3d09b6edad6afa5fc862429fe8a5035"
+    },
+    {
+      "file": "mage_mana_burst.webp",
+      "sha256": "55eda13a6887ab89380c4f13abfffbe31acd2546984f945d8a1177d8284e2f6c"
+    },
+    {
+      "file": "mage_mana_drain.webp",
+      "sha256": "52b748fed75cd24a22fec9a13f8f31e6e289f16ac0e82ee54da484c43c16e4a1"
+    },
+    {
+      "file": "job_healer_v1-training_0.webp",
+      "sha256": "fa61cf66686868e02d3b951821f7a65591dac274c7ff2c791d7a210643d26f8a"
+    },
+    {
+      "file": "job_healer_v1-training_1.webp",
+      "sha256": "6fd37039f4ef50a20ef4e81449fbf0a8fd5dc9f9fcc02b2895f620159a91f4df"
+    },
+    {
+      "file": "job_healer_v1-training_2.webp",
+      "sha256": "f02e6bad3d29c53326ef2663ea9c71d89ab63879db7fadc559d2d2ad401a27a8"
+    },
+    {
+      "file": "healer_holy_light.webp",
+      "sha256": "bdfa46d7e45ae60d17a2652eabb71709a07558b7ed7e072ae0730b7feba4c351"
+    },
+    {
+      "file": "healer_divine_shield.webp",
+      "sha256": "38429dd2f0ce4dae42a796c8cd36cfc57cf1a6f16f808ebf8a11e77e4160c239"
+    },
+    {
+      "file": "job_archer_v1-training_0.webp",
+      "sha256": "768b668326b1e1f879c45bff1ca8b7da91a1b305f0188dc6c75442894df34a4c"
+    },
+    {
+      "file": "job_archer_v1-training_1.webp",
+      "sha256": "735198fa58254f2df3e89fb5d3e2c9aec7be8c55f6622932929fa5658cb9aa02"
+    },
+    {
+      "file": "archer_aim.webp",
+      "sha256": "5b9461ceb6ed343ac4f3e6eff94b151d66bcf9284dbe1934a3b1fd4a1bf5a9d8"
+    },
+    {
+      "file": "archer_pierce_arrow.webp",
+      "sha256": "3d250b7becce31a86d24958487e5a73437835ba5a435777d494c2fe1f36e2e67"
+    },
+    {
+      "file": "job_tactician_v1-training_0.webp",
+      "sha256": "af9818ec7efc61f4f2f059996fa24e44fdab2d0f37d4877d5a24b32cf2b6158a"
+    },
+    {
+      "file": "job_tactician_v1-training_1.webp",
+      "sha256": "bdc7fcad146800147c75acf404f40924624dc49d30542b5b1a6be7204eba51ec"
+    },
+    {
+      "file": "tactician_analysis.webp",
+      "sha256": "909844acd75c2d43d93d3aa4c28dc3eba9bbfe18186baad25fd8c9fd35edab90"
+    },
+    {
+      "file": "tactician_formation_break.webp",
+      "sha256": "237666bac5531f0402df8c97ea993c2ab851f0cc19777da29e83fdb16493594b"
+    },
+    {
+      "file": "job_bard_v1-training_0.webp",
+      "sha256": "0cd617ddd4d28c5ac4e3a0397ff6a35168ed3a573007a36561fb7413b4c46847"
+    },
+    {
+      "file": "job_bard_v1-training_1.webp",
+      "sha256": "6b760bddc10d3fa70b3e2dcd63313cc6a012804a3892214827eb3b84b401dbaa"
+    },
+    {
+      "file": "bard_battle_anthem.webp",
+      "sha256": "084aee4a8af81e38998f3923c696631fc3b75ea1dbdb7571df3ee8e2ae14bb31"
+    },
+    {
+      "file": "bard_silence_song.webp",
+      "sha256": "d6d18d078bca91a93ad3300a26e721b78150fbee28fdd35f5fc3c0c0d7e5ab6f"
+    },
+    {
+      "file": "job_barrier_mage_v1-training_0.webp",
+      "sha256": "989b0ca5f3274ca6c1a22cfb7a2baaca6c7d96bc1bf92b51d076b04e38b4af92"
+    },
+    {
+      "file": "job_barrier_mage_v1-training_1.webp",
+      "sha256": "c70db4b7bd94e457f5006c35b178afafefea5f55e7f511e04a0c4a430c31cf60"
+    },
+    {
+      "file": "job_barrier_mage_v1-training_2.webp",
+      "sha256": "7f608b0427a56935cb3f1a242a26b2402e91d7642b3a0ca768de34cbbcd8e1be"
+    },
+    {
+      "file": "barrier_mage_barrier.webp",
+      "sha256": "7a09f80de66c308151502475a7ce26f6a3d5477d8ca6fd10469f48dadff72322"
+    },
+    {
+      "file": "barrier_mage_reflect.webp",
+      "sha256": "c9e1d1cd60e101ef8a1bf775ff8657d8fe3ae6424218b1c4148e3b0a2f2364ab"
+    },
+    {
+      "file": "job_gambler_v1-training_0.webp",
+      "sha256": "99859f45312af501170b809ee1f3c2dacfd9628ee5773e45a2d1e30f52f42f41"
+    },
+    {
+      "file": "job_gambler_v1-training_1.webp",
+      "sha256": "7b4562b221d4e924c669be0fc1971bc8f35287b437998885eab6f851f68f47a7"
+    },
+    {
+      "file": "job_gambler_v1-training_2.webp",
+      "sha256": "114066fa3ed0b43a2f7bfe33cfdc1dfe40381f2e78e800de6ab0a37b383b0f1f"
+    },
+    {
+      "file": "job_gambler_v1-training_3.webp",
+      "sha256": "c205f1b2ac6e16e0b1048bd980c42766b1b877014169b6ba6e0632540ab318b9"
+    },
+    {
+      "file": "gambler_turn_the_table.webp",
+      "sha256": "0ce367104518df11ad69dda16496f9797de57ffd5254b2a13a2cae2910c69533"
+    },
+    {
+      "file": "gambler_loaded_dice.webp",
+      "sha256": "695c4956919c6149cdd6f802d0b53ee6cb34b5cf4ced8d53158f8634ca06e43c"
+    },
+    {
+      "file": "job_swordsman_v1.webp",
+      "sha256": "682b8e5b478779364d868a64ad0d3b39d8d1ccf1d5a1a6f0113a67216c3f3bab"
+    },
+    {
+      "file": "job_warrior_v1.webp",
+      "sha256": "a1d69e4e4e561b5798a373e8a4599bb61f9ad1a3c87829040dc912a34c584941"
+    },
+    {
+      "file": "job_dwarf_warrior_v1.webp",
+      "sha256": "356ef213cfc7ca784e44baf66c9cc8bcb54723a9f1f9c71d91fb289bbde500da"
+    },
+    {
+      "file": "job_rogue_v1.webp",
+      "sha256": "ed06976b6746a85fbcadd811c4eff91c85abcc243627ea0c96f33eafa2310f7b"
+    },
+    {
+      "file": "job_mage_v1.webp",
+      "sha256": "e0391afb088efd149eb39816c0445a2bfd722fbb152b3e8d4195b88252a6fbe5"
+    },
+    {
+      "file": "job_healer_v1.webp",
+      "sha256": "664fc59490c7c18e2834d727524e581de14a7a85ea9a53a262a2542d142c719d"
+    },
+    {
+      "file": "job_archer_v1.webp",
+      "sha256": "e10ae32a81fd59acad95204c8efded9e937f0cbc6a275fbf6584fe60451331e1"
+    },
+    {
+      "file": "job_tactician_v1.webp",
+      "sha256": "aaad91a9476eb288259864da5acf13b34f1661f7a0c54e059684412cbd78e222"
+    },
+    {
+      "file": "job_bard_v1.webp",
+      "sha256": "8a3636dbdec578f8ad66fcb2fb4385686fda0a38501867b53f7caeca67714e0a"
+    },
+    {
+      "file": "job_barrier_mage_v1.webp",
+      "sha256": "dad89ad8fc06f2379361c003b681dddc0abb09518fa71c3938f43a4b63f4dd2f"
+    },
+    {
+      "file": "job_gambler_v1.webp",
+      "sha256": "06bd8815a27c0997c6f60c0197f19b4a0aacd7be4d14543d3ce6dabc1397577b"
+    },
+    {
+      "file": "archer_blast_arrow.webp",
+      "sha256": "3a4f643ce2e30169a52e8ef581e2ab1a2938550b40d4c024f1d8ca58e4d87996",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "archer_retreat.webp",
+      "sha256": "9357c6355d87aaae9b2b40126ce800d6725d1c52d01cb4f4486a90587ddaa99f",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "bard_crescendo.webp",
+      "sha256": "c457a2b88d69a2b32753ec8e68e5d18ad5dd6d2ae4839e35e40995a2bf7a613c",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "bard_waltz.webp",
+      "sha256": "767ce88c9cc528b5636ba561b37dc7b5df006c5d0a1fa897acbd9963baa523d6",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "barrier_mage_gate.webp",
+      "sha256": "e7bf49034f5d3e29a44ecfac18d57b6c21a3a9b5bbedf903a01327b09a3dcacc",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "barrier_mage_ward.webp",
+      "sha256": "1e3aeea7e30134084bbd98f24c6a1a2b0f10317b84e9c7bf098ea1d0331026d5",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "dwarf_anvil.webp",
+      "sha256": "e886e6a681dac5bb78c64ef709d09daa5b3240f41cd26fe5a90be4565621ba57",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "dwarf_roll.webp",
+      "sha256": "d73bd821db92bbf859c5da8f713a77ad5f3a68f7ab29be9c91b24f906f00da46",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "gambler_ricochet.webp",
+      "sha256": "82891892c0438f3fb5b9e4f4ec6432b10c9272364187af3b3b65f8646947911a",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "gambler_shuffle.webp",
+      "sha256": "41fdc9313e52308eb1b96ee5d1317bad40bd3fdee8cddbffe0eb258c524975b2",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "healer_judgment.webp",
+      "sha256": "c6c20fbef584e2393302b34100f0007c5a81acff41dec7b6f20b0ff8b5c93ca6",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "healer_wing.webp",
+      "sha256": "a83ea97cac4ea21508dc5bb5595dd7f2495311e85abd067a58e15ec5a6c451ef",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "holyblade_bulwark.webp",
+      "sha256": "0647fd1184ef6780773739261d3456e3915d1e2005fe266467c3e0dcab3ce97c",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "holyblade_pierce.webp",
+      "sha256": "68aa37e844c580032b6a848719f60408bcf9d7f56f69f4f0a99cb0f39280ffa7",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "mage_blink.webp",
+      "sha256": "4765313643cd1c49a6bf45e225cef904a0b52d9abb369ca208e77e8b15bc713c",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "mage_focus.webp",
+      "sha256": "e43f20d55b882d8397acb4f0f5d2371e9f4361b81eea9d7e9fd8592687b40315",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "rogue_shadow_step.webp",
+      "sha256": "6bad4f7d4a47ea747bc3a72be11c73576c2963a93a0683348e2d2729b51965a9",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "rogue_veil.webp",
+      "sha256": "0bb70e619c448e0d0865ae292da2f93ffd5a3b71fd432e8baa6beabf3073a2b8",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "swordsman_crescent.webp",
+      "sha256": "c2be74cb5d381d343ba52cf40578d8e5838322abb742467c0fb87be6964319aa",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "swordsman_dash.webp",
+      "sha256": "c09a80ec6509185a0bdd92a5c9ecfc4b2b8961c0e2994a46318d6bbf7810d073",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "tactician_command.webp",
+      "sha256": "6e7ed9f6db2446f37c7bc16833d1531d7afc0baf0afd405ef7e063f59cfe11ab",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "tactician_feint.webp",
+      "sha256": "e4fae19b754a90fb4695bb8e1244ff429d718cf774aa2fb9e49d35ecb54cebb5",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "warrior_charge.webp",
+      "sha256": "f7fec80e1432a36dfbbf93fd8d5a2bed702130ff3afe008ee4ac6c425ceb562c",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "warrior_cleave.webp",
+      "sha256": "836af629c35a0ad6ec5e7fa54d3205c43d61c4ba2b90f7bae7094d32f59a73ee",
+      "source": "Original Otonashi spell animation, contact frame · ImageGen · 2026-12-14"
+    }
+  ]
+}

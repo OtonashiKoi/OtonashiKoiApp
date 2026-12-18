@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#090b18">
   <title>音無恋 Live Studio</title>
-  <link rel="stylesheet" href="/static/studio.css?v=4">
+  <link rel="stylesheet" href="/static/studio.css?v=obs-groups1">
+  <link rel="stylesheet" href="/static/studio-activity-tabs.css?v=bill1">
+  <style>#coin-tools .panel-head{flex-wrap:wrap;border-top:1px solid #8899ab38;padding-top:10px}#coin-tools .panel-head span{flex:1 1 8em;overflow-wrap:anywhere}.ticket-settings{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:-4px 0 16px}.ticket-settings label{display:grid;gap:4px;color:var(--muted);font-size:12px}.ticket-settings input[type=number]{width:7em}.ticket-settings input[type=text]{max-width:100%;width:18em}#coin-tools .ticket-settings{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px}#coin-tools .ticket-settings :is(textarea,input[type=text]){box-sizing:border-box;width:100%;padding:.6em .75em;border:1px solid var(--line);border-radius:6px;color:inherit;background:#182032;font:inherit;font-size:15px}#coin-tools textarea{resize:vertical}#coin-tools .ticket-settings button{justify-self:start}</style>
 </head>
 <body>
   <div class="studio-login" id="studio-login">
@@ -24,7 +26,7 @@
     <header class="topbar">
       <div class="brand"><span class="brand-mark small">音</span><div><strong>Live Studio</strong><small>音無恋直播營運</small></div></div>
       <div class="top-status"><span class="status-dot" id="top-live-dot"></span><span id="top-live-text">讀取中</span><span id="studio-clock"></span></div>
-      <div class="top-actions"><a class="btn ghost" href="/admin">遊戲營運後台</a><button class="btn ghost" id="studio-refresh">重新整理</button><button class="btn danger ghost" id="studio-logout">登出</button></div>
+      <div class="top-actions"><a class="btn ghost" href="/admin#home">營運中心</a><button class="btn ghost" id="studio-refresh">重新整理</button><button class="btn danger ghost" id="studio-logout">登出</button></div>
     </header>
 
     <aside class="sidebar">
@@ -32,6 +34,7 @@
       <button class="nav active" data-view="dashboard">總覽</button>
       <button class="nav" data-view="audience">觀眾與會員</button>
       <button class="nav" data-view="revenue">斗內與里程碑</button>
+      <button class="nav" data-view="raffle">直播金幣互動</button>
       <button class="nav" data-view="interaction">遊戲連動</button>
       <button class="nav" data-view="koi">戀雀預測</button>
       <button class="nav" data-view="worldboss">世界王監控</button>
@@ -57,6 +60,7 @@
           <button class="quick" data-alert="sub"><b>🔔</b><span>測試訂閱警報</span></button>
           <button class="quick" data-alert="raid"><b>🛬</b><span>測試 Raid</span></button>
           <button class="quick" data-alert="milestone"><b>🎉</b><span>測試里程碑</span></button>
+          <a class="quick" href="/static/live-coins/index.html" target="_blank" rel="noopener"><b>🪙</b><span>直播金幣兌換所</span></a>
           <a class="quick" href="/static/thanks.html" target="_blank"><b>🙏</b><span>今日感謝名單</span></a>
           <button class="quick" data-view-jump="koi"><b>🀄</b><span>開啟戀雀盤口</span></button>
         </div></article>
@@ -75,8 +79,20 @@
         <article class="panel"><div class="panel-head"><h2>最近斗內</h2><span>異常或未綁定款項會醒目標示</span></div><div class="table-wrap"><table><thead><tr><th>時間</th><th>名稱</th><th>金額</th><th>綁定</th><th>結算狀態</th></tr></thead><tbody id="donation-table"></tbody></table></div></article>
       </section>
 
+      <section class="view" id="view-activities">
+        <div class="page-head"><h1>直播金幣互動</h1><button class="btn ghost" id="coin-master" disabled>讀取開關中…</button></div>
+        <nav class="activity-tabs" aria-label="直播金幣互動分頁"><a href="#wheel">轉盤</a><a href="#raffle">抽獎</a><a href="#queue">排隊</a><a href="#poll">投票</a><a href="#billboard">魚缸大字</a></nav>
+        <div class="activity-layout">
+          <article class="panel" id="coin-tools"><h2 id="activity-title">抽獎管理</h2><p id="activity-outcome" role="status"></p>
+          <div id="activity-editors"></div><div class="activity-links"><a class="btn primary" id="activity-result" target="_blank" rel="noopener"></a><button class="btn ghost" id="copy-source">複製此頁 OBS 網址</button></div></article>
+          <article class="panel activity-preview"><div class="panel-head"><h2>效果預覽</h2><button class="btn ghost" id="activity-replay">重新播放</button></div>
+          <div class="preview-screen"><span>示範畫面</span><iframe id="activity-frame" title="直播互動效果預覽" tabindex="-1"></iframe></div></article>
+        </div><p id="coin-status" role="status"></p>
+        <details class="activity-all"><summary>綜合 OBS 來源</summary><a class="btn ghost" href="/static/striped-fish/index.html" target="_blank" rel="noopener">開啟直播魚缸 ↗</a><button class="btn ghost" id="copy-coin-overlay">複製綜合來源網址</button></details>
+      </section>
       <section class="view" id="view-interaction">
         <div class="page-head"><div><p class="eyebrow">GAME LINK</p><h1>遊戲連動</h1><p>管理直播觸發的全服加成與轉盤。</p></div><button class="btn ghost" data-view-jump="settings">門檻與永久加成設定</button></div>
+        <nav class="activity-tabs" aria-label="直播金幣互動管理"><a href="#wheel">轉盤管理</a><a href="#raffle">抽獎與中獎者</a><a href="#queue">排隊與叫號</a><a href="#poll">投票</a><a href="#billboard">魚缸大字</a></nav>
         <div class="two-col">
           <article class="panel"><h2>手動全服加成</h2><div class="form-grid"><label>名稱<input id="buff-label" value="直播活動加成"></label><label>分鐘<input id="buff-duration" type="number" min="1" value="30"></label><label>經驗 %<input id="buff-exp" type="number" min="0" value="0"></label><label>金幣 %<input id="buff-gold" type="number" min="0" value="0"></label><label>掉寶 %<input id="buff-drop" type="number" min="0" value="0"></label><label class="check"><input id="buff-announce" type="checkbox" checked> 發送全服公告</label></div><button class="btn primary" id="buff-apply">套用加成</button></article>
           <article class="panel"><div class="panel-head"><h2>目前加成與最近紀錄</h2><button class="btn danger ghost" id="buff-clear-all">結束全部短期加成</button></div><div id="interaction-buffs"></div></article>
@@ -119,7 +135,7 @@
       </section>
 
       <section class="view" id="view-obs">
-        <div class="page-head"><div><p class="eyebrow">OBS TOOLBOX</p><h1>OBS 與場景</h1><p>在同一處完成來源設定、測試預覽與網址複製。</p></div><button class="btn primary" id="obs-check-all">檢查全部頁面</button></div>
+        <div class="page-head"><div><p class="eyebrow">OBS TOOLBOX</p><h1>OBS 與場景</h1><p>在同一處完成來源設定、測試預覽與網址複製。</p></div><button class="btn primary" id="obs-check-all">檢查伺服器來源</button></div>
         <article class="panel obs-source-editor" id="obs-source-editor" hidden>
           <div class="panel-head obs-editor-head">
             <div><span class="obs-editor-kicker">BROWSER SOURCE SETUP</span><h2 id="obs-editor-title">來源設定</h2><p id="obs-editor-summary"></p></div>
@@ -141,7 +157,7 @@
             </aside>
           </div>
         </article>
-        <div class="overlay-grid" id="overlay-grid"></div>
+        <div id="overlay-grid"></div>
       </section>
 
       <section class="view" id="view-integrations">
@@ -157,6 +173,8 @@
   <script src="/static/admin.wheel.js?v=3"></script>
   <script src="/static/admin.stream-records.js?v=10"></script>
   <script src="/static/studio.mahjong-prediction.js?v=1"></script>
-  <script src="/static/studio.js?v=9"></script>
+  <script src="/static/obs-sources.js?v=vol75"></script>
+  <script src="/static/studio-activities.js?v=fish-stage1"></script>
+  <script src="/static/studio.js?v=obs-groups2"></script>
 </body>
 </html>

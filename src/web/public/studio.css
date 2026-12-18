@@ -945,3 +945,8 @@ select,
     min-height: 38px;
   }
 }
+
+.obs-group { border-top: 1px solid #475764; }
+.obs-group > summary { cursor: pointer; padding: 14px 4px; font-weight: 700; }
+.obs-group > summary:focus-visible { outline: 2px solid #efcf8d; outline-offset: -2px; }
+.obs-group[open] { padding-bottom: 16px; }

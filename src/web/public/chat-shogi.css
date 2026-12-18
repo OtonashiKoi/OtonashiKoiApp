@@ -1,0 +1,148 @@
+/* 日本將棋 OBS skin. Shared relay, profiles and equipped titles come from chat.html. */
+html, body { background: transparent !important; }
+#chat-wrap {
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 8px;
+  padding: 9px 8px 12px;
+  mask-image: none; -webkit-mask-image: none;
+}
+.msg {
+  display: block;
+  padding: 0;
+  filter: drop-shadow(0 4px 3px #21170f66);
+}
+.msg .badge-lv {
+  order: 0; padding: 1px 4px; background: #f1e7c9; color: #493c2c;
+  border: 0; box-shadow: none; font: 650 11px/1.3 system-ui, sans-serif;
+  text-shadow: none; font-variant-numeric: tabular-nums;
+}
+.msg[data-level-band="20"] .badge-lv { background: #dce9ef; color: #36596b; }
+.msg[data-level-band="35"] .badge-lv { background: #f1d8a8; color: #6b451e; }
+.msg .shogi-gift { width: 16px; height: 16px; object-fit: contain; flex: none; }
+.msg .msg-header {
+  display: flex;
+  flex-wrap: wrap; align-items: center; gap: 3px 6px;
+  width: fit-content;
+  max-width: calc(100% - 18px);
+  min-height: 39px;
+  margin: 0 0 -2px 8px;
+  padding: 8px 12px 8px 46px;
+  border: 1px solid #c69e60;
+  border-bottom: 0;
+  border-radius: 3px 9px 0 0;
+  background: linear-gradient(180deg, #343c32, #202b24);
+  box-shadow: inset 0 1px #f5e6b744, inset 0 0 0 2px #111c1944;
+  clip-path: none;
+  overflow: visible;
+}
+.msg .msg-header::before {
+  content: attr(data-shogi-piece);
+  position: absolute;
+  display: grid;
+  place-items: center;
+  left: 4px;
+  top: -5px;
+  width: 33px;
+  height: 43px;
+  padding-top: 7px;
+  clip-path: polygon(50% 0, 86% 17%, 100% 100%, 0 100%, 14% 17%);
+  background: repeating-linear-gradient(94deg, #ffffff00 0 5px, #985d2012 5px 6px), linear-gradient(115deg, #fff0bb, #e9bf76 65%, #bc8645);
+  box-shadow: inset 0 -3px #8d602f, inset 2px 0 #f7dfa0, inset -2px 0 #b38242;
+  color: #352519;
+  font: 800 23px/1 'Noto Serif TC', 'Yu Mincho', 'Hiragino Mincho ProN', serif;
+  text-shadow: 0 1px #fff3c9;
+}
+.msg .msg-header::after { display: none; }
+.msg .shogi-member {
+  padding: 1px 5px; border: 1px solid #d8c99e; border-radius: 3px;
+  background: var(--accent); color: #302c21; font: 700 11px/1.3 system-ui, sans-serif;
+  box-shadow: none; text-shadow: none; white-space: normal; overflow-wrap: anywhere;
+}
+.msg .author-name {
+  order: -1; min-width: 0; max-width: 100%; white-space: normal;
+  color: #fff2d0;
+  font-size: 15px;
+  line-height: 1.5;
+  text-shadow: 0 1px #111b14;
+  overflow-wrap: anywhere;
+}
+.msg .badge-title {
+  max-width: 100%;
+  padding: 2px 6px;
+  border: 1px solid #9eaa87;
+  border-radius: 3px;
+  background: #ffffff14;
+  color: #ede8cd;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-shadow: none;
+}
+.msg .badge-title::before { content: '☗'; color: #dec18b; }
+.msg .msg-bubble {
+  width: 100%;
+  margin: 0;
+  min-height: 40px;
+  padding: 6px 16px 7px;
+  border: 2px solid #a07846;
+  border-radius: 3px 9px 9px 9px;
+  background:
+    linear-gradient(90deg, #fff9ebfa 0%, #fff9ebf2 68%, #fff9ebd9 100%),
+    repeating-linear-gradient(0deg, transparent 0 27px, #8a592830 27px 28px),
+    repeating-linear-gradient(90deg, #f2d49e 0 27px, #8a592830 27px 28px);
+  box-shadow: inset 0 0 0 2px #fff2d0, inset 0 0 0 4px #dbc395, 0 2px 0 #614825;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.msg .msg-bubble::before, .msg .msg-bubble::after { display: none; }
+.msg .msg-content {
+  padding: 0;
+  color: #352b20;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.65;
+  text-shadow: none;
+  overflow-wrap: anywhere;
+}
+.msg.is-player .msg-bubble, .msg.is-member .msg-bubble, .msg.is-sub .msg-bubble {
+  border-left-width: 2px;
+  padding-left: 16px;
+}
+.msg.is-member .msg-bubble, .msg.is-sub .msg-bubble, .msg[data-member-tier] .msg-bubble {
+  border-left: 4px solid var(--accent);
+  padding-left: 14px;
+}
+.msg .msg-images img { border-color: #ae8c57; border-radius: 4px; box-shadow: none; }
+.msg .paid-text { color: #9a452d; font-weight: 800; }
+/* Equipped autumn titles keep their whole-frame treatment and the assigned piece. */
+.msg[data-season="autumn"] .msg-header {
+  border-color: #d79852;
+  background: linear-gradient(#a35731, #71351f);
+  box-shadow: inset 0 1px #ffe4ad66, inset 0 0 0 2px #57271355;
+}
+.msg[data-season="autumn"] .msg-header::before { color: #a13f24; }
+.msg[data-season="autumn"] .author-name { color: #fff2d0; text-shadow: 0 1px #572713; }
+.msg[data-season="autumn"] .msg-bubble {
+  border-color: #bd703c;
+  background: linear-gradient(110deg, #fff9ecf7, #f7dfbdf7);
+  box-shadow: inset 0 0 0 2px #fff4df, inset 0 0 0 4px #e0b785, 0 2px 0 #7b3e25;
+}
+.msg .badge-title[data-season="autumn"] { color: #74351f; border-color: #d99c59; background: #ffe1ac; }
+.msg .badge-title[data-season="autumn"]::before { content: '🍁'; }
+.msg[data-season="christmas"] .msg-bubble {
+  border: 2px solid transparent; padding-left: 16px;
+  background:
+    linear-gradient(110deg, #fffaf0, #f8edd8) padding-box,
+    repeating-linear-gradient(135deg, #a63f45 0 7px, #286a50 7px 14px) border-box;
+}
+body:has(#preview-live) #chat-wrap { bottom: 29px; }
+#preview-live { right: 7px; bottom: 2px; padding: 3px 7px; }
+#status { color: #fff0cc; border-color: #b19058; background: #253228; text-shadow: none; }
+@media (max-width: 360px) {
+  #chat-wrap { padding-left: 9px; padding-right: 9px; }
+  .msg .msg-header { max-width: calc(100% - 8px); }
+  .msg .msg-bubble { padding-right: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { .msg { animation: none; } }

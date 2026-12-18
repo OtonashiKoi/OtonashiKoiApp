@@ -1,0 +1,33 @@
+.fish-billboard {
+  position:absolute; inset:0; z-index:15; pointer-events:none; overflow:hidden;
+  container-type:size; color:#fff7dd; isolation:isolate;
+  background:linear-gradient(180deg,transparent 0%,rgba(21,30,48,.50) 24%,rgba(17,25,48,.76) 50%,rgba(21,30,48,.50) 78%,transparent 100%);
+  font-family:"PingFang TC","Microsoft JhengHei",sans-serif;
+}
+.fish-billboard[hidden] {display:none}
+.fish-billboard::before {
+  content:"";position:absolute;left:3%;right:3%;height:2px;
+  background:linear-gradient(90deg,transparent,#deb579 20%,#fff2c9 50%,#deb579 80%,transparent);
+}
+.fish-billboard::before{top:4%}
+.fish-billboard strong {
+  position:absolute;inset:24% 5%;display:grid;place-content:center;text-align:center;white-space:normal;
+  overflow-wrap:anywhere;line-height:1.08;font-weight:900;letter-spacing:.015em;
+  text-shadow:0 .025em 0 #72462a,0 .045em .08em #151528;
+}
+.fish-billboard small {
+  position:absolute;top:77%;left:8%;width:84%;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:#f8d392;font-weight:700;font-size:clamp(10px,min(7cqh,4cqw),28px);
+}
+@media(prefers-reduced-motion:no-preference) {
+  .fish-billboard:not([hidden]) strong {animation:fish-message-in .28s ease-out both}
+  @keyframes fish-message-in {from {opacity:0;transform:translateY(.12em)}}
+}
+
+.fish-billboard strong span {
+  min-width:0;text-shadow:none;
+  filter:drop-shadow(0 0 1px #fffae2) drop-shadow(0 .035em .025em #182335);
+}
+.fish-billboard .gradient-ink {
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}

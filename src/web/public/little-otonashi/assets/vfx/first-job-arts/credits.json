@@ -1,0 +1,69 @@
+{
+  "source": "Original animation cels, OpenAI ImageGen, Otonashi illustration reference; authored for this game, 2026-12-09",
+  "layout": "four sequential poses per technique; row keys in src/spell-visuals.js",
+  "technical_checks_passed": true,
+  "sheets": [
+    {
+      "file": "arts-0.webp",
+      "sha256": "4d94e1aa50d52f1250c80961ed18fe72e2c3a56573a9e4fd2443b9dc26b153c5"
+    },
+    {
+      "file": "arts-1.webp",
+      "sha256": "7084133b7a55f2370fc07e3692b005e0c881c71d621d4f894c8c353984d0f4c4"
+    },
+    {
+      "file": "arts-2.webp",
+      "sha256": "76d01be5f93323ad79db09d0917fa0058a2adb280bf7ee3a199dead72e6344f9"
+    },
+    {
+      "file": "arts-3.webp",
+      "sha256": "a3b6dcd5d8c9eb850e684574affe2ab2f38e0efa206c3f58cba64ee8456b02ff"
+    },
+    {
+      "file": "arts-4.webp",
+      "sha256": "4691fa8334b293aff18466fa17ae475e11813339291b3432930e2fe87d01cc39"
+    },
+    {
+      "file": "arts-5.webp",
+      "sha256": "faf8b1f64cc3aa6db62adc8f839cbb615de2c57758dca5a7615a4ff950473e79"
+    },
+    {
+      "file": "arts-6.webp",
+      "sha256": "1cce8804f95070c39e0b9a8b98ca5e8a42314059f9f30b78778f2fe804c10033"
+    },
+    {
+      "file": "arts-7.webp",
+      "sha256": "a9f336d354d83285a64d01392c2797b07c1c6cb7e48198131f174a7988fa9a0c"
+    },
+    {
+      "file": "arts-8.webp",
+      "sha256": "48ca46de415d31a78fcf67d9246139fdc6f7ff2a13ddf5a262e687baf9eb0957",
+      "source": "Original Otonashi skill cels · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "arts-9.webp",
+      "sha256": "355efd640d15ffc72517754dbe1c57685f2e1481b70341211c2313fc44bda37d",
+      "source": "Original Otonashi skill cels · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "arts-10.webp",
+      "sha256": "c1a9d4426102849c00843a05255baef14b39b44a56c5edaa51bb6156c39d16f0",
+      "source": "Original Otonashi skill cels · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "arts-11.webp",
+      "sha256": "61f66cfe0006c0bfcaa32c75ee7db968f2021ab8f999ec8c8524bbfd27321614",
+      "source": "Original Otonashi skill cels · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "arts-12.webp",
+      "sha256": "8e9ca075a4bf690dbd605ae3423e094c6ca7ccd536664a7bc7769485f0640d60",
+      "source": "Original Otonashi skill cels · ImageGen · 2026-12-14"
+    },
+    {
+      "file": "arts-13.webp",
+      "sha256": "a2c2fd03ab8f70a0513bfee8835bb542d1836e0ebec6435a3132d20aefa046dd",
+      "source": "Original Otonashi skill cels · ImageGen · 2026-12-14"
+    }
+  ]
+}

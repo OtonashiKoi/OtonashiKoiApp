@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111e33"><title>直播金幣兌換所｜音無樂園</title>
+<link rel="stylesheet" href="/static/live-coins/market.css?v=side1">
+<link rel="stylesheet" href="/static/live-coins/plates.css"><link rel="stylesheet" href="/static/live-coins/wardrobe.css?v=seasons1">
+<link rel="stylesheet" href="/static/live-coins/badge-frames.css?v=brow1">
+<script defer src="/static/live-coins/market.js?v=wardrobe2"></script>
+<link rel="stylesheet" href="/static/live-coins/activities.css?v=poll1">
+<link rel="stylesheet" href="/static/striped-fish/billboard.css?v=ink2">
+<script defer src="/static/striped-fish/billboard.js?v=ink2"></script>
+<script defer src="/static/live-coins/activities.js?v=chest1"></script>
+<link rel="stylesheet" href="/static/live-coins/activity-tabs.css?v=chest1">
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="shell" viewBox="0 0 32 32"><path d="m12 25-10-10 1-5 5-3 4-3 4 1 4-1 5 3 4 3 1 5-10 10-1 3h-6zM4 12l10 11M9 8l6 14M16 6v16M23 8l-6 14M28 12l-10 11M12 25h8"/></symbol>
+<symbol id="skin" viewBox="0 0 24 24"><path d="M2 12s4-7 10-6c3 0 5 2 6 4l4-3v10l-4-3c-3 5-10 7-16-2Z"/><path d="m10 6 2-3 3 4M8 9q3 3 0 6"/><circle cx="6" cy="11" r=".6"/></symbol>
+<symbol id="head" viewBox="0 0 24 24"><path d="M4 15q0-11 8-11t8 11M3 15h18v3H3zm5-1 1-4"/></symbol>
+<symbol id="plate" viewBox="0 0 24 24"><path d="M3 7h18v10H3zM7 10h10M8 14h8"/></symbol>
+<symbol id="title" viewBox="0 0 24 24"><path d="m12 2 2.7 5.5 6 .9-4.4 4.3 1.1 6-5.4-2.9-5.4 2.9 1.1-6-4.4-4.3 6-.9Z"/></symbol>
+<symbol id="coin" viewBox="0 0 20 20"><path fill="#986327" stroke="#ffe69c" d="m6 2 8 0 4 4v8l-4 4H6l-4-4V6z"/><path fill="#f4c65b" stroke="none" d="m10 4 4 6-4 6-4-6z"/></symbol>
+<symbol id="hanger" viewBox="0 0 24 24"><path d="M10 6a2 2 0 1 1 3 2l-1 1v2L3 17v2h18v-2l-9-6"/></symbol>
+</svg>
+<main class="market">
+<aside class="rail">
+<h1><svg aria-hidden="true"><use href="#shell"/></svg><span>直播金幣<em>兌換所</em></span></h1>
+<div class="wallet" title="持有直播金幣"><svg class="icon"><use href="#coin"/></svg><span class="sr">持有直播金幣</span><b id="balance">—</b></div>
+<nav id="categories" aria-label="商品分類">
+<button data-category="all" aria-pressed="true"><svg class="icon"><use href="#shell"/></svg><span>全部商品</span></button>
+<button data-category="skin" aria-pressed="false"><svg class="icon"><use href="#skin"/></svg><span>魚身造型</span></button>
+<button data-category="head" aria-pressed="false"><svg class="icon"><use href="#head"/></svg><span>魚群頭飾</span></button>
+<button data-category="plate" aria-pressed="false"><svg class="icon"><use href="#plate"/></svg><span>魚群名牌</span></button>
+<button data-category="title" aria-pressed="false"><svg class="icon"><use href="#title"/></svg><span>直播稱號</span></button>
+<button data-category="tickets" aria-pressed="false"><svg class="icon"><use href="#coin"/></svg><span>樂園抽券</span></button>
+</nav>
+<button id="open-activities" class="activity-entry"><span aria-hidden="true">✦</span> 直播互動</button>
+<button id="open-fitting" class="fitting-entry" disabled><svg class="icon"><use href="#hanger"/></svg><span>試衣間</span></button>
+<div class="utility"><button id="account" disabled>聊天室登入</button><button id="help" aria-label="查看直播狀態與金幣說明">使用說明</button><a href="/profile?from=live-coins">返回樂園</a></div>
+</aside>
+<section class="stock" aria-label="商品"><div class="inventory" id="items" aria-label="商城商品"></div><p id="catalog-state" role="status">載入商品中…</p></section>
+<dialog id="fitting" aria-labelledby="fitting-heading"><div class="dialog-head"><h2 id="fitting-heading">試衣間</h2><button id="back" class="close" aria-label="繼續挑選">×</button></div>
+<div class="tank"><span id="model-label">展示魚</span><div id="model"><div class="fish" aria-hidden="true"><svg class="gear" viewBox="0 0 112 80" fill="none" stroke-linejoin="round">
+          <g class="crown" transform="rotate(-13 36 20)" stroke="#422947" stroke-width="2">
+            <path d="m22 5 8 6 5-12 6 11 9-8-3 18-23 1z" fill="#ffbd39"/>
+            <path d="m26 8 5 6 4-9 5 8 6-5-2 8-17 1z" fill="#ffe889" stroke="none"/>
+            <path d="m24 17 23-1-1 6-21 1z" fill="#ef9a29"/>
+            <path d="m35 12 4 4-3 5-4-4z" fill="#bd4188" stroke-width="1.5"/>
+            <g fill="#fff5a9" stroke-width="1.4"><circle cx="22" cy="5" r="2"/><circle cx="35" cy="0" r="2.4"/><circle cx="50" cy="2" r="2"/></g>
+          </g>
+          <g class="sash" stroke="#413457" stroke-width="2">
+            <path d="M49 16q7-4 11-1 1 23 18 40l-8 8Q53 45 49 16Z" fill="#43cdba"/>
+            <path d="M52 16q4 23 19 42" stroke="#e6ffe4" stroke-width="2.5"/>
+            <path d="m70 51 12 5-3 4 5 4-13-2-6 8-2-5-4 1 6-12z" fill="#f36e88"/>
+            <path d="m69 50 5 5-4 6-5-6z" fill="#ffe18c"/>
+          </g>
+        </svg><i class="fish-headwear"></i></div><span class="name" id="model-name">請記得登入</span><span class="fish-title" id="model-title"></span></div></div>
+<div class="fit-body"><h3 id="item-heading">整套搭配</h3><p id="detail"></p><div id="loadout"></div>
+<div class="actions"><button id="clear-slot" disabled>換回原色</button><button id="reset" disabled>還原穿搭</button></div>
+<div class="checkout"><span>整套尚需 <svg class="icon"><use href="#coin"/></svg> <b id="total">0</b></span><button class="primary" id="checkout" disabled>確認搭配</button></div>
+<p id="feedback" role="status"></p><button class="more" id="browse">繼續挑選</button></div></dialog>
+</main>
+<dialog id="guide" aria-labelledby="guide-heading"><div class="dialog-head"><h2 id="guide-heading">直播金幣</h2><form method="dialog"><button aria-label="關閉說明" class="close">×</button></form></div><div class="fit-body"><span id="broadcast">連線中</span><p id="rule"></p></div></dialog>
+<dialog id="login" aria-labelledby="login-heading"><h2 id="login-heading">聊天室登入</h2><p>用你的觀眾帳號，在音無的 Twitch 聊天室或 YouTube 打卡板貼上這行指令。</p><code id="command"></code><button id="copy">複製指令</button><nav><a id="tw" target="_blank" rel="noopener">前往 Twitch ↗</a><a id="yt" target="_blank" rel="noopener">前往 YouTube ↗</a></nav><p id="loginState" role="status"></p><form method="dialog"><button autofocus>關閉</button></form></dialog>
+<dialog id="confirm" aria-labelledby="confirm-heading"><h2 id="confirm-heading">確認這套穿搭</h2><ul id="receipt"></ul><p id="after"></p><div class="dialog-actions"><button id="cancel" autofocus>繼續試穿</button><button class="primary" id="commit">兌換並穿上</button></div></dialog>
+<dialog id="ticket-checkout" aria-labelledby="ticket-name">
+<div class="dialog-head"><h2 id="ticket-name"></h2><form method="dialog"><button class="close" id="ticket-close" aria-label="關閉抽券">×</button></form></div>
+<div class="fit-body"><img id="ticket-art" alt=""><p id="ticket-terms"></p><p id="ticket-state" role="status"></p>
+<a id="ticket-bind" href="/settings" target="_blank" rel="noopener" hidden>前往樂園綁定 ↗</a>
+<button class="primary" id="ticket-buy" disabled>讀取中</button></div></dialog>
+<dialog id="activities" aria-labelledby="activities-heading">
+<div class="dialog-head"><h2 id="activities-heading">直播互動</h2><form method="dialog"><button class="close" aria-label="關閉直播互動">×</button></form></div>
+<div class="activity-body"><p id="activity-status" role="status">讀取活動中…</p><div class="shop-activity-tabs" role="group" aria-label="選擇直播互動">
+<button type="button" data-kind="wheel" aria-pressed="true">轉盤</button><button type="button" data-kind="raffle" aria-pressed="false">抽獎</button><button type="button" data-kind="queue" aria-pressed="false">排隊</button><button type="button" data-kind="chest" aria-pressed="false">寶箱</button><button type="button" data-kind="poll" aria-pressed="false">投票</button><button type="button" data-kind="billboard" aria-pressed="false">魚缸大字</button></div>
+<div id="billboard-compose" hidden><label for="billboard-text">想在魚缸說什麼？</label><input id="billboard-text" type="text" maxlength="128" placeholder="音無，今天也辛苦了！">
+<fieldset id="billboard-palette"><legend>本則文字配色</legend>
+<div class="palette-modes">
+<label><input type="radio" name="ink" value="0" checked> 原色</label>
+<label><input type="radio" name="ink" value="1"> 自選單色 <small id="solid-fee"></small></label>
+<label><input type="radio" name="ink" value="2"> 雙色漸層 <small id="gradient-fee"></small></label>
+</div>
+<div class="preset-label" id="preset-label">一鍵試漸層</div>
+<div id="gradient-presets" role="group" aria-labelledby="preset-label"></div>
+<div class="palette-picks"><label hidden><span id="first-color-label">文字色</span><input id="ink-first" type="color" value="#f8d273"></label>
+<label hidden>結束色<input id="ink-last" type="color" value="#ff83bc"></label></div></fieldset>
+<div class="billboard-meta"><span>魚缸試看</span><output id="billboard-count">0 / 32</output></div><div id="billboard-preview"></div></div><fieldset id="poll-ballot" hidden><legend id="poll-question">直播投票</legend><div id="poll-options"></div></fieldset><section id="chest-ballot" hidden><h3>寶箱投票</h3><p id="chest-clock"></p><div id="chest-choices"></div></section><div id="activity-items"></div>
+<button id="activity-login" hidden>聊天室登入</button><p id="activity-message" role="status"></p></div></dialog>
+</body></html>

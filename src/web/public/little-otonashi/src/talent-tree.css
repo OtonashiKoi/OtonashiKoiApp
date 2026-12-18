@@ -1,0 +1,196 @@
+/* K · Paths and abilities share the same chart, but only ranks spend SP.
+   All wire coordinates use the same 1000 × 500 space as the node anchors. */
+.game-window[data-mode="skills"] {
+  width:min(1120px,calc(100vw - 20px));max-height:calc(100dvh - 62px);
+  --leaf:#96efdc;--parchment:#fde9be;--brass:#d5ac69;
+}
+.game-window[data-mode="skills"] .window-body {
+  padding:0;background:linear-gradient(115deg,#183439,#0e212b 65%,#163339);color:var(--parchment);
+  scrollbar-color:#bd9c67 #192d32;
+}
+.game-window[data-mode="skills"] .tree-empty {padding:18px;text-align:center}
+[data-mode="skills"] .tree-toolbar {
+  display:flex;align-items:center;gap:12px;padding:8px 14px;min-height:49px;
+  background:linear-gradient(180deg,#28494c55,#0f232aa1);
+}
+.tree-toolbar .job-name {color:#fff0c5;letter-spacing:.08em;font-size:17px}
+.tree-toolbar .tree-xp {
+  flex:0 1 157px;min-width:115px;height:19px;border-radius:3px;overflow:hidden;text-align:center;
+  position:relative;border:1px solid #7c7b5c;background:#091b23;box-shadow:0 1px 1px #fff2;
+}
+.tree-xp div {height:100%;background:linear-gradient(#74d6b7,#2a8b81 53%,#196269)}
+.tree-toolbar .tree-xp small {position:absolute;inset:0;color:white;text-shadow:0 1px 3px #000;font:700 11px/17px system-ui}
+.tree-toolbar .tree-path-name {
+  color:#91e4d6;font-size:14px;font-weight:650;margin-right:auto;white-space:nowrap;
+}
+.tree-path-name::before {content:"✧";padding-right:6px;color:#dab97a}
+.tree-path-name.mismatch {color:#ffcb91}
+[data-mode="skills"] .tree-toolbar .tree-sp {
+  margin-left:0;min-width:70px;text-align:center;color:#ffe8a6;font-size:16px;
+  background:linear-gradient(105deg,#604125,#372b22);border:1px solid #cea366;
+  border-radius:4px;box-shadow:0 0 0 2px #0d1e22,inset 0 1px #ffe8aa44;text-shadow:0 1px 2px #000;
+}
+[data-mode="skills"] .tree-scroll {border:1px solid #937344;border-width:1px 0;overflow:auto}
+.star-tree {
+  height:clamp(430px,100dvh - 229px,570px);min-width:872px;
+  position:relative;isolation:isolate;overflow:hidden;container-type:size;
+  background:linear-gradient(#10293486,#051b25c9 53%,#091622e3),
+    radial-gradient(ellipse at top,#286e76b8,transparent 66%),url("../assets/world/story/moon.webp") center 46%/cover;
+  box-shadow:inset 0 0 55px #041623b5;
+}
+.star-tree::before,.star-tree::after {
+  content:"";position:absolute;inset:0;margin:auto;pointer-events:none;
+}
+.star-tree::before {
+  width:66%;height:auto;aspect-ratio:1;border:1px solid #dbb86841;border-radius:50%;
+  box-shadow:0 0 0 6px #03152140,0 0 0 7px #e9c07735,0 0 0 32px #18212720,0 0 0 33px #e9c07725;
+  background:repeating-conic-gradient(#f3cf8525 0deg .2deg,transparent .25deg 5deg);
+  mask-image:radial-gradient(closest-side,transparent 90%,black 90.2%);
+}
+.star-tree::after {
+  inset:8px;border:1px solid #dcb26742;
+  background:
+    linear-gradient(135deg,#ecc97a 0 3px,transparent 3px 6px,#dcba70 6px 7px,transparent 7px),
+    linear-gradient(-135deg,#ecc97a 0 3px,transparent 3px 6px,#dcba70 6px 7px,transparent 7px),
+    linear-gradient(45deg,#ecc97a 0 3px,transparent 3px 6px,#dcba70 6px 7px,transparent 7px),
+    linear-gradient(-45deg,#ecc97a 0 3px,transparent 3px 6px,#dcba70 6px 7px,transparent 7px);
+}
+.star-tree > svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:none}
+.star-tree polyline {stroke-linejoin:round;stroke-linecap:round;stroke-width:2;vector-effect:non-scaling-stroke}
+.star-tree .pending {stroke:#94b0bf82;stroke-dasharray:4 5}
+.star-tree .live {stroke:#c4fff3;stroke-width:3;filter:drop-shadow(0 0 3px #00fcde) drop-shadow(0 0 6px #3feecf)}
+.star-tree .available {stroke:#d6b375;filter:drop-shadow(0 0 3px #75472e)}
+.star-badge,.star-tree .traits-label,.star-tree button {
+  position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;
+}
+.star-badge {
+  width:clamp(55px,13cqh,75px);aspect-ratio:1;
+  background:radial-gradient(#3c928f,#092333);border-radius:50%;
+  border:3px double #ffe7ad;box-shadow:0 0 0 3px #132b32,0 0 0 4px #d6a761,0 0 27px #61ffef94;
+}
+.star-badge::after {position:absolute;content:"";inset:6%;transform:rotate(45deg);border:2px solid #edd18e;z-index:-1;background:#1c333594}
+.star-badge img {width:90%;aspect-ratio:1;object-fit:contain;border-radius:50%}
+.star-tree .traits-label {
+  display:block;font:bold 12px system-ui;letter-spacing:.08em;white-space:nowrap;
+  background:linear-gradient(90deg,transparent,#102434 10% 90%,transparent);
+  padding:1px 12px;text-shadow:0 1px 3px #000;
+}
+.traits-label::before,.traits-label::after {content:"✦";padding:0 7px;color:#cfac73}
+.window-body .star-tree button {
+  --diam:clamp(43px,10.2cqh,58px);--ring:#caa562;--glow:#b5883a58;
+  padding:0;width:var(--diam);height:var(--diam);min-height:0;background:none;
+  border:0;outline:none;color:#fff1d6;border-radius:50%;overflow:visible;box-shadow:none;
+  font:650 clamp(12px,1.32cqw,14px)/1.35 system-ui;cursor:pointer;
+}
+.window-body .star-tree button:where(.extension,.trait){--diam:clamp(36px,8.2cqh,47px)}
+.window-body .star-tree button.keystone {--diam:clamp(57px,13.6cqh,73px)}
+.window-body .star-tree button.locked {
+  --ring:#77909b;--glow:transparent;color:#b6c7ca;opacity:1;filter:none;
+}
+.window-body .star-tree button:is(.learned,[aria-pressed=true]){
+  --ring:#7cfde0;--glow:#32f5cf91;color:#c6fff2;
+}
+.window-body .star-tree button.inactive {--ring:#e8b071;--glow:#e78e3959;color:#ffda99}
+.window-body .star-tree button:is(:hover,:focus-visible) {--ring:#ffe8a2;--glow:#fcc970c9;color:#fff4cf;z-index:1}
+.star-tree .node-art {
+  position:relative;display:grid;place-items:center;width:100%;height:100%;
+  border-radius:50%;background:linear-gradient(145deg,#fff8c8,var(--ring) 30% 65%,#fff1a0);
+  box-shadow:0 0 0 2px #0c1d26,0 0 13px var(--glow);padding:2px;
+  transition:transform .13s;
+}
+.star-tree .node-art>img:first-child {
+  object-fit:cover;min-height:0;min-width:0;position:absolute;inset:2px;
+  width:calc(100% - 4px);height:calc(100% - 4px);border-radius:inherit;
+  background:radial-gradient(#365b61,#091a26);border:2px solid #101f29;
+}
+.star-tree button.locked .node-art>img {filter:grayscale(.9) brightness(.65)}
+.star-tree button:is(:hover,:focus-visible) .node-art {transform:scale(1.09)}
+.star-tree button:is(:focus-visible) {outline:1px dashed #fff4bc;outline-offset:6px}
+.star-tree button:is(.keystone,.ultimate,.extension) .node-art {
+  border-radius:0;
+  --shape:polygon(24% 4%,76% 4%,100% 50%,76% 96%,24% 96%,0 50%);
+  box-shadow:none;background:none;filter:drop-shadow(0 0 6px var(--glow));
+}
+.star-tree button:is(.keystone,.ultimate,.extension) .node-art::before {
+  content:"";position:absolute;inset:-2px;clip-path:var(--shape);
+  background:linear-gradient(#fff8ce,var(--ring) 15% 85%,#e8dca7);
+}
+.star-tree :is(.keystone,.ultimate,.extension) .node-art>img:first-child {clip-path:var(--shape);border:0}
+.star-tree .node-art .node-rank,.star-tree .node-role,.star-tree .node-mark {
+  position:absolute;background:#0d2531;border:1px solid var(--ring);border-radius:9px;
+  padding:1px 5px;font:700 11px/1.15 system-ui;white-space:nowrap;color:#fff4da;
+  box-shadow:0 1px 2px #08131b;
+}
+.star-tree .node-art .node-rank {bottom:-4px;right:-10px}
+.star-tree .path-gem .node-rank {right:auto;bottom:-6px}
+.star-tree .node-mark {width:21px;height:21px;top:-5px;left:-7px;border-radius:50%;padding:1px}
+.star-tree .node-role {bottom:calc(100% + 4px);padding:1px 7px;color:#cce4dc;font:normal 11px/1.25 system-ui;border-color:#7e917f}
+.star-tree .node-role kbd {color:#ffdc7b;margin-left:5px}
+.star-tree .node-name,.star-tree .path-label {
+  position:absolute;top:calc(100% + 8px);display:block;white-space:nowrap;
+  background:linear-gradient(90deg,transparent,#091a25ed 11% 89%,transparent);
+  padding:0 9px;text-shadow:0 1px 2px #00101b,0 0 4px #000;
+}
+.star-tree .path-label {top:auto;bottom:calc(100% + 5px);font-size:clamp(14px,1.55cqw,17px);color:#ffe4a6;letter-spacing:.05em}
+.star-tree .path-label small {display:block;color:#d3ebeb;font-size:12px;letter-spacing:normal}
+.star-tree .can-choose .node-art::after,.star-tree button[aria-pressed="true"].keystone .node-art::after {
+  position:absolute;content:"+";right:-6px;top:0;display:grid;place-items:center;
+  width:18px;height:18px;color:#2d2112;border-radius:50%;
+  border:1px solid #fff5c9;background:linear-gradient(#ffe69e,#dba050);
+}
+.star-tree .can-choose:not(.keystone) .node-art::after {display:none}
+.star-tree button[aria-pressed="true"].keystone .node-art::after {content:"✓";background:#92ffdd;color:#13271f}
+[data-mode="skills"] .talent-foot {
+  display:flex;align-items:center;justify-content:space-between;padding:7px 14px;
+  gap:14px;font-size:13px;color:var(--parchment);min-height:44px;
+}
+[data-mode="skills"] .talent-foot small {font-size:12px;color:#d7d9c9}
+[data-mode="skills"] .talent-foot span {margin:0 auto;color:var(--leaf)}
+[data-mode="skills"] .talent-foot button {min-height:30px;padding:4px 13px;font-weight:650}
+[data-mode="skills"] .talent-foot .confirm-tree {border-color:#82e0c0;background:#185851;color:#fff6ce}
+[data-mode="skills"] .talent-foot button:disabled {opacity:.55}
+[data-mode="skills"] .talent-tooltip {background:#0b2029f7;border-color:#e0c18c;width:min(325px,calc(100dvw - 16px))}
+[data-mode="skills"] .talent-tooltip small {color:#abdfdd}
+@media(max-width:900px){
+  .game-window[data-mode="skills"] {max-height:calc(100dvh - 20px)}
+  [data-mode="skills"] .tree-toolbar {gap:7px}
+  .tree-toolbar .tree-xp {display:none}
+  .star-tree {min-width:790px}
+}
+@media(prefers-reduced-motion:reduce){.star-tree .node-art {transition:none}}
+@media(max-height:650px) {
+  .game-window[data-mode="skills"] {max-height:calc(100dvh - 16px)}
+  [data-mode="skills"] .tree-toolbar,[data-mode="skills"] .talent-foot {
+    min-height:36px;padding:3px 14px;
+  }
+  .star-tree {height:clamp(415px,100dvh - 166px,475px)}
+}
+
+/* Absolute positioning preserves the deck's measured width and key order. */
+#talent-meter:not([hidden]) {
+  position:absolute;left:calc(50% + min(15vw,130px));bottom:calc(100% + 8px);transform:translateX(-50%);
+  display:grid;grid-template-columns:26px 1fr auto;grid-template-rows:17px 6px;
+  gap:2px 7px;align-items:center;min-height:0;min-width:141px;width:max-content;
+  padding:2px 9px 3px 3px;border:1px solid #deb66f;border-radius:16px 5px 5px 16px;
+  color:#ffedbd;background:linear-gradient(#24434cf5,#0d1e28f5);
+  box-shadow:inset 0 0 0 2px #192a32,0 1px 5px #041922b0;
+  cursor:pointer;pointer-events:auto;font:bold 12px/1 system-ui;text-shadow:0 1px #111;
+}
+#talent-meter img {width:26px;height:26px;object-fit:contain;grid-row:span 2;background:#0c222b;
+  border:1px solid #dbbe7d;border-radius:50%}
+#talent-meter b {text-align:left}
+#talent-meter span {white-space:nowrap;font-variant-numeric:tabular-nums;color:#b6f8e9}
+#talent-meter i {grid-column:2/4;height:6px;border-radius:3px;background:
+  linear-gradient(90deg,transparent calc(100% - 1px),#0a202a 0) left/var(--segment) 100%,
+  linear-gradient(90deg,#24928f,#92ffdf) left/var(--amount) 100% no-repeat,#0c1923;
+  outline:1px solid #617570}
+#talent-meter.charged i {filter:drop-shadow(0 0 3px #76ffda)}
+#talent-meter.unavailable span {color:#ffbba1}
+#talent-meter.unavailable img {filter:grayscale(80%)}
+#talent-meter:hover,#talent-meter:focus-visible {outline:1px solid #ffdfa7;outline-offset:1px}
+@media(min-width:881px) and (pointer:fine){
+  .combat-deck.stacked:has(#jobBar button) #talent-meter:not([hidden]) {bottom:calc(100% + var(--deck) + 4px)}
+}
+@media(max-width:880px),(pointer:coarse){
+  #talent-meter:not([hidden]) {bottom:calc(100% + var(--deck) + 6px);font-size:11px}
+}

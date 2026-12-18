@@ -1,0 +1,230 @@
+* { box-sizing: border-box; }
+html, body, #water { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+#water { position: relative; pointer-events: none; isolation: isolate; }
+.swimmer { position: absolute; left: 0; top: 0; width: 136px; height: 110px; transform-origin: 0 0; }
+.figure { position: absolute; left: 12px; top: 5px; width: 112px; height: 80px; }
+.sprite, .gear, .gear-layer, .health-mask { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sprite { background: url(fish-swim.png) 0 0 / 1344px 160px no-repeat; image-rendering: pixelated; animation: swim .84s steps(12, end) infinite; }
+@keyframes swim { to { background-position-x: -1344px; } }
+.gear { overflow: visible; }
+.crown, .sash { display: none; }
+[data-dress=crown] .crown, [data-dress=sash] .sash { display: inline; }
+[data-facing=right] .sprite { background-position-y: -80px; }
+[data-facing=right] .gear { transform: scaleX(-1); }
+.name {
+  position: absolute; left: 50%; top: 81px; transform: translateX(-50%);
+  max-width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 1px 8px 2px; border-radius: 12px; text-align: center;
+  background: rgb(14 25 40 / 70%); color: #fffaf2;
+  font: 600 13px/17px -apple-system, BlinkMacSystemFont, "PingFang TC", sans-serif;
+}
+/* Comic balloon and inked tail share the fish's coordinate system. */
+.speech {
+  position: absolute; z-index: 1; bottom: 108px; width: max-content; max-width: var(--speech-width, 200px);
+  padding: 5px 10px; background: #fffaf0; color: #25243c; border: 2px solid #302941;
+  border-radius: 15px 16px 14px 13px; box-shadow: 0 2px 0 #30294180;
+  font: 700 14px/17px -apple-system, BlinkMacSystemFont, "PingFang TC", sans-serif;
+}
+.speech span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.speech::after { content: ""; position: absolute; bottom: -6px; left: var(--tail, 40px); width: 8px; height: 8px;
+  transform: skewY(-18deg) rotate(45deg); background: #fffaf0; border-right: 2px solid #302941; border-bottom: 2px solid #302941; }
+#boss { position: absolute; z-index: 2; left: 82%; top: 50%; transform: translate(-50%,-50%);
+  width: min(27vw,64vh,182px); text-align: center; }
+#boss img { width: 100%; height: auto; display: block; transform: scaleX(-1); filter: drop-shadow(0 3px 2px #1c203c60); }
+#boss.hit img { animation: recoil .32s ease-out; }
+@keyframes recoil { 35% { transform: translateX(4px) scale(-.96,1.03); filter: brightness(1.25); } }
+#boss.defeated { opacity: 0; transition: opacity .65s .15s; }
+.boss-label { display: flex; align-items: center; justify-content: space-between; color: #fff5d1; background: #2a233a; padding: 2px 6px;
+  border-radius: 5px 5px 0 0; font: 800 clamp(8px,2.7vw,14px)/1.25 -apple-system,"PingFang TC",sans-serif; }
+#hp-value { color: #ffe0d8; font-size: .85em; }
+#health { height: clamp(4px, 3vh, 8px); border: 2px solid #2a233a; border-top: 0; background: #513748; border-radius: 0 0 4px 4px; overflow: hidden; }
+#health i { display: block; height: 100%; background: linear-gradient(90deg,#ed5161,#ffbd67); transform-origin: left; transition: transform .18s ease-out; }
+#projectiles { position:absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+
+.sprite { animation-delay: var(--phase, 0s); }
+.drained { filter: grayscale(1); }
+/* Rotate the body and its accessories inside a level, top-down HP mask. */
+.figure { --swim-angle: 16deg; }
+[data-facing=right] .figure { --swim-angle: -16deg; }
+.figure .sprite, .gear-layer { rotate: var(--swim-angle); }
+.health-mask { clip-path: inset(var(--lost, 0%) 0 0); }
+.dead-eye { display: none; position: absolute; z-index: 1; left: 22px; top: 32px; width: 17px; height: 17px;
+  border-radius: 50%; background: #ddd; color: #171717; text-align: center; font: bold 20px/16px system-ui; }
+[data-facing=right] .dead-eye { left: auto; right: 22px; }
+[data-dead=true] .figure { filter: grayscale(1); }
+[data-dead=true] .sprite { animation-play-state: paused; }
+[data-dead=true] .dead-eye { display: block; }
+.swimmer.struck .figure {
+  filter: brightness(.65) sepia(1) saturate(14) hue-rotate(318deg) brightness(1.35)
+    drop-shadow(0 0 3px #ff3454) drop-shadow(0 0 7px #ff335dcc);
+}
+.impact {
+  position:absolute; z-index:2; left:76%; top:15%; white-space:nowrap;
+  font:900 26px/1 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+  -webkit-text-stroke:3px #40132c; paint-order:stroke fill; color:#ff979e;
+  text-shadow:0 2px 1px #341828; animation:impact-rise 1s ease-out both;
+}
+.impact.miss { font-size:21px; font-style:italic; color:#c8f5ff; -webkit-text-stroke-color:#12304d; }
+@keyframes impact-rise {
+  0% {transform:translateY(7px) scale(.85)}
+  14% {transform:translateY(0) scale(1.12)}
+  72% {opacity:1}
+  100% {transform:translateY(-22px);opacity:0}
+}
+#boss img { object-fit: contain; max-height: 60vh; min-height: 28px; }
+
+#coin-reward { position:absolute; right:3%; bottom:4%; z-index:4; padding:4px 10px; border-radius:10px;
+  background:#29383bed; border:1px solid #e6bf76; color:#ffe19b; font:700 clamp(10px,2.2vh,17px)/1.45 system-ui; }
+
+#coin-reward.wipe { top:38%; right:auto; bottom:auto; left:50%; transform:translate(-50%,-50%);
+  padding:.18em .8em; white-space:nowrap; color:#ffd7cb; border-color:#ce877e; background:#38252ded;
+  font-size:clamp(16px,6vh,36px); font-weight:800; letter-spacing:.12em; }
+
+#enemy-alert[hidden],#reef[hidden]{display:none}
+#enemy-alert{pointer-events:none;position:absolute;z-index:12;inset:0;isolation:isolate;display:grid;place-items:center;overflow:hidden;background:linear-gradient(105deg,#08172de0,#112038d9 48%,#142137c9);animation:encounter-signal 1600ms var(--intro-delay,0ms) linear both}
+#enemy-alert::before,#enemy-alert::after{content:"";position:absolute;left:-10%;width:120%;height:clamp(6px,4vh,22px);background:repeating-linear-gradient(120deg,#df994a 0 15px,#413849 15px 31px);transform:rotate(-3deg);opacity:.9}
+#enemy-alert::before{top:12%}#enemy-alert::after{bottom:12%}
+.alert-band{width:100%;text-align:center;padding:1.5vh 3vw;background:linear-gradient(90deg,transparent,#21324de6 24% 76%,transparent);border-block:1px solid #ffc87585;color:#fff2d2;animation:encounter-title 400ms var(--intro-delay,0ms) ease-out both}.alert-band strong{font:900 clamp(22px,min(17vh,10vw),110px)/1.2 "PingFang TC",sans-serif;letter-spacing:.18em;text-shadow:3px 3px #8d502b}.alert-band span{display:block;font:700 clamp(11px,6vh,32px)/1.4 system-ui;color:#ffcf8e}
+@keyframes encounter-signal{0%{opacity:0}12%,82%{opacity:1}100%{opacity:0}}@keyframes encounter-title{from{transform:translateX(32%);opacity:0}to{transform:none;opacity:1}}
+#reef{position:absolute;z-index:-9;inset:0;overflow:hidden;pointer-events:none;background:linear-gradient(#dbf5de 0%,#a2e3df 22%,#80cbd4 63%,#8fc4c2 100%)}
+#reef i,#reef b{position:absolute;inset:0 auto 0 0;width:calc(100% + 960px);background-repeat:repeat-x;background-position:left bottom;will-change:transform}
+#reef i{opacity:.58;transform:translateX(var(--far,0px));background-image:url(reef-far.png);background-size:960px 100%}#reef b{opacity:.33;transform:translateX(var(--near,0px));background-image:url(reef-near.png);background-size:960px 100%}
+#journey{position:absolute;left:9px;bottom:8px;z-index:3;display:flex;align-items:baseline;gap:.45em;padding:.22em .65em;border-radius:5px;background:#102a38d9;color:#fff;font:600 clamp(10px,2.6vh,14px)/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none}
+#journey[hidden]{display:none}#journey b{font-size:1.16em}#journey small{color:#b7e5dc}
+@media(prefers-reduced-motion:reduce){#reef i,#reef b{transform:none}}
+@media(prefers-reduced-motion:reduce){#reef i,#reef b,.alert-band,#enemy-alert{animation:none}}
+
+/* Two polished side panes meet the thicker glass base; the viewing area stays clear. */
+#tank-glass{--pane:clamp(5px,1.65vmin,15px);--base:clamp(7px,2.2vmin,18px);position:absolute;inset:0;pointer-events:none;z-index:0}
+#tank-glass::before,#tank-glass::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--pane);background:
+ linear-gradient(154deg,transparent 14%,#e6ffff70 15%,transparent 24%,transparent 71%,#d9ffff55 74%,transparent 80%),
+ linear-gradient(90deg,#164d6673,#c9fbffbd 13%,#4a9dac5c 31%,#b9f8ff3b 65%,#e5ffffaa 82%,#28708370 95%);
+ clip-path:polygon(0 0,100% 0,100% calc(100% - var(--base)),0 100%)}
+#tank-glass::after{left:auto;right:0;transform:scaleX(-1)}
+#tank-glass i{position:absolute;inset:auto 0 0;height:var(--base);background:
+ linear-gradient(108deg,transparent 5%,#ecffff62 14%,transparent 23%,transparent 68%,#bafaff40 77%,transparent 90%),
+ linear-gradient(#ddffffb3,#69b6bd80 16%,#3e8b9b6b 44%,#b5e8eb9e 72%,#244c647d);
+ clip-path:polygon(var(--pane) 0,calc(100% - var(--pane)) 0,100% 100%,0 100%)}
+#six-controls{position:absolute;z-index:5;inset:clamp(6px,2vh,16px) clamp(9px,2vw,24px) auto;display:flex;align-items:start;justify-content:space-between;gap:8px;pointer-events:none;color:#ecf6f5;font:650 clamp(11px,2.4vh,15px)/1.4 system-ui,sans-serif}
+#six-controls[hidden],#tank-glass[hidden]{display:none}
+#six-controls span,#six-controls button{background:#173b46d9;border:1px solid #b2e2df7a;border-radius:5px;padding:.23em .65em}
+#six-controls button{color:inherit;font:inherit;pointer-events:auto;cursor:pointer}#six-controls button:focus-visible{outline:2px solid #fff0bd;outline-offset:2px}
+
+.incense, .parachute { display:none; }
+[data-first-incense=true] .incense, [data-parachute=true] .parachute { display:inline; }
+[data-first-incense=true] .speech, [data-parachute=true] .speech { bottom:45px; }
+.incense-smoke { filter:drop-shadow(0 0 1px #7b7168); }
+@media (prefers-reduced-motion:no-preference) {
+  [data-first-incense=true]:not([data-dead=true]) .incense-smoke { animation:incense-wisp 2.6s ease-in-out infinite alternate; }
+  @keyframes incense-wisp { to { transform:translate(1px,-2px); opacity:.5; } }
+}
+
+.mod-shield { display:none; }
+[data-youtube-mod] .name {
+  display:inline-flex; width:max-content; align-items:center; justify-content:center; gap:3px;
+}
+[data-youtube-mod] .mod-shield { display:block; flex:none; width:13px; height:15px; }
+[data-youtube-mod] .viewer-name { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+
+#water[data-chest] .swimmer{z-index:-1!important;opacity:.55}
+#water[data-chest] .swimmer .figure{scale:.65}
+#water[data-chest] .swimmer :is(.name,.fish-title,.impact,.chat-firework){visibility:hidden}
+#water[data-chest] .speech{visibility:hidden}
+@keyframes chest-arrival{from{transform:translateY(-10%);opacity:0}to{transform:none;opacity:1}}
+#water[data-stars] .swimmer:not([data-dead=true]) .figure::after{content:"✧ · ✦";position:absolute;left:-18px;top:40px;color:#fff2a8;text-shadow:0 0 5px #ffe16e;animation:star-wake 1.4s var(--phase) infinite}
+@keyframes star-wake{from{transform:translateX(4px);opacity:.95}to{transform:translateX(-14px);opacity:.15}}
+.chat-firework{position:absolute;left:75%;top:25%;width:4px;height:4px;border-radius:100%;background:#ffeea8;box-shadow:0 -9px #fbe382,7px -7px #fbaac9,9px 0 #92e9ff,7px 7px #ffc975,0 9px #eeaae9,-7px 7px #a4efff,-9px 0 #ffef8a,-7px -7px #ff9cbd;animation:fish-firework .85s ease-out both}
+@keyframes fish-firework{from{transform:scale(.3);opacity:1}to{transform:scale(2.3);opacity:0}}
+@media(prefers-reduced-motion:reduce){#chest-school li,#water[data-stars] .figure::after,.chat-firework{animation:none!important}}
+
+.event-caption{max-width:100%;padding:.4em .9em .55em;background:#fff9e3cc;border:1px solid #fff2c9de;border-radius:12px;box-shadow:0 2px 8px #253d4826}
+#tank-event{position:absolute;z-index:11;inset:0;display:grid;grid-template-columns:42% 58%;align-items:center;justify-items:center;border-block:2px solid #edc983;background:transparent;color:#fff5de}
+#tank-event[hidden],.prize-wheel[hidden]{display:none}#tank-event[data-wheel=false]{grid-template-columns:1fr}
+.prize-wheel{height:min(84vh,36vw);aspect-ratio:1;position:relative}
+.prize-wheel>i{position:absolute;z-index:1;left:50%;top:-4%;transform:translateX(-50%);width:11%;height:13%;background:#fff0ae;clip-path:polygon(0 0,100% 0,50% 100%)}
+.prize-wheel>div{position:relative;height:100%;border:4px solid #edc88a;border-radius:50%;box-shadow:0 2px 14px #102835}
+.prize-wheel span{position:absolute;inset:0;padding-top:9%;text-align:center;font:750 clamp(10px,5vh,22px)/1 system-ui;text-shadow:0 1px 2px #172d3e}
+.event-caption{width:fit-content;max-width:96%;color:#183d48;display:grid;justify-items:center;gap:3px;text-align:center;overflow-wrap:anywhere}
+.event-caption small{font:700 clamp(12px,7vh,24px) system-ui;color:#3c5557}.event-caption bdi{font:750 clamp(16px,12vh,40px) system-ui}
+.event-caption strong{color:#803919;font:850 clamp(20px,18vh,62px)/1.05 system-ui}.event-caption strong:empty{display:none}
+
+#reef::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 7%,#ffffe626 10%,transparent 15% 27%,#fffde036 30%,transparent 35% 62%,#fffada21 65%,transparent 72%);mask-image:linear-gradient(#000,transparent 89%)}
+.reef-scenery{position:absolute;inset:0;pointer-events:none;will-change:transform}
+.reef-chunk{position:absolute;top:0;bottom:0;pointer-events:none}
+.reef-shelf{position:absolute;bottom:-1px;left:0;right:-1px}
+.reef-scenery.distant{z-index:-8}.distant .reef-shelf{background:linear-gradient(#b4dfdc,#a2d2d5 65%,#9bcad0)}
+.reef-scenery.horizon{z-index:-8}.horizon .reef-shelf{background:linear-gradient(#a1d9d9,#78b8c4 64%,#86bcc4)}
+.reef-scenery.middle{z-index:-6}.middle .reef-shelf{background:linear-gradient(#92cac5,#69aaa9)}
+.reef-scenery.middle .reef-plant{opacity:.76;filter:saturate(.68)}
+.reef-scenery.near{z-index:-4}.near .reef-shelf{background:linear-gradient(#a4b99b,#709f96)}
+.reef-scenery.grass{z-index:-2;filter:brightness(.86) saturate(.96)}
+.reef-scenery .reef-plant.ceiling{scale:1 -1;transform-origin:center}
+.reef-scenery .reef-plant{position:absolute;aspect-ratio:4/3;background-image:url(reef-garden.webp);background-size:300% 200%;transform:scaleX(var(--mirror));transform-origin:50% 94%}
+@media(prefers-reduced-motion:no-preference){
+  .reef-scenery.grass .reef-plant{animation:kelp-sway 3.8s ease-in-out infinite alternate}
+  @keyframes kelp-sway{from{transform:scaleX(var(--mirror)) skewX(-2deg)}to{transform:scaleX(var(--mirror)) skewX(3deg)}}
+}
+#water:not([data-battle=true]) .swimmer .figure{scale:calc(var(--fish-size,1) * var(--depth-size,1))}
+#water:not([data-battle=true]):not([data-chest]) .swimmer,
+#water[data-reef]:not([data-battle=true]) .swimmer{z-index:var(--depth-index)!important}
+#water[data-reef]:not([data-battle=true]) .swimmer[data-depth="0"]:not([data-dead=true]){filter:saturate(.8)}
+.swimmer{--depth-size:calc(.76 + .12 * var(--swim-depth,1))}
+.swimmer[data-depth="0"]{--depth-index:-7}
+.swimmer[data-depth="1"]{--depth-index:-5}
+.swimmer[data-depth="2"]{--depth-index:-3}
+#water[data-chest]:not([data-battle=true]) .swimmer .figure{scale:calc(.63 * var(--fish-size,1) * var(--depth-size,1))}
+#water:not([data-battle=true]) .swimmer .figure{transform-origin:50% 100%}
+
+#water[data-chest] .swimmer[data-parachute=true]{visibility:hidden}
+#water[data-chest] .swimmer .gear-layer{visibility:hidden}
+#water[data-chest] .swimmer .sprite{filter:none}
+#water[data-chest] .swimmer .sprite::after{display:none}
+#chest-school li{position:relative}
+.vote-school{position:absolute;inset:45% 4% 4%;display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));grid-auto-rows:minmax(0,1fr);justify-items:center;align-items:center}
+.vote-fish{display:block;width:100%;height:100%;max-width:96px;container-type:size;animation:vote-arrive .85s ease-out both}
+.vote-fish::before{content:"";display:block;position:relative;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100cqw,140cqh);aspect-ratio:112/80;background:url(fish-swim.png) 0 100%/1200% 200%;image-rendering:pixelated;animation:vote-swim .84s steps(12,end) var(--phase) infinite}
+@keyframes vote-arrive{from{transform:translate(-40%,-8%) scale(.57);opacity:0}to{transform:none;opacity:1}}
+@keyframes vote-swim{to{background-position-x:109.090909%}}
+@media(prefers-reduced-motion:reduce){.vote-fish,.vote-fish::before{animation:none}}
+
+#water:has(#tank-notice:not([hidden])) .swimmer :is(.speech,.name,.fish-title){visibility:hidden}
+
+#chime-controls{position:absolute;z-index:30;bottom:5px;right:5px;display:flex;gap:8px;align-items:center;padding:4px 8px;background:#fff8e9f2;color:#203c42;border:1px solid #bb9d66;border-radius:7px;font:600 13px/1.3 system-ui}
+#chime-controls[hidden]{display:none}
+#chime-controls button,#chime-controls a{font:inherit;color:inherit;cursor:pointer}
+#chime-controls button{border:1px solid #7f9e9c;border-radius:4px;background:#deeee7;padding:3px 8px}
+#chime-controls label{display:flex;align-items:center;gap:3px}
+#chime-controls input{width:clamp(45px,9vw,98px);accent-color:#34776e}
+#chime-controls output{min-width:3.3ch;font-variant-numeric:tabular-nums}
+
+#notice-rim {
+  position:absolute; inset:3px; z-index:19; pointer-events:none; opacity:0;
+  --gold:linear-gradient(#ffdd83,#ffdd83);
+  background:var(--gold) left top / 13% 4px, var(--gold) right top / 13% 4px,
+    var(--gold) left bottom / 13% 4px, var(--gold) right bottom / 13% 4px,
+    var(--gold) left top / 4px 20%, var(--gold) right top / 4px 20%,
+    var(--gold) left bottom / 4px 20%, var(--gold) right bottom / 4px 20%;
+  background-repeat:no-repeat;
+  filter:drop-shadow(0 1px 1px #77562b) drop-shadow(0 0 3px #ffe6b1);
+}
+
+/* The arrival order stays above the scene and clear of the mileage counter. */
+#raid-board {
+  position:absolute; z-index:20; top:9px; left:8px;
+  width:min(15vw,170px); margin:0; padding:2px 0;
+  color:#fffbe9; list-style:none; pointer-events:none;
+  font:700 clamp(10px,min(1.5vw,5.6vh),19px)/1.55 "PingFang TC",system-ui,sans-serif;
+  text-shadow:0 1px 2px #062d48;
+}
+#raid-board li {
+  box-sizing:border-box; width:fit-content; max-width:100%;
+  padding-inline:.55em .9em; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  border-inline-start:2px solid #a6eae4; border-radius:0 12px 12px 0;
+  background:linear-gradient(90deg,#10364fe6,#15455ccf);
+  box-shadow:inset 0 -1px #a4ebfa40;
+}
+#raid-board li:first-child {border-inline-start-color:#ffe698}
+#water[data-raiders] {--raid-space:calc(min(15vw,170px) + 12px)}
+#water[data-raiders] :is(#chest-school,#tank-event,#six-controls,.fish-billboard) {left:var(--raid-space)}
+
+#raid-board li span {display:block}

@@ -33,11 +33,15 @@
     setActive(false);
     elements.adminPassword.value = "";
     elements.adminPassword.placeholder = "輸入後台管理員密碼 / Token...";
+    elements.adminPassword.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.isComposing) elements.connectButton.click();
+    });
     elements.connectButton.addEventListener("click", async () => {
       try {
         await createSession(elements.adminPassword.value.trim());
         elements.adminPassword.value = "";
         elements.adminPassword.placeholder = "已建立安全工作階段";
+        document.dispatchEvent(new Event("adminSessionReady"));
         await bootstrapConsole();
       } catch (error) {
         elements.connectionState.textContent = error.message;

@@ -1,0 +1,16 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>會員問卦區</title><link rel="stylesheet" href="/static/divination.css"><script defer src="/static/divination.common.js"></script><script defer src="/static/divination.js"></script></head><body><div class="wrap">
+<header class="top"><h1 class="page-title">會員問卦區</h1><span id="asking-month" class="month-pill" hidden></span></header>
+
+<div id="notice" class="notice" role="status" aria-live="polite"></div>
+<div id="login-help" class="panel" hidden>請至 Discord 使用 <strong>/問卦</strong>。</div>
+<main id="workspace" class="grid" hidden><section><div id="quota-info" class="panel quota-info" hidden><p>本月已提問，下個月可再提問。</p><button id="view-month-case" type="button">查看本月問卦</button></div>
+<form id="question-form" class="panel">
+<fieldset><legend>類別</legend><div class="choices">
+<label class="choice"><input type="radio" name="category" value="love" required>感情</label><label class="choice"><input type="radio" name="category" value="career">工作／學業</label><label class="choice"><input type="radio" name="category" value="finance">財務</label><label class="choice"><input type="radio" name="category" value="relations">人際</label><label class="choice"><input type="radio" name="category" value="choice">生活抉擇</label><label class="choice"><input type="radio" name="category" value="other">其他</label></div></fieldset>
+<fieldset><legend>公開設定</legend><div class="choices privacy"><label class="choice"><input type="radio" name="visibility" value="private" checked><span>私人</span></label><label class="choice"><input type="radio" name="visibility" value="public"><span>公開</span></label></div></fieldset>
+<label class="label" for="question">問題</label><textarea id="question" name="question" required maxlength="1000" rows="6"></textarea>
+<label id="public-consent-wrap" class="check" hidden><input id="public-consent" type="checkbox"><span>同意公開名稱、問題與回覆</span></label>
+<div class="actions"><button class="primary" id="submit-question" type="submit">送出私人問卦</button></div></form>
+<article id="case-detail" class="panel" hidden><div class="actions"><button type="button" id="back-new">＋ 新的問卦</button><button type="button" id="refresh-case">重新載入</button></div><p id="case-meta" class="hint"></p><h2>這次的提問</h2><p id="case-question" class="question pre"></p><section id="case-result" class="result"></section><p><a id="discord-link" hidden target="_blank" rel="noopener noreferrer">前往 Discord 查看回覆</a></p><hr><h3>案件討論</h3><div id="messages"></div><form id="message-form"><label class="label" for="reply">補充或追問</label><textarea id="reply" maxlength="1500" required rows="3"></textarea><button class="primary" id="send-reply" type="submit">送出討論</button></form><p id="closed-note" class="hint" hidden>此案件已結案。</p></article>
+</section><aside id="owner-aside"><section class="panel"><h2>我的問卦</h2><div id="case-list" class="case-list"></div></section></aside></main>
+</div></body></html>

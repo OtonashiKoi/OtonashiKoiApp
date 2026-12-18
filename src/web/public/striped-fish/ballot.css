@@ -1,0 +1,49 @@
+#chest-school{position:absolute;z-index:1;inset:0;display:flex;flex-direction:column;align-items:center;gap:clamp(2px,2vh,9px);padding:clamp(2px,1.8vh,8px) 2% clamp(16px,9vh,32px);pointer-events:none;text-align:center;color:#143e51;font-family:system-ui}
+#chest-school[hidden],.ballot-banner em[hidden]{display:none}
+.ballot-banner{--trim:#dbb877;position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:.6em;max-width:95%;min-width:42%;min-height:clamp(25px,16vh,55px);padding:3px clamp(15px,3vw,48px);border:3px double var(--trim);background:linear-gradient(108deg,#224858f0,#254253f3 60%,#345263ef);color:#fff6d7;filter:drop-shadow(0 2px 2px #173a4845)}
+.ballot-banner::before,.ballot-banner::after{content:"";position:absolute;z-index:-1;top:18%;width:clamp(12px,4vw,50px);height:85%;background:linear-gradient(0deg,#466d75,#254b5b 22% 78%,#c5a96e 80% 84%,#3d606c 85%);clip-path:polygon(0 0,100% 0,100% 100%,0 100%,22% 50%)}
+.ballot-banner::before{right:100%}.ballot-banner::after{left:100%;transform:scaleX(-1)}
+.ballot-banner i{flex:none;position:relative;width:1.25em;height:1.05em;border-bottom:3px double #ffd990;background:#ffd99029;transform:skewY(-4deg)}
+.ballot-banner i::before{content:"";position:absolute;left:25%;bottom:40%;width:57%;height:78%;border:1px solid #e2b567;transform:rotate(24deg);background:linear-gradient(#fff1c1 32%,#a38b67 33% 39%,#f8eabd 40% 66%,#a38b67 67% 73%,#f8eabd 74%)}
+.ballot-banner small{font:800 clamp(16px,min(3.1vw,10vh),34px)/1.16 "Songti TC","Noto Serif TC",serif;letter-spacing:.055em;overflow-wrap:anywhere}
+#chest-school[data-long=true] .ballot-banner small{font-size:clamp(13px,min(2.4vw,7vh),22px);letter-spacing:0}
+.ballot-banner em{white-space:nowrap;font:750 clamp(11px,6vh,20px)/1.4 system-ui;font-variant-numeric:tabular-nums;color:#ffdf98;border-left:1px solid #dec48d80;padding-left:.65em}
+#chest-school ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(4px,1vw,18px);width:100%;flex:1;min-height:0;margin:0;padding:0;list-style:none}
+#chest-school li{--ink:#245666;--metal:#c1a268;--accent:#418c92;--vellum:#e9f4eadc;--share:0;position:relative;isolation:isolate;min-width:0;border:1px solid var(--metal);border-radius:4px 15px 4px 15px;background:linear-gradient(170deg,#fff9eb4d,transparent 60%,#e5fff330);box-shadow:inset 0 0 0 2px #fff7df63,0 2px 4px #24485822;animation:chest-arrival .5s ease-out both}
+#chest-school li[data-lane="1"]{--ink:#60446a;--accent:#9573a5;--vellum:#f7eaf6e8}
+#chest-school li[data-lane="2"]{--ink:#7a492f;--accent:#bd8350;--vellum:#fff1dce8}
+#chest-school li::before,#chest-school li::after{content:"";position:absolute;bottom:7px;left:6%;width:88%;height:4px;border-radius:3px;background:#37505f42;z-index:1}
+#chest-school li::after{background:linear-gradient(90deg,var(--accent),var(--ink));transform-origin:left;transform:scaleX(var(--share));transition:transform .45s ease}
+.ballot-heading{position:relative;z-index:1;min-height:clamp(34px,22vh,78px);display:flex;align-items:center;gap:clamp(3px,.7vw,12px);padding:3px clamp(4px,1vw,15px);border-radius:3px 14px 0 0;border-bottom:3px double var(--metal);color:var(--ink);background:linear-gradient(120deg,var(--vellum),#fff9edf0);box-sizing:border-box}
+.ballot-emblem{display:grid;place-items:center;flex:none;width:clamp(20px,min(5vw,18vh),55px);aspect-ratio:1;background:url(/static/app/ui/kopa/deco/emblem_01.png) center/contain no-repeat;color:var(--ink);font:800 clamp(13px,min(2.5vw,10vh),32px)/1 Georgia,serif}
+.ballot-heading b{flex:1;min-width:0;text-align:left;font:800 clamp(15px,min(2.35vw,10vh),32px)/1.12 system-ui;overflow-wrap:anywhere}
+li[data-long=true] .ballot-heading b{font-size:clamp(12px,min(1.85vw,7.5vh),25px)}
+.vote-tally{min-width:2em;padding:.2em .4em;color:#fffdf2;background:var(--ink);border:1px solid #e1c787;box-shadow:0 1px 0 #fff9,inset 0 0 0 1px #ffffff36;border-radius:12px 3px;font:800 clamp(12px,min(2vw,8vh),26px)/1.1 system-ui;font-variant-numeric:tabular-nums}
+.vote-tally:empty{display:none}
+#chest-school .vote-school{inset:var(--head-height,32%) 4% 10%;z-index:0}
+#chest-school[data-poll=false] .ballot-banner{background:linear-gradient(105deg,#61442ef5,#795333ee);color:#fff6da}
+#chest-school[data-poll=false] .ballot-banner i{background:url(chest.png) center/contain no-repeat;transform:none;border:0;width:1.6em;height:1.5em;image-rendering:pixelated}
+#chest-school[data-poll=false] .ballot-banner i::before{display:none}
+#chest-school[data-poll=false] li{border:3px double #c59d5e;border-radius:12px 12px 5px 5px;--vellum:#ffebcfe3}
+#chest-school[data-poll=false] .ballot-emblem{width:clamp(22px,min(5vw,20vh),62px);background:radial-gradient(ellipse,#ffe69e 2%,transparent 71%)}
+.ballot-emblem img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+#chest-school[data-open=true]{z-index:4;justify-content:center}
+#chest-school[data-open=true] ol{display:block;flex:0;width:min(83%,410px)}
+#chest-school[data-open=true] .ballot-heading{justify-content:center}
+#chest-school[data-open=true] .ballot-heading b{flex:0 1 auto}
+#chest-school[data-open=true] li::before,#chest-school[data-open=true] li::after{display:none}
+@media(max-width:580px){.ballot-heading{flex-wrap:wrap;align-content:center;justify-content:space-between}.ballot-heading b{flex:1 0 100%;order:1;text-align:center}.ballot-heading .ballot-emblem{width:21px}.ballot-banner{max-width:92%}#chest-school .vote-school{--head-height:46%}}
+@media(prefers-reduced-motion:reduce){#chest-school li::after{transition:none}#chest-school li{animation:none}}
+#chest-school li{display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;background:
+  linear-gradient(135deg,var(--metal) 0 3px,transparent 4px) top left/13px 13px no-repeat,
+  linear-gradient(315deg,var(--metal) 0 3px,transparent 4px) bottom right/13px 13px no-repeat,
+  linear-gradient(170deg,#fff9eb50,transparent 60%,#e5fff34d)}
+#chest-school .vote-school{position:relative;inset:auto;min-height:0;margin:2px 4% 14px}
+.ballot-heading::after{content:"";position:absolute;bottom:-5px;left:50%;width:7px;height:7px;background:var(--metal);border:1px solid #ffedcd;transform:rotate(45deg)}
+#chest-school[data-poll=false] li{background:
+  radial-gradient(circle at 7px calc(100% - 8px),#fff0be 1px,#956942 2px,transparent 3px),
+  radial-gradient(circle at calc(100% - 7px) calc(100% - 8px),#fff0be 1px,#956942 2px,transparent 3px),
+  linear-gradient(90deg,#be92551f 0 2%,transparent 2% 98%,#be92551f 98%),
+  linear-gradient(0deg,#d8b16c39,transparent 70%)}
+#chest-school[data-open=true] .ballot-heading{padding-block:4px;background:radial-gradient(ellipse at 28% 60%,#ffe3a2e8,transparent 35%),linear-gradient(100deg,#fff2d7eb,#f5e5c5de)}
+#chest-school[data-open=true] .ballot-emblem{width:clamp(46px,26vh,88px);filter:drop-shadow(0 0 6px #ffe286)}

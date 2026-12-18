@@ -1,0 +1,39 @@
+.market-summary,.market-item,.market-pass-head{display:flex;align-items:center;gap:8px}
+.market-summary,.market-pass-head{justify-content:space-between}
+.market-summary{font-size:13px;color:#4c3525;padding:3px 1px}
+.market-summary button{padding:4px 10px}
+.market-item{padding-bottom:6px;border-bottom:1px solid #cca96e66;overflow-wrap:anywhere}
+.market-item img{width:52px;height:52px;object-fit:contain}
+.market-item strong{display:block;margin-top:2px;font-size:16px;line-height:1.25}
+.market-item small{font-size:12px}
+.market-item~.quest-actions{margin-top:auto}
+.market-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.market-fields label{font-size:13px;color:#bde4dc}
+.market-fields input,.market-fields select{display:block;box-sizing:border-box;width:100%;min-width:0;height:30px;margin-top:2px;padding:2px 4px;border:1px solid #cdaf78;background:#f9ebcd;color:#372618;font:14px system-ui;border-radius:3px}
+.market-pass{border-top:1px solid #cca96e66;padding-top:5px}
+.market-pass-head{font-size:14px;color:#bde4dc}
+.game-window .market-pass-head button{font-size:12px;padding:3px 6px}
+.market-pass .journal-rewards{margin-top:4px;gap:3px 6px}
+.market-pass .journal-rewards img{height:18px;width:18px}
+.market-pass .journal-rewards small{font-size:12px}
+.trade-code,.market-ranking li{display:flex;align-items:center;gap:8px;background:#183842;color:#fff3cf;border:1px solid #c49b62;border-radius:5px;padding:6px 10px}
+.trade-code{margin:4px 0 8px;flex-wrap:wrap;font-size:14px}
+.trade-code code{font-size:16px;letter-spacing:1px;color:#ffe495;user-select:all}
+.trade-code button:nth-last-child(2),.trade-code button:only-of-type{margin-left:auto}
+.trade-code strong{overflow-wrap:anywhere}
+.trade-search{width:100%;box-sizing:border-box;border:1px solid #ad875c;border-radius:4px;background:#fff4d9;color:#382719;padding:7px 10px;font:14px system-ui;user-select:text}
+.trade-peers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:6px;margin-top:8px;max-height:42dvh;overflow:auto}
+.game-window .trade-peers button{display:grid;align-items:center;grid-template-columns:36px minmax(0,1fr) auto;gap:6px;text-align:left;padding:5px 9px}
+.trade-peers img{width:36px;height:36px;object-fit:contain}
+.trade-peers strong{overflow-wrap:anywhere}
+.trade-peers code{letter-spacing:1px;font-weight:bold}
+.market-item[tabindex]:focus-visible{outline:2px solid #ffe495}
+.market-ranking{display:grid;gap:4px;padding:0;margin:5px 0;list-style:none;background:linear-gradient(90deg,#0c222ee0,#0f3444aa),url("../assets/world/starter-village-fields.webp") center/cover;border:2px solid #936538;border-radius:5px}
+.market-ranking li{background:#0b2b3580;border-color:transparent;font-size:14px}
+.market-ranking li.mine{border-color:#98edcc;background:#285856dd}
+.market-ranking b{width:28px;text-align:center;line-height:27px;border-radius:50%;color:#e8d6b6}
+.market-ranking [data-medal="1"] b{background:#ffdb79;color:#58351a}
+.market-ranking [data-medal="2"] b{background:#d2e2ef;color:#25394d}
+.market-ranking [data-medal="3"] b{background:#df946c;color:#401e0e}
+.market-ranking img{width:32px;height:32px;object-fit:contain}
+.market-ranking span{margin-left:auto;font-variant-numeric:tabular-nums;color:#ffdf94}

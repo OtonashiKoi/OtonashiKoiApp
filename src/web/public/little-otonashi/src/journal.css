@@ -1,0 +1,146 @@
+.game-window[data-mode="journal"]{width:min(650px,calc(100vw - 20px));height:min(510px,calc(100dvh - 82px))}
+[data-mode="journal"] .window-body{display:flex;flex:1;flex-direction:column;min-height:0;padding:0;background:#f6e8c8}
+.quest-book{display:grid;grid-template-columns:100px minmax(0,1fr);min-height:0;flex:1}
+.journal-nav,.journal-page{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.journal-nav{padding:5px;background:#223c40;border-right:3px double #d3ac6d}
+.journal-nav button,.journal-nav button:hover{width:100%;display:flex;align-items:center;gap:4px;min-height:42px;padding:4px;color:#e8d9b6;background:#304b4c;border:1px solid #506561;margin:0 0 4px}
+.journal-nav button[aria-pressed="true"]{color:#fff4cc;border-color:#f3c474;box-shadow:inset 3px 0 #efc277;background:#416763}
+.journal-nav img{width:26px;height:26px;object-fit:contain}.journal-nav span{font-size:12px}
+.journal-page{padding:8px;background:linear-gradient(100deg,#dac39a,#f6ebd3 5%,#f2e2c2 98%,#c9b185);color:#3b3027}
+.journal-banner{display:flex;align-items:end;height:58px;background-size:cover;background-position:center 55%;border:1px solid #a28a5b;margin-bottom:7px}
+.journal-banner h3{margin:8px 12px;color:#fff1c9;font-size:21px;text-shadow:1px 2px #173334;letter-spacing:.08em}
+.journal-quest,.pass-level{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;border-bottom:1px solid #b8a37f;padding:7px 2px}
+.journal-quest>img{width:42px;height:42px;object-fit:contain;border:1px solid #ae996f;border-radius:5px;background:#e3cfaa}
+.journal-quest strong,.journal-gift strong{font-size:14px}.journal-progress,.journal-rewards,.journal-rewards span,.challenge-actions{display:flex;align-items:center;gap:5px}
+.journal-progress progress{appearance:none;height:7px;width:min(110px,46%);background:#bba989;border:0;border-radius:3px;overflow:hidden}
+.journal-progress progress::-webkit-progress-bar{background:#bba989}.journal-progress progress::-webkit-progress-value{background:#42837d}
+.journal-rewards{flex-wrap:wrap;gap:3px 8px}.journal-rewards img{width:22px;height:22px;object-fit:contain}.quest-controls{display:grid;gap:3px}
+.journal-page button{min-height:27px;font-size:12px}.journal-page button:disabled{opacity:.66}
+.journal-gifts,.boss-choices,.challenge-roster{display:grid;gap:5px;margin:8px 0}
+.journal-gifts{grid-template-columns:repeat(5,minmax(0,1fr))}
+.journal-gift,.pass-track,.challenge-member{padding:5px;background:#ffefd3;border:1px solid #bca174;border-radius:4px}
+.journal-gift{text-align:center}.journal-gift .journal-rewards span{flex-direction:column;width:100%}.journal-gift img{width:36px;height:36px}
+.pass-level{grid-template-columns:38px 1fr 1fr;align-items:stretch}.pass-level>b{align-self:center}.pass-track{display:grid;grid-template-columns:1fr auto;align-items:center}.pass-track .journal-rewards{grid-row:2;grid-column:span 2}.pass-track button{grid-column:2;grid-row:1}
+.boss-choices{grid-template-columns:1fr 1fr}.boss-choices button{display:grid;justify-items:center;gap:3px;background:#ddd1b2;border:1px solid #a98a59;padding:5px}
+.boss-choices button[aria-pressed=true]{background:#335654;color:#fff0c7;border-color:#bd954c}.boss-choices button[aria-pressed=true] small{color:#ffe9b5}
+.boss-choice img{width:100%;height:66px;object-fit:contain}.boss-choice b{font-size:15px}
+.challenge-roster{grid-template-columns:repeat(2,minmax(0,1fr))}.challenge-member{display:grid;grid-template-columns:36px 1fr;gap:0 5px;align-items:center}.challenge-member img{grid-row:span 2;width:36px;height:36px;object-fit:contain}.challenge-actions button:first-child{background:#365c57;color:#fff0cc}
+#boss-hud:not([hidden]){position:absolute;top:10px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:40px 1fr;gap:0 8px;align-items:center;width:min(440px,44vw);padding:3px 9px;background:#18262de8;border:2px solid #bb9554;color:#fff1c7;pointer-events:none;z-index:2}
+#boss-hud img{width:37px;height:37px;grid-row:span 2;object-fit:contain}#boss-hud>div{position:relative;background:#361e29;border:1px solid #ad835e;height:14px}#boss-hud i{display:block;height:100%;background:linear-gradient(#ff976b,#b02d44)}#boss-hud span{position:absolute;inset:0;text-align:center;font:bold 11px/13px system-ui;color:white;text-shadow:0 1px 2px #222}
+@media(max-height:560px){.journal-nav button{min-height:28px;margin-bottom:2px;padding:1px 4px}.journal-nav img{width:22px;height:22px}.journal-banner{height:39px}.boss-choice img{height:42px}.journal-page{padding:5px}.challenge-roster,.boss-choices{margin:4px 0}}
+.item-inspection{pointer-events:auto;padding:10px 12px}.info-fold{margin:3px 0;border-top:1px solid #9d8a6747;line-height:1.5}.info-fold>summary{cursor:pointer;padding:4px 2px;font-weight:650;font-size:12px}.info-fold>summary:focus-visible{outline:2px solid #dcac53}.info-fold[open]>summary{color:#366666}.item-inspection .info-fold[open]>summary{color:#ffe39a}.info-fold>p{padding-left:8px}.inspect-compare .verdict{font-size:14px}.detail .inspect-head{padding:6px;background:#284744;border-radius:4px}.detail .inspect-deltas .gain{color:#23664b}.detail .inspect-deltas .loss{color:#9e3640}.detail .inspect-compare{padding:5px}
+.art-control>img{width:21px;height:21px;object-fit:contain;vertical-align:middle;margin-right:4px}.art-control.art-only{padding:2px 4px;min-width:30px}.art-only>img{margin:0}.art-only span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+[data-mode="directory"] .service-row img{width:58px;height:43px;object-fit:contain}.window-body .bag-tabs{display:flex;flex-wrap:wrap;gap:3px}.item-inspection :focus-visible{outline:2px solid #f6d08a}
+.boss-choices .boss-choice{position:relative;overflow:hidden;isolation:isolate;min-height:144px;align-content:end;border:2px solid #837357;color:#fff4d4;text-shadow:0 1px 2px #172421}
+.boss-choice::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,#162f37 0%,#243b3f8c 40%,#26333627 95%),var(--boss-landscape) center 52%/cover}
+.boss-choices .boss-choice[aria-pressed=true]{border-color:#efbb58;box-shadow:inset 0 0 0 1px #ffe29a}
+.boss-choice img{height:86px;filter:drop-shadow(0 2px 1px #302924)}.boss-choices .boss-choice small{color:#fff3d4}.boss-choice:disabled{filter:saturate(.55)}
+.party-row img{object-fit:contain}.route-node i:has(img){width:22px;height:22px;background:#f3e7c8}.route-node i img{width:100%;height:100%;object-fit:contain}
+@media(max-height:560px){.boss-choices .boss-choice{min-height:68px}.boss-choice img{height:39px}}
+.resistance-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.resistance-grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 1px;min-height:45px;background:#f3e7cd}
+.resistance-grid button img{width:21px;height:21px;object-fit:contain}
+.resistance-grid b{color:#413b31;font-size:12px;font-variant-numeric:tabular-nums}
+.resistance-grid [data-direction="-1"] b{color:#913b36}.resistance-grid [data-direction="1"] b{color:#226448}
+.resistance-grid button:is(:hover,:focus-visible,[aria-expanded=true]){background:#ffeeca;border-color:#85632f}
+.resistance-detail{margin:5px 0 0;color:#453b2d;font-size:13px}
+.inspect-deltas .element-icon,#boss-hud strong .element-icon{width:18px;height:18px;object-fit:contain;vertical-align:middle}
+.inspect-deltas .element-icon{margin-right:3px}#boss-hud strong .element-icon{position:static;margin-right:4px;background:transparent}
+
+#boss-hud:not([hidden]){grid-template-columns:40px minmax(0,1fr) auto}
+#boss-hud strong{grid-column:2;grid-row:1}
+#boss-hud>div{grid-column:2 / 4;grid-row:2}
+#boss-timer{grid-column:3;grid-row:1;font:bold 14px/1 system-ui;font-variant-numeric:tabular-nums;align-self:center;color:#ffdf93}
+#boss-timer.urgent{color:#ffa595}
+/* Guild counter and journal use the same task selector, with a fixed detail pane. */
+.game-window[data-mode="quest"]:has(.npc-banner):not(:has(.guild-jobs)){width:min(650px,96vw)}
+.quest-desk .quest-options{min-width:0}
+.game-window .quest-desk .trial-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.game-window .quest-desk .trial-grid button{position:relative;padding:4px 2px;gap:1px}
+.quest-desk .trial-grid img{width:29px;height:29px}
+.quest-desk .trial-grid strong{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:16px;min-height:32px;align-content:center;overflow-wrap:anywhere}
+.quest-desk .trial-grid button[data-status="可領取"] small{color:#913622;font-weight:700}
+.quest-desk .trial-grid button[data-status="可領取"][aria-pressed=true] small{color:#ffe5a5}
+.quest-pages,.quest-actions{display:flex;align-items:center;gap:5px;justify-content:space-between}
+.quest-pages{margin-top:6px;font-size:12px}
+.quest-pages button{padding:2px 6px}
+.quest-actions button,.challenge-actions button{flex:1}
+.trial-detail .journal-progress{justify-content:space-between;gap:6px}
+.trial-detail .journal-progress progress{flex:1;min-width:0;background:#12242e}
+.trial-detail .journal-progress progress::-webkit-progress-bar{background:#102027}
+.trial-detail .journal-progress progress::-webkit-progress-value{background:#87d2b2}
+.trial-detail .journal-progress small{font-size:13px;white-space:nowrap}
+.quest-prizes{margin-top:auto;padding:8px 0;border-top:1px solid #b6985b70}
+.quest-prizes .journal-rewards{margin-top:7px;gap:5px 10px}
+.quest-prizes .journal-rewards img{width:26px;height:26px}
+.trial-detail button:disabled,.game-window .trial-detail button:disabled:hover{background:#122832;color:#d9ceb7;border-color:#576a64;opacity:1}
+.quest-actions button:first-child:not(:only-child){background:#33595e;color:#f9ebc6;border-color:#a8906a}
+.journal-page .boss-challenges{grid-template-columns:.8fr 1.2fr}
+.boss-challenges .boss-choices{grid-template-columns:1fr;margin:0;gap:6px}
+.boss-challenges .boss-choices .boss-choice{grid-template-columns:40% 1fr;grid-template-rows:1fr 1fr;min-height:86px;padding:4px;align-items:end}
+.boss-challenges .boss-choice img{grid-row:1/3;height:72px;align-self:center}
+.boss-challenges .boss-choice small{align-self:start}
+.boss-challenges .boss-choice b{font-size:14px}
+@media(max-height:630px){.journal-page .boss-challenges .boss-choices .boss-choice{min-height:65px}.journal-page .boss-challenges .boss-choices img{height:52px}}
+.boss-challenges .challenge-roster{grid-template-columns:1fr;margin:0;gap:4px}
+.boss-challenges .challenge-member{background:#153137;border:1px solid #688278;grid-template-columns:34px minmax(0,1fr);padding:4px}
+.boss-challenges .challenge-member b{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:13px}
+.boss-challenges .challenge-actions{margin-top:auto}
+.boss-challenges .challenge-actions [data-boss-action="cancel"]{background:#754338;color:#fff0d4}
+.boss-challenges .trial-detail{padding:10px}
+@media(max-height:630px){.quest-desk .trial-grid img{height:19px}.game-window .quest-desk .trial-grid button{padding:1px}.journal-page .boss-choice img{height:55px}.boss-choices .boss-choice{min-height:102px}.trial-desk .trial-detail{gap:4px}}
+@media(max-width:600px){.journal-page .boss-challenges{grid-template-columns:1fr}.boss-challenges .boss-choices{grid-template-columns:1fr 1fr}}
+.game-window[data-mode="smith"]:has(.forge-desk){width:min(655px,96vw)}
+.forge-desk .trial-grid{align-content:stretch;grid-auto-rows:minmax(61px,1fr)}
+.forge-desk .trial-grid button{align-content:center;gap:5px}
+.forge-desk .forge-cost{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:6px;padding:4px;background:#132f36;font-size:13px}
+.forge-cost img{width:28px;height:28px;object-fit:contain}
+.forge-cost small{display:block;font-size:11px}
+.forge-cost .short{color:#ffb6a0}
+.forge-desk .trial-detail button{margin-top:auto}
+.road-shelf{min-width:0;display:flex;flex-direction:column;gap:5px}
+.road-shelf .quest-pages{display:flex;justify-content:center;gap:5px;margin-top:auto}
+.road-shelf .quest-pages [aria-pressed=true]{background:#33595e;color:#ffebbc}
+.road-desk .trial-grid img{width:92%;height:38px;object-fit:cover;image-rendering:auto}
+.road-desk .trial-grid button:is(:nth-child(2),:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(9)) img{object-fit:contain}
+.road-desk .trial-grid [data-status="可領取"] small{color:#8d3a21;font-weight:bold}
+.road-desk .trial-grid strong{font-size:12px}
+.road-desk .trial-grid{align-content:stretch}
+.road-desk .trial-region{line-height:1.55}
+.road-desk .trial-detail{min-height:275px}
+#quest-track{white-space:normal;overflow-wrap:anywhere}
+
+#boss-hud[data-phase="immune"]{border-color:#90dbff}
+#boss-hud[data-phase="immune"] strong{color:#b6f5ff}
+#boss-hud[data-phase="immune"] i{background:repeating-linear-gradient(120deg,#296293 0 6px,#477cb1 6px 12px)}
+#boss-hud[data-phase="open"] strong{color:#9bffbc}
+#boss-hud[data-phase="second"] i{background:linear-gradient(#ff8d53,#b72567)}
+.gather-ranks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:6px 0}
+.game-window .gather-ranks button{display:flex;align-items:center;justify-content:center;gap:5px;padding:5px 2px;background:#eddbb9;color:#503722;border:1px solid #b29163}
+.gather-ranks button[data-rank=D]{--ribbon:#427462}
+.gather-ranks button[data-rank=C]{--ribbon:#336288}
+.gather-ranks button[data-rank=B]{--ribbon:#735697}
+.gather-ranks button[data-rank=A]{--ribbon:#9d4540}
+.gather-ranks button[data-rank=S]{--ribbon:#976123}
+.gather-ranks b{font:900 17px Georgia,serif;color:#fff5d3;background:var(--ribbon);width:25px;padding:3px 0 6px;clip-path:polygon(0 0,100% 0,100% 80%,50% 100%,0 80%);text-shadow:0 1px #432}
+.game-window .gather-ranks button[aria-pressed=true]{background:#173941;color:#ffedb1;border-color:#a07339;box-shadow:inset 0 0 0 1px #f3cb84}
+.gather-ranks small{white-space:nowrap;font-size:12px}.gather-ranks button:disabled{filter:grayscale(.85)}
+.gather-form{padding:13px;background:#193a42;color:#ffe2a4;display:grid;gap:10px;border:2px solid #aa8149}
+.gather-form img{align-self:center;justify-self:center;width:44px;height:44px}
+.gather-price{display:flex;align-items:center;justify-content:space-between;color:#ffe69f}
+.gather-demand{display:block;margin-top:5px;cursor:help;color:#cce4da}
+.game-window .service-desk[data-service^="gather-"]{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.game-window .service-desk[data-service^="gather-"] .trial-grid{grid-template-columns:minmax(0,1fr)}
+.game-window .service-desk[data-service^="gather-"] .trial-grid button{grid-template-columns:46px minmax(0,1fr);grid-template-rows:auto auto;text-align:left;justify-items:start;padding:8px}
+.service-desk[data-service^="gather-"] .trial-grid img{grid-row:1/3;align-self:center}
+.service-desk[data-service^="gather-"] .trial-grid strong{align-self:end;font-size:14px}
+.service-desk[data-service^="gather-"] .trial-grid small{align-self:start}
+.game-window .service-desk[data-service^="gather-"] .trial-detail{gap:5px}
+@media(max-width:650px){.game-window .gather-ranks button{flex-direction:column}.game-window .service-desk[data-service^="gather-"]{grid-template-columns:1fr}}
+.journal-nav button[data-tab=gather]{gap:2px;padding-inline:2px;white-space:nowrap}
+.journal-nav button[data-tab=gather] img{width:24px;height:24px}
+.game-window .gather-form>small{color:#ffe4b3}
+.game-window .gather-form>button{background:#f6d480;color:#352411;min-height:34px;font-weight:bold}
+.game-window .gather-ranks button[aria-pressed=true] small{color:#fff1c7}
+.game-window .gather-ranks button[aria-pressed=true] b{outline:1px solid #f5d684}
+@media(max-height:630px){.journal-page:has(.gather-ranks) .journal-banner{display:none}.game-window .service-desk[data-service^="gather-"] .trial-detail{gap:3px;padding:7px}.gather-ranks{margin:2px 0}.gather-form{gap:6px}}

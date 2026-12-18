@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  /><meta name="theme-color" content="#172b28" /><title>音無物語（Otonashi Story）</title>
+  <link rel="icon" type="image/webp" href="assets/brand/otonashi-story-login.webp?v=aa0b812ad5ee">
+  <meta property="og:title" content="音無物語（Otonashi Story）">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://otonashikoi.org/static/little-otonashi/assets/brand/otonashi-story-cover.jpg?v=dabb112ead15">
+  <meta property="og:image:width" content="1920">
+  <meta property="og:image:height" content="1080">
+  <meta property="og:image:alt" content="音無物語，女冒險者向你伸手，與弓手、戰士和法師從新手村出發，路邊有小史和蘑菇怪">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="./src/style.css?v=2a70a281353a" />
+  <link rel="stylesheet" href="./src/journal.css?v=421e9d4f437f" />
+  <link rel="stylesheet" href="./src/service-desk.css?v=802ead810f39" />
+  <link rel="stylesheet" href="./src/merchant.css?v=0008c676672a" />
+  <link rel="stylesheet" href="./src/market.css?v=602b7e57a888" />
+  <link rel="stylesheet" href="./src/town-desk.css?v=f134e3ca504a" />
+  <link rel="stylesheet" href="./src/hunt-ui.css?v=da468982d854" />
+  <link rel="stylesheet" href="./src/boss-challenge.css?v=0440e7dd06b8" />
+  <link rel="stylesheet" href="./src/expedition.css?v=90f6e834b2ba" />
+  <link rel="stylesheet" href="./src/talent-tree.css?v=979a4d6141db" />
+  <link rel="stylesheet" href="./src/village-guide.css?v=e299932270a1" />
+  <script defer src="src/skill-art-pack.js?v=d95ce1ccfad5"></script>
+  <section id="account-home" data-step="account" aria-label="遊戲登入">
+    <div class="village-petals" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="account-sign">
+      <section id="account-screen" aria-labelledby="account-title">
+        <h1 id="account-title"><img src="assets/brand/otonashi-story-login.webp?v=aa0b812ad5ee" alt="音無物語（Otonashi Story）"></h1>
+        <div id="account-buttons" role="group" aria-label="帳號區">
+          <h2>帳號登入</h2>
+          <button id="dc-entry">Discord 登入</button><button id="guest-entry">訪客遊玩</button>
+        </div>
+        <div id="media-download" hidden>
+          <span id="media-label" role="status">檢查素材</span>
+          <span id="media-volume" aria-hidden="true"></span>
+          <span id="media-detail"></span>
+          <button type="button" id="media-action" hidden></button>
+          <progress id="media-progress" aria-label="素材下載進度"></progress>
+        </div>
+      </section>
+      <section id="character-screen" aria-labelledby="character-title" hidden>
+        <h1 id="character-title">人物選擇</h1>
+      <form id="new-character" hidden><fieldset><legend>角色外觀</legend><label><input type="radio" name="template" value="male"><span><img loading="lazy" src="assets/world/adventurers/male/adventurer/idle.png?v=a8a9f5967da1" alt="">男冒險者</span></label><label><input type="radio" name="template" value="female"><span><img loading="lazy" src="assets/world/adventurers/female/story/idle.png?v=c858d406dc68" alt="">女冒險者</span></label><label id="gm-template" hidden><input type="radio" name="template" value="otonashi"><span><img loading="lazy" src="assets/world/winter-idle.png?v=3117585d2030" alt="">小音無 · GM</span></label></fieldset><label class="name-entry">角色名字<input name="characterName" required autocomplete="off" placeholder="1～12 字" maxlength="48"></label><button type="submit">開始冒險</button></form>
+        <div id="character-slots" role="group" aria-label="角色欄位"></div>
+        <button class="entry-back" type="button" id="back-account">返回帳號區</button>
+      </section>
+      <section id="map-loading" aria-labelledby="loading-title" hidden>
+        <h1 id="loading-title" tabindex="-1">地圖讀取</h1>
+        <div class="loading-mark" aria-hidden="true">LOADING<span>…</span></div>
+        <p id="loading-map"></p>
+        <progress id="loading-progress" max="100" value="0" aria-label="地圖讀取進度"></progress>
+        <output id="loading-percent" aria-hidden="true">0%</output>
+      </section>
+      <p id="account-feedback" role="status"></p>
+      <button type="button" id="entry-retry" hidden>重新登入</button>
+    </div>
+  </section>
+  <main hidden>
+    <section class="stage" aria-label="遊戲畫面">
+      <canvas
+        id="world"
+        width="560"
+        height="294"
+        tabindex="0"
+        aria-label="音無物語遊戲場景"
+      ></canvas>
+      <div id="boss-hud" hidden aria-label="BOSS 血量"><img alt=""><strong></strong><time id="boss-timer" role="timer" hidden></time><div><i></i><span></span></div></div>
+      <aside class="mini" aria-label="區域小地圖">
+        <header>
+          <button
+            id="mapBtn"
+            data-window="map"
+            aria-label="冒險地圖"
+            title="冒險地圖"
+          >
+            <img loading="lazy" src="assets/world/hud-map.webp" alt="" />
+            <b id="mapName"></b></button
+          ><button id="foldMap" aria-expanded="true" aria-label="收起小地圖">
+            −
+          </button>
+        </header>
+        <button id="miniOpen" data-window="map" aria-label="冒險地圖">
+          <canvas id="miniMap" width="320" height="90"></canvas>
+        </button>
+        <button id="quest-track" data-window="journal" hidden></button>
+        <output id="frostGauge" hidden></output>
+      </aside>
+      <div id="rescueStatus" role="status" hidden><span></span> <a href="/" target="_blank" rel="noopener" hidden>登入 ↗</a><div id="graveChoices" hidden><button type="button" data-return="town">回最近城鎮</button></div></div>
+      <output id="toast" aria-live="polite"></output>
+      <aside class="field-chat" aria-label="對話欄">
+        <header>
+          <button type="button" data-feed="all" aria-pressed="true">全部</button>
+          <button type="button" data-feed="chat" aria-pressed="false">城鎮聊天</button>
+          <button type="button" data-feed="loot" aria-pressed="false">取得</button>
+          <button type="button" id="foldChat" aria-expanded="true" aria-label="收起對話欄">−</button>
+        </header>
+        <div id="chatFeed" role="log" aria-label="對話紀錄" tabindex="0"></div>
+        <form id="chatForm">
+          <a id="chatLogin" href="/" target="_blank" rel="noopener">登入音無樂園帳號聊天 ↗</a>
+          <input id="chatText" aria-label="城鎮聊天訊息，同步至 Discord" placeholder="城鎮聊天 · 同步 Discord" maxlength="500" autocomplete="off" hidden />
+          <button id="chatSend" hidden>送出</button>
+        </form>
+        <output id="chatStatus" aria-live="polite"></output>
+      </aside>
+      <div id="buffBar" role="group" aria-label="身上增益"></div>
+      <footer class="adventure-hud" aria-label="冒險狀態與快捷列">
+        <div class="command-deck">
+          <div class="vitals">
+            <button
+              class="portrait-medal"
+              data-window="stats"
+              aria-label="查看角色能力"
+            >
+              <img id="actor-portrait" loading="lazy" src="./assets/world/adventurers/male/face.png?v=a8a9f5967da1" alt="" /><b
+                id="level"
+              ></b>
+            </button>
+            <div class="readouts">
+              <div class="name-line"><b id="hudName">冒險者</b> <button type="button" id="hudJob" data-window="skills" title="職業技能樹" aria-label="開啟職業技能樹"></button></div>
+              <span class="meter hp"><span id="hp"></span><i></i></span>
+              <span class="meter mp"><span id="mp"></span><i></i></span
+              ><span class="purse"
+                ><i aria-hidden="true"></i><span id="hudGold"></span
+              ></span>
+            </div>
+          </div>
+          <nav class="dock" aria-label="角色工具">
+            <button data-window="directory" aria-label="城鎮服務"><img loading="lazy" src="assets/world/village-npc-quest.webp" alt=""><span>目錄</span><kbd data-hint="directory"></kbd></button>
+            <button data-window="journal" aria-label="任務手冊"><img loading="lazy" src="assets/world/hud-map.webp" alt=""><span>任務</span><kbd data-hint="journal"></kbd></button>
+            <button data-window="stats" aria-label="角色能力">
+              <img loading="lazy" src="assets/world/hud-stats.webp" alt="" /><span>能力</span
+              ><kbd data-hint="stats"></kbd><small id="pointsBadge"></small>
+            </button>
+            <button data-window="bag" aria-label="道具背包">
+              <img loading="lazy" src="assets/world/hud-bag.webp" alt="" /><span>背包</span
+              ><kbd data-hint="bag"></kbd>
+            </button>
+            <button data-window="gear" aria-label="角色裝備">
+              <img loading="lazy" src="assets/world/hud-gear.webp" alt="" /><span>裝備</span
+              ><kbd data-hint="gear"></kbd>
+            </button>
+            <button data-window="party" aria-label="組隊"><img loading="lazy" src="assets/world/village-npc-quest.webp" alt=""><span>組隊</span><kbd data-hint="party"></kbd><small id="partyBadge"></small></button>
+            <button data-window="settings" aria-label="遊戲設定">
+              <img loading="lazy" src="assets/world/hud-settings.webp" alt="" /><span
+                >設定</span
+              ><kbd data-hint="settings"></kbd>
+            </button>
+          </nav>
+        </div>
+        <div class="touch-move">
+          <button data-k="down" aria-label="向下">↓</button>
+          <button data-k="up" aria-label="向上進入傳送陣">↑</button>
+          <button data-k="left" aria-label="向左">◀</button
+          ><button data-k="right" aria-label="向右">▶</button>
+        </div>
+        <div class="combat-deck" role="group" aria-label="常用快捷列">
+          <div class="quickbar">
+          <button data-k="potion" id="potion" aria-label="使用藥水">
+            <img id="potionIcon" alt="" /><span>藥水</span
+            ><small id="potionCount"></small><kbd data-hint="potion"></kbd>
+          </button>
+          <button data-k="mana" id="mana" aria-label="使用魔力藥水">
+            <img alt="" /><span>回魔</span><small></small><kbd data-hint="mana"></kbd>
+          </button>
+          <button class="touch-jump" data-k="jump" aria-label="跳躍">跳</button>
+          <button data-k="mobility" id="mobility" aria-label="跑步">
+            <img loading="lazy" src="assets/items/81.webp" alt="" /><span>跑步</span><kbd data-hint="mobility"></kbd>
+          </button>
+          <button data-k="attack" id="fire" aria-label="普通攻擊" title="普通攻擊">
+            <img id="weaponActionIcon" loading="lazy" src="assets/items/57.webp" alt="" /><span
+              >普攻</span
+            ><kbd data-hint="attack"></kbd>
+          </button>
+          <button data-k="weaponSkill" id="weaponSkill" aria-label="武器技能" hidden>
+            <img alt="" /><span></span><small class="attack-countdown"></small><kbd data-hint="weaponSkill"></kbd>
+          </button>
+          <button data-k="weaponAttack" id="rangedAttack" aria-label="遠程攻擊" hidden>
+            <img alt="" /><span></span><small id="ammoCount" hidden></small><kbd data-hint="weaponAttack"></kbd>
+          </button>
+        </div>
+          <div id="jobBar" role="group" aria-label="職業技能"></div>
+        </div>
+        <div class="experience-rail">
+          <span class="meter xp"><span id="xp"></span><i></i></span>
+          <span class="meter xp job-xp"><span id="job-xp"></span><i></i></span>
+          <canvas id="xp-gain" role="img" hidden></canvas>
+        </div>
+      </footer>
+    </section>
+    <div id="windows"></div>
+  </main>
+  <script type="text/otonashi" data-src="src/catalog.js?v=447c7a8570af"></script>
+  <script type="text/otonashi" data-src="src/job-xp.js?v=31baba6f8c25"></script>
+  <script type="text/otonashi" data-src="src/monster-materials.js?v=52fee98745fe"></script>
+  <script type="text/otonashi" data-src="src/field-loot.js?v=d0703f5b7a87"></script>
+  <script type="text/otonashi" data-src="src/town-data.js?v=818aa69f72c1"></script>
+  <script type="text/otonashi" data-src="src/paradise-rules.js?v=651248ac2207"></script>
+  <script type="text/otonashi" data-src="src/paradise.js?v=2f030a64963a"></script>
+  <script type="text/otonashi" data-src="src/job-actions.js?v=8a93beac902e"></script>
+  <script type="text/otonashi" data-src="src/job-tree.js?v=891af67186f3"></script>
+  <script type="text/otonashi" data-src="src/service-data.js?v=5d893ec5ec68"></script>
+  <script type="text/otonashi" data-src="src/service-desk.js?v=f249e2e9aea2"></script>
+  <script type="text/otonashi" data-src="src/market.js?v=0ef18ebe7f02"></script>
+  <script type="text/otonashi" data-src="src/storage-rules.js?v=8b2fe93d2d64"></script>
+  <script type="text/otonashi" data-src="src/services.js?v=78e65b9e629d"></script>
+  <script type="text/otonashi" data-src="src/talent-paths.js?v=345a84152b63"></script>
+  <script type="text/otonashi" data-src="src/world.js?v=b2b460c545ce"></script>
+  <script type="text/otonashi" data-src="src/brewing.js?v=463353517e49"></script>
+  <script type="text/otonashi" data-src="src/audio.js?v=3fae28b70241"></script>
+  <script type="text/otonashi" data-src="src/combat.js?v=048110759dc6"></script>
+  <script type="text/otonashi" data-src="src/field.js?v=fad25d0fefb5"></script>
+  <script type="text/otonashi" data-src="src/monster-motion.js?v=e2fd9640ee59"></script>
+  <script type="text/otonashi" data-src="src/story-monsters.js?v=9d77fcf579f1"></script>
+  <script type="text/otonashi" data-src="src/story-world.js?v=a32aea1f1bce"></script>
+  <script type="text/otonashi" data-src="src/damage-font.js?v=03457a55215d"></script>
+  <script type="text/otonashi" data-src="src/render.js?v=407737080286"></script>
+  <script type="text/otonashi" data-src="src/town.js?v=6dcc7696cc35"></script>
+  <script type="text/otonashi" data-src="src/bag.js?v=79d4682f1a79"></script>
+  <script type="text/otonashi" data-src="src/loadout.js?v=dea742707308"></script>
+  <script type="text/otonashi" data-src="src/ui.js?v=d8629636458e"></script>
+  <script type="text/otonashi" data-src="src/gamepad.js?v=b647d2ec9136"></script>
+  <script type="text/otonashi" data-src="src/settings.js?v=acfd60c7f568"></script>
+  <script type="text/otonashi" data-src="src/controls.js?v=eb83231d306f"></script>
+  <script type="text/otonashi" data-src="src/frost.js?v=f600d3b2f19c"></script>
+  <script type="text/otonashi" data-src="src/lesson-finale.js?v=77625aa3c17e"></script>
+  <script type="text/otonashi" data-src="src/eclipse-finale.js?v=a7900b2450ff"></script>
+  <script type="text/otonashi" data-src="src/hunt-battle.js?v=b8b9b5e65449"></script>
+  <script type="text/otonashi" data-src="src/enemies.js?v=084dd13670c4"></script>
+  <script type="text/otonashi" data-src="src/spell-visuals.js?v=ccc92c343d54"></script>
+  <script type="text/otonashi" data-src="src/battle-art.js?v=77e5b4dd8fa4"></script>
+  <script type="text/otonashi" data-src="src/combat-fx.js?v=02480b05e226"></script>
+  <script type="text/otonashi" data-src="src/weapon-sockets.js?v=11fe26c43231"></script>
+  <script type="text/otonashi" data-src="src/male-weapon-grips.js?v=259526256848"></script>
+  <script type="text/otonashi" data-src="src/weapon-motion.js?v=f1d5c0bba365"></script>
+  <script type="text/otonashi" data-src="src/weapon-skills.js?v=209757ee61fa"></script>
+  <script type="text/otonashi" data-src="src/equipped-cels.js?v=f905b1335b84"></script>
+  <script type="text/otonashi" data-src="src/rescue.js?v=95c03bb267fc"></script>
+  <script type="text/otonashi" data-src="src/peers.js?v=a29fb4a65212"></script>
+  <script type="text/otonashi" data-src="src/boss-challenge.js?v=65cfc5d01fcf"></script>
+  <script type="text/otonashi" data-src="src/party.js?v=1e36353925cb"></script>
+  <script type="text/otonashi" data-src="src/shared-field.js?v=7b27ec433c9f"></script>
+  <script type="text/otonashi" data-src="src/lessons.js?v=42a179049820"></script>
+  <script type="text/otonashi" data-src="src/journey.js?v=b28c5b145191"></script>
+  <script type="text/otonashi" data-src="src/hunt-ui.js?v=5e8aebe84921"></script>
+  <script type="text/otonashi" data-src="src/summary-level.js?v=6a2856038d03"></script>
+  <script type="text/otonashi" data-src="src/hunt-summary.js?v=8282e5bb30a3"></script>
+  <script type="text/otonashi" data-src="src/expedition-host.js?v=267dd79a0de2"></script>
+  <script type="text/otonashi" data-src="src/expedition-session.js?v=96a4dd6d6f4e"></script>
+  <script type="text/otonashi" data-src="src/expedition.js?v=7e7bbb36962d"></script>
+  <script type="text/otonashi" data-src="src/village-guide.js?v=26ba2f95be4b"></script>
+  <script type="text/otonashi" data-src="src/talent-effects.js?v=b69c1e37347e"></script>
+  <script type="text/otonashi" data-src="src/talent-meter.js?v=ca35a82f0761"></script>
+  <script type="text/otonashi" data-src="src/game.js?v=c3531098079e"></script>
+  <script type="text/otonashi" data-src="src/chat.js?v=5825bfd7af07"></script>
+<script src="src/media-transfer.js?v=df9bc52a096d"></script>
+<script src="src/media-loader.js?v=5570cb5b0d6b"></script>
+<script src="src/character-creation.js?v=f691e79a5d0d"></script>
+<script src="src/account-client.js?v=616e1a26f8c3"></script>
+</html>

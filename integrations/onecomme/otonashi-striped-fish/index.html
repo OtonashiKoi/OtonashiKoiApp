@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <title>音無・黃紫條紋魚</title>
+  <style>html,body{margin:0;background:transparent}</style>
+  <script>
+    const source = new URL('https://otonashikoi.org/static/striped-fish/index.html');
+    const options = new URLSearchParams(location.search);
+    for (const key of ['crown', 'preview', 'boss', 'count', 'background', 'intro', 'layer']) {
+      if (options.has(key)) source.searchParams.set(key, options.get(key));
+    }
+    location.replace(source.href);
+  </script>
+</head>
+<body></body>
+</html>

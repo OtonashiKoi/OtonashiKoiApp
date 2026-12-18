@@ -1,0 +1,3 @@
+[data-plate="pearl"] .name { color:#fff9da; background:#234570; box-shadow:inset 0 0 0 1.5px #c2f8ff,0 1px 3px #192033; }
+[data-plate="coral"] .name { color:#fff7e5; background:#983f48; box-shadow:inset 0 0 0 1px #ffd887,0 0 0 1px #934738; }
+[data-plate="aurora"] .name { color:#fff; background:linear-gradient(110deg,#176666,#533777 65%,#713f78); box-shadow:inset 0 0 0 1.5px #a5eddb,0 0 5px #c19ae0; }

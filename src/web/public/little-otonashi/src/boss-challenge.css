@@ -1,0 +1,68 @@
+.game-window[data-mode="boss"] {width:min(720px,calc(100vw - 16px))}
+[data-mode="boss"] .window-body {background:#142932;color:#fff0cc;padding:10px}
+[data-mode="boss"] header {background:linear-gradient(105deg,#492837,#7b4150)}
+.boss-challenges .arena-list {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px}
+.arena-list .boss-choice {
+  position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:end;
+  gap:3px;min-width:0;height:clamp(185px,36dvh,274px);padding:12px 6px;
+  border:2px solid #957654;border-radius:5px;overflow:hidden;
+  text-shadow:0 2px 3px #100d1f;color:#fff2d7;
+}
+.arena-list .boss-choice::before {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(0deg,#0b1928 0%,#112233e8 16%,#14293966 35%,transparent 68%),
+    var(--arena-scene) center / cover;
+}
+.arena-list .boss-choice[aria-pressed="true"] {border-color:#ffdc86;box-shadow:0 0 6px #ffbf5070}
+.arena-list .boss-choice[aria-pressed="true"]::after {
+  content:"✓";position:absolute;right:0;top:0;width:27px;height:26px;background:#ffdc86;
+  border-radius:0 0 0 10px;color:#422725;text-shadow:none;font:bold 17px/25px system-ui;
+}
+.arena-list .boss-choice:enabled:hover {border-color:#fff0ae;filter:brightness(1.12)}
+.arena-list .boss-choice:focus-visible {outline-offset:1px}
+.arena-list .boss-choice:only-child {height:clamp(108px,23dvh,184px);opacity:1}
+.arena-list .arena-level {
+  position:absolute;top:7px;left:7px;background:#192536df;color:#ffe3a3;
+  padding:3px 7px;border-radius:3px;font:700 13px system-ui;
+}
+.arena-list .boss-choice img {
+  height:60%;width:100%;min-height:0;object-fit:contain;object-position:bottom;
+  filter:drop-shadow(0 5px 3px #110f238c);
+}
+.arena-list .boss-choice .arena-region {font:600 13px system-ui;color:#fae2ac}
+.arena-list .boss-choice b {font:800 18px system-ui}
+.boss-challenges small {font:650 13px system-ui;color:#ffe0a1;font-variant-numeric:tabular-nums}
+.arena-list .boss-choice small {align-self:center;color:#92f0d6}
+.arena-list .boss-choice .locked {color:#ffc5aa}
+.boss-challenges .arena-party {display:grid;align-content:center;gap:9px;text-align:center;margin-top:10px;min-height:104px}
+.boss-challenges .arena-party .challenge-roster {grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:6px}
+.arena-party .challenge-member {text-align:left}
+.arena-party .challenge-member:only-child {display:flex;align-items:center;justify-content:center;gap:12px}
+.arena-party .challenge-member:only-child img {width:40px;height:40px}
+.arena-party .challenge-actions {justify-content:center;gap:8px}
+.arena-party .challenge-actions button {
+  min-height:41px;max-width:260px;font:750 15px system-ui;letter-spacing:.05em;
+  color:#39221b;border:1px solid #ffdf9e;background:linear-gradient(#ffedb5,#ecb465 70%,#da8e4f);
+}
+.arena-party .challenge-actions button:enabled:hover {filter:brightness(1.14)}
+.arena-party .challenge-actions button:disabled {color:#b2bdba;border-color:#56696e;background:#263f49;opacity:1;cursor:not-allowed}
+@media(max-width:600px){
+  [data-mode="boss"] .window-body {padding:6px}
+  .boss-challenges .arena-list {gap:4px}
+  .arena-list .boss-choice {height:clamp(144px,43vw,224px);padding:26px 1px 7px;gap:2px}
+  .arena-list .boss-choice b {font-size:clamp(11px,3.3vw,17px)}
+  .arena-list .boss-choice .arena-region,.arena-list .boss-choice small,.arena-list .arena-level {font-size:11px}
+  .arena-list .arena-level {top:3px;left:3px;padding:2px 4px}
+  .arena-list .boss-choice[aria-pressed="true"]::after {width:20px;height:21px;font-size:14px;line-height:20px}
+  .boss-challenges .arena-party .challenge-roster {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .arena-party .challenge-member:only-child {grid-column:1/-1}
+}
+@media(max-height:510px){
+  .game-window[data-mode="boss"] {max-height:calc(100dvh - 12px)}
+  .arena-list .boss-choice {height:clamp(120px,39dvh,180px);padding:3px 2px 6px;gap:0}
+  .arena-list .boss-choice b {font-size:14px}
+  .arena-list .boss-choice img {max-width:65%}
+  .arena-list .arena-level {top:3px;left:3px;font-size:11px;padding:2px 4px}
+  .boss-challenges .arena-party {gap:5px;min-height:90px;margin-top:6px}
+  .arena-party .challenge-actions button {min-height:36px}
+}

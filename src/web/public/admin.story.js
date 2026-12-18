@@ -157,7 +157,7 @@
   const logMsg = (m) => { try { window.log ? window.log(`[劇情] ${m}`) : console.log(m); } catch (_) { console.log(m); } };
 
   // ── 狀態 ──
-  let npcs = [], zones = [], chapters = [], monsters = [], items = [], jobs = [];
+  let npcs = [], zones = [], chapters = [], monsters = [], items = [], jobs = [], companions = [];
   let assetsLoadedOk = false;   // 圖庫是否載入成功（失敗時不跑 backfill，避免灌重複請求）
   let previewZoom = 1;          // 即時預覽放大倍率(1 / 1.5)
   let npcSearch = "";           // NPC 清單搜尋字
@@ -181,13 +181,14 @@
   let draftTimer = null;
 
   async function loadAll() {
-    [npcs, zones, chapters, monsters, items, jobs] = await Promise.all([
+    [npcs, zones, chapters, monsters, items, jobs, companions] = await Promise.all([
       fetchJSON("/admin/story/npcs", { headers: headers() }),
       fetchJSON("/admin/story/zones", { headers: headers() }),
       fetchJSON("/admin/story/chapters", { headers: headers() }),
       fetchJSON("/admin/story/monsters", { headers: headers() }),
       fetchJSON("/admin/story/items", { headers: headers() }).catch(() => []),
-      fetchJSON("/admin/story/jobs", { headers: headers() }).catch(() => ["Novice"])
+      fetchJSON("/admin/story/jobs", { headers: headers() }).catch(() => ["Novice"]),
+      fetchJSON("/admin/story/companions", { headers: headers() }).catch(() => null)
     ]);
     // 圖庫載入成功才 backfill（失敗＝清單是空的，跑 backfill 會把每個節點背景都重 POST 一輪）
     loadAssets().then(() => { if (assetsLoadedOk) return backfillAssets(); });
@@ -543,7 +544,7 @@
       <div style="${ROW}border-bottom:1px dashed #2c3350;padding-bottom:8px;">
         <span style="font-size:18px;">${c.enabled !== false ? "🟢" : "⚪"}</span>
         <div style="flex:1;min-width:160px;">
-          <div><b>第 ${Number(c.order) || 0} 章・${esc(c.title)}</b></div>
+          <div><b>${c.id === "event-village-egret" ? "新手村活動" : `第 ${Number(c.order) || 0} 章`}・${esc(c.title)}</b></div>
           <div class="hint" style="margin:0;">📍 ${esc(zoneName(c.zoneKey))}　節點 ${(c.nodes || []).length}</div>
         </div>
         <button class="button" data-ch-edit="${esc(c.id)}">✏️ 編輯</button>
@@ -793,6 +794,10 @@
           <label>順序 <input type="number" id="story-f-order" value="${Number(editing.order) || 0}" style="width:64px;"></label>
           <label>標題 <input type="text" id="story-f-title" value="${esc(editing.title || "")}" style="width:200px;" placeholder="例：草原的呼喚"></label>
           <label title="綁了區域＝玩家要先看完此章才能在該區戰鬥/掛機(區域閘門)。留空＝不綁。⚠️改章節時別把這裡清成空的，否則閘門會失效！">🔒閘門地圖 <select id="story-f-zone">${zoneOpts}</select></label>
+          <label>完成章節後獲得夥伴 <select id="story-f-companion" ${companions ? "" : "disabled"}>
+            <option value="">${companions ? "無" : "夥伴清單載入失敗，請重新載入"}</option>
+            ${(companions || []).map(c => `<option value="${esc(c.key)}" ${editing.completionCompanionKey === c.key ? "selected" : ""}>${esc(c.name)}</option>`).join("")}
+          </select></label>
           <label><input type="checkbox" id="story-f-enabled" ${editing.enabled !== false ? "checked" : ""}> 啟用</label>
           <label class="button" style="cursor:pointer;">🖼 章節背景<input type="file" accept="image/*" id="story-f-bg" style="display:none;"></label>
           <button class="button" id="story-f-bg-pick" title="從圖庫選">📁 圖庫</button>
@@ -839,6 +844,7 @@
     if (g("story-f-order")) editing.order = Number(g("story-f-order").value) || 0;
     if (g("story-f-title")) editing.title = g("story-f-title").value;
     if (g("story-f-zone")) editing.zoneKey = g("story-f-zone").value || null;
+    if (companions && g("story-f-companion")) editing.completionCompanionKey = g("story-f-companion").value || null;
     if (g("story-f-enabled")) editing.enabled = g("story-f-enabled").checked;
     if (g("story-quick-text")) editing.scriptDraft = g("story-quick-text").value; // 快速編寫原始草稿(隨章節存)
     root.querySelectorAll("[data-node][data-field]").forEach((el) => {
@@ -872,7 +878,7 @@
   // 開啟章節編輯（含草稿還原）
   function openEditor(base) {
     const restored = maybeRestoreDraft(base.id);
-    editing = restored || base;
+    editing = restored ? { ...base, ...restored } : base;
     fxOpen.clear(); undoStack = []; redoStack = []; quickOpen = !(editing.nodes || []).length; // 空章自動展開快速編寫
     render(); startDraft();
   }
@@ -919,7 +925,7 @@
     });
     root.querySelectorAll("[data-ch-edit]").forEach((b) => b.addEventListener("click", () => {
       const c = chapters.find((x) => x.id === b.dataset.chEdit);
-      openEditor(JSON.parse(JSON.stringify({ id: c.id, order: c.order, title: c.title, zoneKey: c.zoneKey, enabled: c.enabled !== false, backgroundUrl: c.backgroundUrl || null, nodes: c.nodes || [], scriptDraft: c.scriptDraft || "" })));
+      openEditor(JSON.parse(JSON.stringify({ id: c.id, order: c.order, title: c.title, zoneKey: c.zoneKey, completionCompanionKey: c.completionCompanionKey || null, enabled: c.enabled !== false, backgroundUrl: c.backgroundUrl || null, nodes: c.nodes || [], scriptDraft: c.scriptDraft || "" })));
     }));
     root.querySelectorAll("[data-ch-del]").forEach((b) => b.addEventListener("click", () => deleteChapter(b.dataset.chDel, b.dataset.chTitle)));
     root.querySelectorAll("[data-ch-dup]").forEach((b) => b.addEventListener("click", () => duplicateChapter(b.dataset.chDup).catch((e) => alert("複製失敗：" + e.message))));

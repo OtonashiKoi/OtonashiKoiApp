@@ -1,0 +1,109 @@
+/* RO, mahjong, shogi and OneComme share a single envelope around sender and message. */
+#chat-wrap > .msg[data-chat-frame="christmas-letter"],
+#container .comment[data-chat-frame="christmas-letter"] > .comment-block {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  align-self: flex-start;
+  box-sizing: border-box;
+  width: fit-content;
+  min-width: min(13em, calc(100% - 14px));
+  max-width: min(40rem, calc(100% - 14px));
+  margin: 4px 7px 7px;
+  padding: 0;
+  border: 4px solid transparent;
+  border-radius: 11px 14px 12px 5px;
+  /* The mahjong skin normally forces a transparent message surface. */
+  background: linear-gradient(117deg, #fffaf0, #fff0d0) padding-box,
+    repeating-linear-gradient(132deg, #ac303b 0 7px, #fff3d8 7px 15px) border-box !important;
+  box-shadow: 0 0 0 1px #a7854f, 0 2px 6px #372b2040;
+  filter: none;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+#container .comment[data-chat-frame="christmas-letter"] > .comment-block { min-width: 0; }
+
+:is(#chat-wrap, #container) [data-chat-frame="christmas-letter"] :is(.msg-header, .name) {
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 7px;
+  width: 100%;
+  max-width: 100%;
+  min-height: 32px;
+  margin: 0;
+  padding: 8px 10px 7px 31px;
+  border: 0;
+  border-bottom: 1px solid #c7a676;
+  border-radius: 7px 9px 0 0;
+  background: linear-gradient(115deg, #193d32, #315744);
+  box-shadow: none;
+  clip-path: none;
+  overflow: visible;
+  color: #fff4d9 !important;
+  text-shadow: none !important;
+  -webkit-text-stroke: 0;
+}
+#chat-wrap [data-chat-frame="christmas-letter"] .author-name {
+  color: #fff4d9; text-shadow: none; overflow-wrap: anywhere;
+}
+.christmas-shogi-piece {
+  padding: 2px 4px; clip-path: polygon(50% 0, 88% 15%, 100% 100%, 0 100%, 12% 15%);
+  background: #f1d49c; color: #413222; font: 700 13px/1.4 serif;
+}
+#chat-wrap [data-chat-frame="christmas-letter"] .badge-lv {
+  background: #fff7dc; color: #274b37; border: 1px solid #dbbe88; box-shadow: none;
+}
+#chat-wrap [data-chat-frame="christmas-letter"] .badge-title {
+  max-width: 100%; margin: 0; padding: 2px 7px; border: 1px solid #d4b17b; border-radius: 10px;
+  background: #672e35; color: #fff0cf; box-shadow: none;
+  font: 600 11px/1.35 system-ui, sans-serif; white-space: normal; overflow-wrap: anywhere; text-shadow: none;
+}
+#chat-wrap [data-chat-frame="christmas-letter"] .badge-title::before { content: none; }
+#chat-wrap [data-chat-frame="christmas-letter"] .msg-header::after { content: none; }
+html:is([data-chat-theme="shogi"], [data-chat-theme="mahjong"]) #chat-wrap [data-chat-frame="christmas-letter"]:is(.is-member, .is-sub, [data-member-tier]) .msg-header::after {
+  content: "會員"; position: static; display: inline-block; width: auto; height: auto;
+  padding: 1px 5px; border: 1px solid #bea16e; border-radius: 4px;
+  background: #efdca7; color: #46381c; font: 600 10px/1.4 system-ui, sans-serif;
+  text-shadow: none; box-shadow: none; transform: none;
+}
+:is(#chat-wrap, #container) [data-chat-frame="christmas-letter"] :is(.msg-header, .name)::before,
+:is(#chat-wrap, #container) [data-chat-frame="christmas-letter"] :is(.msg-bubble, .comment-body)::after {
+  all: unset;
+  content: "";
+  display: block;
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  background: center / contain no-repeat;
+}
+:is(#chat-wrap, #container) [data-chat-frame="christmas-letter"] :is(.msg-header, .name)::before {
+  top: -13px; left: -10px; width: 42px; height: 42px;
+  transform: rotate(-14deg);
+  background-image: url("/uploads/items/christmas-2026/hat.webp");
+}
+:is(#chat-wrap, #container) [data-chat-frame="christmas-letter"] :is(.msg-bubble, .comment-body) {
+  position: relative; display: block; box-sizing: border-box;
+  width: 100%; max-width: 100%; min-width: 0; min-height: 0;
+  margin: 0; padding: 14px 24px 12px 13px; border: 0; border-radius: 0;
+  clip-path: none; overflow: visible; background: transparent; box-shadow: none;
+  color: #432625; backdrop-filter: none;
+}
+:is(#chat-wrap, #container) [data-chat-frame="christmas-letter"] :is(.msg-bubble, .comment-body)::before {
+  all: unset; content: ""; display: block; position: absolute; pointer-events: none;
+  top: -3px; left: 5px; right: 5px; height: 11px; border-radius: 50%;
+  background:
+    radial-gradient(ellipse at center, #ffe5a3 0 2px, transparent 3px) 0 1px / 32px 9px repeat-x,
+    radial-gradient(ellipse at center, #ff9891 0 2px, transparent 3px) 15px 1px / 32px 9px repeat-x,
+    repeating-linear-gradient(36deg, transparent 0 3px, #3e704f 3px 5px, transparent 5px 7px) top/100% 50% no-repeat,
+    repeating-linear-gradient(-36deg, transparent 0 3px, #244b36 3px 5px, transparent 5px 7px) bottom/100% 50% no-repeat;
+}
+:is(#chat-wrap, #container) [data-chat-frame="christmas-letter"] :is(.msg-bubble, .comment-body)::after {
+  right: -10px; bottom: -11px; width: 35px; height: 35px;
+  transform: rotate(8deg); background-image: url("/uploads/items/christmas-2026/gift.webp");
+}
+:is(#chat-wrap, #container) [data-chat-frame="christmas-letter"] :is(.msg-content, .comment-text, .paid-text) {
+  color: #432625; text-shadow: none; overflow-wrap: anywhere;
+}

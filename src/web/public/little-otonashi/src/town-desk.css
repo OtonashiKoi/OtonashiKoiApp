@@ -1,0 +1,48 @@
+.town-heading,.town-material{display:flex;align-items:center;gap:8px}
+.town-heading img,.town-material img{width:48px;height:48px;object-fit:contain;flex:none;filter:drop-shadow(0 2px 1px #15151366)}
+.town-heading strong{display:block;font-size:18px;line-height:1.3}
+.town-material{padding:4px 6px;background:#10262982;font-size:13px}
+.town-material img{width:27px;height:27px}
+.town-material b{margin-left:auto;color:#bdefcf;font-variant-numeric:tabular-nums}
+.town-material.missing b{color:#ffb29d}
+.town-facts{overflow:auto;scrollbar-width:thin;max-height:214px;font-size:13px;line-height:1.5}
+.town-facts p{margin:4px 0}
+.town-pet{align-self:center;object-fit:contain;width:126px;height:126px;image-rendering:pixelated}
+.town-dialogue{white-space:pre-line;line-height:1.6}
+.game-window [data-service=story] .service-shelf>.trial-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+[data-service=story] .trial-grid img,.town-scene{display:block;object-fit:cover;width:100%;height:100px;border-radius:3px}
+[data-service=story] .trial-grid img{width:95%;height:78px}
+.game-window:is([data-mode=pets],[data-mode=appraise]) .npc-banner button{margin-left:auto}
+[data-mode=appraise] .npc-banner .art-control>img{height:21px}
+@media(max-height:690px){
+  .town-material{padding:2px 3px}
+  .town-heading img{width:36px;height:36px}
+  .town-facts{max-height:163px}
+  .town-scene{height:74px}
+}
+.town-heading img[src$="#mana"],.town-material img[src$="#mana"]{filter:hue-rotate(212deg) saturate(1.5) drop-shadow(0 2px 1px #15151366)}
+.service-desk .brew-count{flex-wrap:wrap;gap:6px}
+.brew-count label{display:flex;align-items:center;gap:6px}
+.service-desk .brew-count input{width:65px;flex:0 0 65px;font-weight:700}
+.service-desk .brew-count input[aria-invalid=true]{border-color:#eb8976}
+.game-window .brew-count button{padding:4px 9px}
+.service-desk .brew-count span:last-child{font-size:13px}
+[data-service=alchemy] .trial-detail:has(.brew-count){gap:4px}
+[data-service=alchemy] .town-material b{white-space:nowrap}
+[data-service=alchemy] .brew-preview{font-size:13px;color:#ffdf99}
+
+[data-service=enhance] .trial-detail{gap:5px}
+.smith-stats{display:grid;gap:3px;padding:6px 9px;border-left:3px solid #d8ac66;background:#102629b5;line-height:1.38;font-size:14px;font-variant-numeric:tabular-nums}
+.smith-stats .smith-current{color:#e9f3fa}
+.smith-stats .smith-preview{color:#ffdf99}
+.smith-stats .smith-result{color:#aef2c3;font-size:15px}
+.smith-stats .smith-result.failed{color:#ffb29d}
+
+.career-path {display:grid;justify-items:center;align-content:center;gap:12px;padding:18px 10px;background:radial-gradient(ellipse at 50% 0,#436666,#152938);border:2px ridge #be995f;color:#ffebbf}
+.career-steps {display:flex;align-items:center;justify-content:center;gap:14px}
+.career-steps>div {display:grid;justify-items:center;gap:5px;min-width:102px;background:#132636bd;border:1px solid #526778;padding:12px 6px}
+.career-steps>.current {background:#33504b;border-color:#ecc074;box-shadow:inset 0 0 14px #e3b45e29}
+.career-steps img {width:54px;height:54px;object-fit:contain;filter:drop-shadow(0 3px 2px #090e20aa)}
+.career-path progress {width:min(80%,250px);accent-color:#57cfef;height:9px}
+.career-path small {color:#d0edf1}
+.job-binding {display:block;text-align:center;padding-block:5px}

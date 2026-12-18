@@ -48,7 +48,7 @@ reroll_attributes:"🔮 屬性重製"
   }
   const TAB_COLS={
     consumable:['seq','img','name','desc','effect','effectValue','actions'],
-    collectible:['seq','img','name','desc','actions'],
+    collectible:['seq','img','name','desc','article','actions'],
     equipment:['seq','img','name','desc','slot','weaponType','tier','str','agi','vit','int','dex','luk','actions'],
     offhand:['seq','img','name','desc','slot','weaponType','tier','str','agi','vit','int','dex','luk','actions'],
     special:['seq','img','name','desc','slot','str','agi','vit','int','dex','luk','actions'],
@@ -71,6 +71,7 @@ reroll_attributes:"🔮 屬性重製"
     dex:"DEX",
     luk:"LUK",
     weaponType:"武器類型",
+    article:"卡背文章",
     actions:"操作"
   };
   const COL_WIDTHS={
@@ -89,12 +90,13 @@ reroll_attributes:"🔮 屬性重製"
     dex:"52px",
     luk:"52px",
     weaponType:"90px",
+    article:"100px",
     actions:"110px"
   };
   function matchesTab(item,tab){
     const isMonsterCard=item.itemType==='equipment'&&item.equipSlot==='special'&&(item.monsterCardOf||item.monsterCardSkill);
     if(tab==='consumable')return item.itemType==='consumable';
-    if(tab==='collectible')return item.itemType==='collectible';
+    if(tab==='collectible')return ['collectible','collection'].includes(item.itemType);
     if(tab==='equipment'){
       if(!(item.itemType==='equipment'&&STANDARD_SLOTS.has(item.equipSlot)&&!(item.equipSlot==='shield'&&OFFHAND_WEAPON_TYPES.has(item.weaponType))))return false;
       if(equipSubFilter!=='all'){
@@ -123,6 +125,62 @@ reroll_attributes:"🔮 屬性重製"
   function defaultSlot(tab){return tab==='card'?'special':(tab==='special'?'title_eq':(tab==='job_badge'?'job_eq':(tab==='offhand'?'shield':'head_top')));}
   function authHeader(){return{Authorization:`Bearer ${window.getAdminToken?window.getAdminToken():''}`};}
   function jsonHeaders(){return{'Content-Type':'application/json',...authHeader()};}
+  const articleDrafts = new Map();
+  function openArticleEditor(id, opener) {
+    const item = items.find(row => row.id === id);
+    const dialog = document.getElementById('collection-article-editor');
+    if (!item || !dialog) return;
+    const input = document.getElementById('collection-article-input');
+    const preview = document.getElementById('collection-article-preview');
+    const toggle = document.getElementById('collection-article-toggle');
+    const save = document.getElementById('collection-article-save');
+    const close = document.getElementById('collection-article-close');
+    const status = document.getElementById('collection-article-status');
+    const draft = articleDrafts.get(id);
+    let previous = draft?.previous ?? item.collectionArticle ?? '';
+    let saving = false;
+    input.value = draft?.text ?? previous;
+    document.getElementById('collection-article-title').textContent = item.name + '・卡背文章';
+    function render(showPreview) {
+      input.hidden = showPreview;
+      preview.hidden = !showPreview;
+      preview.textContent = input.value.trim() || '留白的收藏品只顯示正面。';
+      toggle.textContent = showPreview ? '繼續編輯' : '預覽卡背';
+      document.getElementById('collection-article-count').textContent = input.value.length.toLocaleString() + ' / 20,000';
+      save.disabled = saving || input.value.trim() === previous;
+    }
+    input.oninput = () => { status.textContent = ''; render(false); };
+    toggle.onclick = () => { render(preview.hidden); if (!input.hidden) input.focus(); };
+    close.onclick = () => dialog.close();
+    dialog.oncancel = e => { if (saving) e.preventDefault(); };
+    dialog.onclose = () => {
+      if (input.value.trim() !== previous) articleDrafts.set(id, {previous, text:input.value});
+      else articleDrafts.delete(id);
+      opener.focus();
+    };
+    save.onclick = async () => {
+      saving = true;
+      input.readOnly = close.disabled = true;
+      render(!preview.hidden);
+      try {
+        const res = await fetch('/admin/items/' + encodeURIComponent(id) + '/collection-article', {
+          method:'PUT', headers:jsonHeaders(), body:JSON.stringify({previous, article:input.value})
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.message || '文章儲存失敗');
+        previous = json.data.article;
+        item.collectionArticle = input.value = previous;
+        articleDrafts.delete(id);
+        opener.textContent = previous ? '編輯文章' : '撰寫文章';
+        status.textContent = previous ? '已儲存卡背文章。' : '已儲存，這張收藏品只顯示正面。';
+      } catch (error) { status.textContent = error.message; }
+      finally { saving = input.readOnly = close.disabled = false; render(!preview.hidden); }
+    };
+    status.textContent = draft ? '已帶回這個頁面中的草稿。' : '';
+    render(false);
+    dialog.showModal();
+    input.focus();
+  }
   async function loadItems(){const res=await fetch('/admin/items',{headers:authHeader()});const json=await res.json();if(json.status==='ok'){items=json.data||[];renderAll();}else{window.logActivity&&window.logActivity('❌ 無法載入道具庫：'+(json.message||'')); }}
   function renderSubFilter(){const el=document.getElementById('items-equip-sub-filter');if(!el)return;if(activeTab!=='equipment'){el.style.display='none';return;}el.style.display='flex';const GRP=[['all','全部'],['weapon','武器'],['head','頭部'],['defense','防具'],['accessory','飾品']];const TIER=[['all','全'],['D','D'],['C','C'],['B','B'],['A','A'],['S','S']];const mkChip=(v,l,cur,attr)=>'<span class="tier-chip'+(cur===v?' active':'')+'" '+attr+'="'+v+'">'+l+'</span>';el.innerHTML='<span style="font-size:11px;color:var(--muted);margin-right:4px;">槽：</span>'+GRP.map(([v,l])=>mkChip(v,l,equipSubFilter,'data-sg')).join('')+'<span style="font-size:11px;color:var(--muted);margin:0 4px 0 12px;">階：</span>'+TIER.map(([v,l])=>mkChip(v,l,tierFilter,'data-tf')).join('');el.querySelectorAll('[data-sg]').forEach(c=>c.addEventListener('click',()=>{equipSubFilter=c.dataset.sg;renderAll();}));el.querySelectorAll('[data-tf]').forEach(c=>c.addEventListener('click',()=>{tierFilter=c.dataset.tf;renderAll();}));}
   function renderAll(){renderSubFilter();renderHead();renderBody();}
@@ -131,8 +189,8 @@ reroll_attributes:"🔮 屬性重製"
   function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
   function slotOptsHtml(sel){const mk=v=>`<option value="${v}"${v===sel?' selected':''}>${SLOT_LABELS[v]}</option>`;const empty=`<option value=""${!sel?' selected':''}>—</option>`;const std=['head_top','head_mid','head_low','armor','weapon','shield','garment','shoes','accessory_l','accessory_r'].map(mk).join('');const sp=['title_eq','job_eq','special','special_1','special_2','special_3'].map(mk).join('');return`${empty}<optgroup label="一般裝備槽">${std}</optgroup><optgroup label="特殊槽位">${sp}</optgroup>`;}
   function effectOptsHtml(sel){return Object.entries(EFFECT_LABELS).map(([v,l])=>`<option value="${v}"${v===sel?' selected':''}>${l}</option>`).join('');}
-  function buildRow(item,isNew=false,seq=0){const cols=TAB_COLS[activeTab],id=item.id||'__new__',s=item.equipStats||{},eff=item.effect||{type:'none',value:0};const effectDraft={useEffects:Array.isArray(item.useEffects)?item.useEffects:[],passiveEffects:Array.isArray(item.passiveEffects)?item.passiveEffects:[],procEffects:Array.isArray(item.procEffects)?item.procEffects:[],combatEffects:Array.isArray(item.combatEffects)?item.combatEffects:[]};const effectSummary=window.adminEffects?window.adminEffects.summarizeItemDraft(effectDraft):'未設定';const cells={seq:`<td style="text-align:center;color:var(--muted);font-size:0.8em;user-select:none;">${isNew?'':seq}</td>`,img:`<td class="img-cell" data-img-id="${id}" title="點此上傳圖片">${item.imageUrl?`<img src="${esc(item.imageUrl)}" style="height:40px;width:40px;object-fit:cover;border-radius:6px;" />`:`<span style="font-size:1.5em;color:var(--muted)">📷</span>`}</td>`,name:`<td><input class="sheet-input" data-field="name" value="${esc(item.name||'')}" placeholder="道具名稱" style="width:100%;" /></td>`,desc:`<td><input class="sheet-input" data-field="desc" value="${esc(item.description||'')}" placeholder="說明文字" style="width:100%;" /></td>`,effect:`<td><select class="sheet-input" data-field="effect" style="width:100%;">${effectOptsHtml(eff.type)}</select></td>`,effectValue:`<td><input class="sheet-input" data-field="effectValue" type="number" value="${eff.value||0}" style="width:100%;text-align:center;" /></td>`,slot:`<td><select class="sheet-input" data-field="slot" style="width:100%;">${slotOptsHtml(item.equipSlot)}</select></td>`,weaponType:`<td>${wepTypeHtml(item)}</td>`,tier:`<td><select class="sheet-input" data-field="tier" style="width:100%;"><option value="">—</option>${['D','C','B','A','S'].map(t=>`<option value="${t}"${item.tier===t?' selected':''}>${t} 級</option>`).join('')}</select></td>`,str:`<td><input class="sheet-input" data-field="str" type="number" value="${s.str||0}" style="width:100%;text-align:center;" /></td>`,agi:`<td><input class="sheet-input" data-field="agi" type="number" value="${s.agi||0}" style="width:100%;text-align:center;" /></td>`,vit:`<td><input class="sheet-input" data-field="vit" type="number" value="${s.vit||0}" style="width:100%;text-align:center;" /></td>`,int:`<td><input class="sheet-input" data-field="int" type="number" value="${s.int||0}" style="width:100%;text-align:center;" /></td>`,dex:`<td><input class="sheet-input" data-field="dex" type="number" value="${s.dex||0}" style="width:100%;text-align:center;" /></td>`,luk:`<td><input class="sheet-input" data-field="luk" type="number" value="${s.luk||0}" style="width:100%;text-align:center;" /></td>`,actions:`<td style="white-space:nowrap;"><input type="hidden" data-field="effectDraft" value="${esc(window.adminEffects?window.adminEffects.encodeState(effectDraft):'')}" /><button class="button small item-effects-btn" type="button">效果</button><div class="hint item-effects-summary" style="margin:4px 0 6px;max-width:180px;white-space:normal;">${esc(effectSummary)}</div><button class="button small item-save-btn">儲存</button>${!isNew?`<button class="button small danger item-del-btn" data-name="${esc(item.name||'')}">刪除</button>`:''}</td>`};return`<tr data-item-id="${id}">${cols.map(c=>cells[c]||'<td></td>').join('')}</tr>`;}
-  function bindRowEvents(tbody){tbody.querySelectorAll('.img-cell').forEach(td=>{td.addEventListener('click',()=>{pendingImgRowId=td.dataset.imgId;document.getElementById('items-img-input').click();});});tbody.querySelectorAll('.item-save-btn').forEach(btn=>{btn.addEventListener('click',()=>saveRow(btn.closest('tr')));});tbody.querySelectorAll('.item-del-btn').forEach(btn=>{btn.addEventListener('click',()=>{const tr=btn.closest('tr');deleteItem(tr.dataset.itemId,btn.dataset.name);});});tbody.querySelectorAll('.item-effects-btn').forEach(btn=>{btn.addEventListener('click',async()=>{const tr=btn.closest('tr');if(!window.adminEffects)return;await window.adminEffects.ensureLookups();const hidden=tr.querySelector('[data-field="effectDraft"]');const draft=window.adminEffects.decodeState(hidden?.value,{useEffects:[],passiveEffects:[],procEffects:[],combatEffects:[]});window.adminEffects.openItemEditor(draft,async(nextDraft)=>{if(hidden)hidden.value=window.adminEffects.encodeState(nextDraft);const summary=tr.querySelector('.item-effects-summary');if(summary)summary.textContent=window.adminEffects.summarizeItemDraft(nextDraft);await saveRow(tr);});});});}
+  function buildRow(item,isNew=false,seq=0){const cols=TAB_COLS[activeTab],id=item.id||'__new__',s=item.equipStats||{},eff=item.effect||{type:'none',value:0};const effectDraft={useEffects:Array.isArray(item.useEffects)?item.useEffects:[],passiveEffects:Array.isArray(item.passiveEffects)?item.passiveEffects:[],procEffects:Array.isArray(item.procEffects)?item.procEffects:[],combatEffects:Array.isArray(item.combatEffects)?item.combatEffects:[]};const effectSummary=window.adminEffects?window.adminEffects.summarizeItemDraft(effectDraft):'未設定';const cells={article:isNew?'<td>儲存後可撰寫</td>':`<td><button type="button" class="button small item-article-btn">${item.collectionArticle?.trim()?'編輯文章':'撰寫文章'}</button></td>`,seq:`<td style="text-align:center;color:var(--muted);font-size:0.8em;user-select:none;">${isNew?'':seq}</td>`,img:`<td class="img-cell" data-img-id="${id}" title="點此上傳圖片">${item.imageUrl?`<img src="${esc(item.imageUrl)}" style="height:40px;width:40px;object-fit:cover;border-radius:6px;" />`:`<span style="font-size:1.5em;color:var(--muted)">📷</span>`}</td>`,name:`<td><input class="sheet-input" data-field="name" value="${esc(item.name||'')}" placeholder="道具名稱" style="width:100%;" /></td>`,desc:`<td><input class="sheet-input" data-field="desc" value="${esc(item.description||'')}" placeholder="說明文字" style="width:100%;" /></td>`,effect:`<td><select class="sheet-input" data-field="effect" style="width:100%;">${effectOptsHtml(eff.type)}</select></td>`,effectValue:`<td><input class="sheet-input" data-field="effectValue" type="number" value="${eff.value||0}" style="width:100%;text-align:center;" /></td>`,slot:`<td><select class="sheet-input" data-field="slot" style="width:100%;">${slotOptsHtml(item.equipSlot)}</select></td>`,weaponType:`<td>${wepTypeHtml(item)}</td>`,tier:`<td><select class="sheet-input" data-field="tier" style="width:100%;"><option value="">—</option>${['D','C','B','A','S'].map(t=>`<option value="${t}"${item.tier===t?' selected':''}>${t} 級</option>`).join('')}</select></td>`,str:`<td><input class="sheet-input" data-field="str" type="number" value="${s.str||0}" style="width:100%;text-align:center;" /></td>`,agi:`<td><input class="sheet-input" data-field="agi" type="number" value="${s.agi||0}" style="width:100%;text-align:center;" /></td>`,vit:`<td><input class="sheet-input" data-field="vit" type="number" value="${s.vit||0}" style="width:100%;text-align:center;" /></td>`,int:`<td><input class="sheet-input" data-field="int" type="number" value="${s.int||0}" style="width:100%;text-align:center;" /></td>`,dex:`<td><input class="sheet-input" data-field="dex" type="number" value="${s.dex||0}" style="width:100%;text-align:center;" /></td>`,luk:`<td><input class="sheet-input" data-field="luk" type="number" value="${s.luk||0}" style="width:100%;text-align:center;" /></td>`,actions:`<td style="white-space:nowrap;"><input type="hidden" data-field="effectDraft" value="${esc(window.adminEffects?window.adminEffects.encodeState(effectDraft):'')}" /><button class="button small item-effects-btn" type="button">效果</button><div class="hint item-effects-summary" style="margin:4px 0 6px;max-width:180px;white-space:normal;">${esc(effectSummary)}</div><button class="button small item-save-btn">儲存</button>${!isNew?`<button class="button small danger item-del-btn" data-name="${esc(item.name||'')}">刪除</button>`:''}</td>`};return`<tr data-item-id="${id}">${cols.map(c=>cells[c]||'<td></td>').join('')}</tr>`;}
+  function bindRowEvents(tbody){tbody.querySelectorAll('.item-article-btn').forEach(btn=>{btn.onclick=()=>openArticleEditor(btn.closest('tr').dataset.itemId, btn);});tbody.querySelectorAll('.img-cell').forEach(td=>{td.addEventListener('click',()=>{pendingImgRowId=td.dataset.imgId;document.getElementById('items-img-input').click();});});tbody.querySelectorAll('.item-save-btn').forEach(btn=>{btn.addEventListener('click',()=>saveRow(btn.closest('tr')));});tbody.querySelectorAll('.item-del-btn').forEach(btn=>{btn.addEventListener('click',()=>{const tr=btn.closest('tr');deleteItem(tr.dataset.itemId,btn.dataset.name);});});tbody.querySelectorAll('.item-effects-btn').forEach(btn=>{btn.addEventListener('click',async()=>{const tr=btn.closest('tr');if(!window.adminEffects)return;await window.adminEffects.ensureLookups();const hidden=tr.querySelector('[data-field="effectDraft"]');const draft=window.adminEffects.decodeState(hidden?.value,{useEffects:[],passiveEffects:[],procEffects:[],combatEffects:[]});window.adminEffects.openItemEditor(draft,async(nextDraft)=>{if(hidden)hidden.value=window.adminEffects.encodeState(nextDraft);const summary=tr.querySelector('.item-effects-summary');if(summary)summary.textContent=window.adminEffects.summarizeItemDraft(nextDraft);await saveRow(tr);});});});}
   function getRowPayload(tr){const get=f=>tr.querySelector(`[data-field="${f}"]`)?.value??'';const isEq=activeTab==='equipment'||activeTab==='special'||activeTab==='offhand'||activeTab==='card';const isJobBadge=activeTab==='job_badge';const isCard=activeTab==='card';const draft=window.adminEffects?window.adminEffects.decodeState(get('effectDraft'),{useEffects:[],passiveEffects:[],procEffects:[],combatEffects:[]}):{useEffects:[],passiveEffects:[],procEffects:[],combatEffects:[]};const p={name:get('name'),description:get('desc'),itemType:isEq?'equipment':(isJobBadge?'job_badge':defaultItemType(activeTab)),useEffects:draft.useEffects||[],passiveEffects:draft.passiveEffects||[],procEffects:draft.procEffects||[],combatEffects:draft.combatEffects||[]};if(activeTab==='consumable')p.effect={type:get('effect')||'none',value:Number(get('effectValue'))||0};if(isEq||isJobBadge){p.effect={type:get('effect')||'none',value:Number(get('effectValue'))||0};p.equipSlot=isCard?'special':(get('slot')||defaultSlot(activeTab));p.equipStats={str:Number(get('str'))||0,agi:Number(get('agi'))||0,vit:Number(get('vit'))||0,int:Number(get('int'))||0,dex:Number(get('dex'))||0,luk:Number(get('luk'))||0};p.weaponType=(p.equipSlot==='weapon'||p.equipSlot==='shield')?(get('weaponType')||null):null;p.tier=get('tier')||null;}if(isCard){p.tier=get('tier')||null;}return p;}
   async function saveRow(tr){const id=tr.dataset.itemId,payload=getRowPayload(tr);if(!payload.name.trim()){alert('請輸入道具名稱');return;}const isNew=id==='__new__';const res=await fetch(isNew?'/admin/items':`/admin/items/${id}`,{method:isNew?'POST':'PUT',headers:jsonHeaders(),body:JSON.stringify(payload)});const json=await res.json();if(json.status==='ok'){window.logActivity&&window.logActivity(`✅ 道具已${isNew?'新增':'更新'}：${payload.name}`);await loadItems();}else{window.logActivity&&window.logActivity('❌ 儲存失敗：'+(json.message||'')); }}
   async function deleteItem(id,name){if(!confirm(`確定要刪除道具「${name}」？`))return;const res=await fetch(`/admin/items/${id}`,{method:'DELETE',headers:authHeader()});const json=await res.json();if(json.status==='ok'){window.logActivity&&window.logActivity(`🗑️ 道具已刪除：${name}`);await loadItems();}else{window.logActivity&&window.logActivity('❌ 刪除失敗：'+(json.message||'')); }}

@@ -1,0 +1,48 @@
+.workshop-target,.merchant-cost{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px;padding:4px}
+.workshop-target{background:#ddca9f;border:1px solid #ac895b}
+.workshop-target img,.merchant-cost img{width:28px;height:28px;object-fit:contain}
+.workshop-target b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.workshop-target span,.merchant-cost b{margin-left:auto;white-space:nowrap}
+.merchant-cost{background:#132f36}
+.merchant-cost .short{color:#ffb6a0}
+.merchant-facts{font-size:13px;line-height:1.6;max-height:138px;overflow:auto;scrollbar-width:thin}
+.service-desk .merchant-action{margin-top:auto}
+.game-window .trial-detail .merchant-action.confirming{background:#8a4330;color:#ffebc2}
+.service-desk .merchant-preview{width:100%;height:144px;object-fit:contain;filter:drop-shadow(0 2px 4px #091819)}
+[data-service=collectibles] .trial-grid img{height:54px;width:100%}
+.game-window[data-mode=gear] .service-desk{grid-template-columns:43% minmax(0,1fr);gap:6px;margin-bottom:6px}
+.game-window[data-mode=gear] .service-desk .trial-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(62px,auto);gap:3px}
+.game-window[data-mode=gear] .service-desk .trial-grid img{width:24px;height:24px}
+.game-window[data-mode=gear] .service-desk .trial-detail{padding:7px;min-height:128px}
+.game-window[data-mode=gear] .service-desk .quest-actions button{font-size:12px;padding:4px}
+.game-window[data-mode=gear] .service-desk .quest-pages button{min-width:26px;padding:0 3px}
+.preset-gear{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+.preset-gear img{width:100%;height:26px;object-fit:contain;background:#102933}
+.vendor-panel{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+.vendor-panel .vendor-filters{gap:4px;margin:0;align-items:center}
+.vendor-panel .vendor-filters button,.vendor-tools button{min-height:28px;padding:3px 8px;font-size:13px}
+.vendor-panel input:is(.vendor-search,.vendor-qty){min-width:0;padding:4px 6px;border:1px solid #ac895b;background:#fff4d9;border-radius:3px;color:#372412;font:14px system-ui}
+.vendor-search{flex:1 1 116px}
+.vendor-tools,.vendor-editor,.vendor-checkout,.vendor-tools label{display:flex;align-items:center;gap:6px;font-size:13px}
+.vendor-tools,.vendor-editor,.vendor-checkout{flex-wrap:wrap}
+.vendor-tools label{margin-right:auto;cursor:pointer;color:#52381c}
+.vendor-protect{accent-color:#285a53;width:16px;height:16px;margin:0}
+.vendor-panel .vendor-grid{grid-template-columns:repeat(auto-fill,minmax(62px,1fr));align-content:start;max-height:none;height:clamp(122px,calc(100dvh - 467px),293px);padding:5px;background:#1c3338;border:1px solid #aa906b;border-radius:4px;scrollbar-width:thin}
+.vendor-grid .item-cell[aria-checked=true]{box-shadow:inset 0 0 12px #e9b73785}
+.vendor-grid .item-cell[aria-checked=true] .qty{background:#fed97d;color:#18292c;text-shadow:none;border-radius:2px}
+.vendor-grid .item-cell[aria-disabled=true] img{opacity:.5}
+.vendor-grid .item-cell[aria-disabled=true] .qty{color:#ffdda4}
+.vendor-grid .item-cell .qty:empty{display:none}
+.vendor-grid .item-cell:focus-visible{outline:2px solid #a4f4f3;outline-offset:-2px}
+.vendor-empty{grid-area:3/1;place-self:center;color:#fce0af;pointer-events:none}
+.vendor-editor,.vendor-checkout{background:#264347;color:#ffedcc;padding:5px 8px;border-radius:4px}
+.vendor-editor b{flex:1;min-width:70px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vendor-qty{width:75px;text-align:right}
+.vendor-qty:disabled{opacity:.75}
+.vendor-panel .vendor-qty[aria-invalid=true]{background:#ffd4c8;outline:2px solid #e98e65}
+.vendor-checkout img{width:23px;height:23px;object-fit:contain;margin-left:auto}
+.vendor-checkout .vendor-total{color:#ffdc88;font-size:16px;font-variant-numeric:tabular-nums}
+.vendor-checkout .vendor-submit{min-width:105px;min-height:32px;font-weight:700}
+.vendor-checkout .vendor-submit:not(:disabled){background:#efc16d;color:#302421}
+@media(max-width:550px){.vendor-panel .vendor-grid{grid-template-columns:repeat(auto-fill,minmax(54px,1fr))}}
+.vendor-grid .item-cell.vendor-active .item-caption{background:#e7c789;color:#30221b}
