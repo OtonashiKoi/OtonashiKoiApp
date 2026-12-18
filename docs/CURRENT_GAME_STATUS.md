@@ -1,7 +1,7 @@
 <!-- GENERATED: CURRENT_GAME_STATUS -->
 # 遊戲現況快照 Current Game Status
 
-生成時間：2026-10-09T14:55:55.149Z
+生成時間：2026-12-11T03:03:49.332Z
 
 > 本檔由程式碼與目前 MongoDB 自動產生，請勿手動修改。執行 `npm run status:update` 更新。功能說明與檔案位置請看 `docs/README.md`、`PROJECT_FEATURES.md`、`docs/SYSTEMS.md`。
 
@@ -14,25 +14,25 @@
 | 爬塔 | 暫停 | src/bot/handlers/towerHandlers.js |
 | 一轉 | 11 個 | src/shared/jobAdvancement.js |
 | 二轉 | 13 條；鎖定 2 條 | src/shared/jobAdvancement.js |
-| 區域定義 | 20 個 | src/shared/zones.js |
+| 區域定義 | 23 個 | src/shared/zones.js |
 
 ## Summary
 
 | 項目 | 數量 |
 | --- | --- |
-| 玩家 | 443 |
-| 進度資料 | 447 |
-| 怪物 | 105 |
-| 怪物狀態文件 | 20 |
-| 道具 | 718 |
-| 任務 | 91 |
+| 玩家 | 522 |
+| 進度資料 | 522 |
+| 怪物 | 114 |
+| 怪物狀態文件 | 23 |
+| 道具 | 859 |
+| 任務 | 116 |
 | 職業徽章 | 24 |
 | 職業任務 | 25 |
-| 世界王設定 | 7 |
-| 世界王狀態 | 5 |
-| 故事章節 | 3 |
-| 故事 NPC | 22 |
-| 商店商品 | 30 |
+| 世界王設定 | 9 |
+| 世界王狀態 | 6 |
+| 故事章節 | 4 |
+| 故事 NPC | 24 |
+| 商店商品 | 35 |
 
 ## Zones
 
@@ -50,6 +50,7 @@
 | dragon_king_lair | 龍王巢穴 | 40 | 無上限 | 1 | 1 | 1 |
 | hellfire | 地獄火焰 | 40 | 無上限 | 11 | 11 | 1 |
 | hellfire_depths | 焰獄深處 | 40 | 無上限 | 1 | 1 | 1 |
+| snow_mountain | 月照雪山 | 50 | 無上限 | 7 | 7 | 1 |
 | elite | 精英區 | 30 | 無上限 | 1 | 1 | 1 |
 | nightmare | 噩夢區 | 30 | 無上限 | 0 | 0 | 0 |
 | abyss | 深淵區 | 45 | 無上限 | 0 | 0 | 0 |
@@ -57,7 +58,9 @@
 | event_1 | 限定活動關卡 | 1 | 無上限 | 7 | 0 | 0 |
 | event_boss | 限定活動 世界王 | 40 | 無上限 | 1 | 1 | 1 |
 | event_boss_hutao_preview | 北風雀神・胡桃 | 40 | 無上限 | 1 | 1 | 1 |
-| event_boss_rabbit_preview | VTUBER的世界・饅頭兔私測 | 40 | 無上限 | 1 | 1 | 1 |
+| event_boss_rabbit_preview | 爆走饅頭兔 | 40 | 無上限 | 1 | 1 | 1 |
+| event_boss_christmas_ribbon | 初階・偷禮千金 | 30 | 無上限 | 1 | 1 | 1 |
+| event_boss_christmas_midnight | 高階・午夜鈴姬 | 40 | 無上限 | 1 | 1 | 1 |
 | 未分區 | 未定義 |  |  | 11 | 0 | 11 |
 
 ## World Bosses
@@ -69,8 +72,10 @@
 | hellfang_king | 啟用 | hellfire | hellfire_depths | 30 | 60 |
 | island_turtle | 停用 | event_1 | event_boss | 120 | 60 |
 | northwind_hutao | 啟用 | event_boss_hutao_preview | event_boss_hutao_preview | 120 | 30 |
-| steel_crown | 停用 | metal_mine | metal_throne | 30 | 60 |
-| mantou_rabbit | 停用 | event_boss_rabbit_preview | event_boss_rabbit_preview | 120 | 120 |
+| steel_crown | 啟用 | metal_mine | metal_throne | 30 | 60 |
+| mantou_rabbit | 啟用 | event_boss_rabbit_preview | event_boss_rabbit_preview | 120 | 30 |
+| christmas_ribbon | 啟用 | event_boss_christmas_ribbon | event_boss_christmas_ribbon | 60 | 15 |
+| christmas_midnight | 啟用 | event_boss_christmas_midnight | event_boss_christmas_midnight | 60 | 30 |
 
 ## Monsters
 
@@ -88,12 +93,12 @@
 | 未分區 |  | 遠山（試煉） | 38 | 5454 | 0 | 0 | 0 | 是 | 0 |
 | 未分區 |  | 鐵砧（試煉） | 38 | 10285 | 0 | 0 | 0 | 是 | 0 |
 | ancient_city | 2 | 古城弓手 | 22 | 14440 | 1655 | 408 | 0 | 否 | 16 |
-| ancient_city | 3 | 石像鬼 | 27 | 16380 | 2411 | 568 | 0 | 否 | 15 |
+| ancient_city | 3 | 石像鬼 | 27 | 16380 | 2411 | 568 | 0 | 否 | 16 |
 | ancient_city | 4 | 古城法師 | 23 | 14380 | 2270 | 411 | 0 | 否 | 17 |
 | ancient_city | 5 | 廢墟蠍兵 | 20 | 14980 | 2793 | 426 | 0 | 否 | 14 |
 | ancient_city | 7 | 詛咒祭司 | 29 | 7210 | 1329 | 259 | 0 | 否 | 13 |
 | ancient_city | 9 | 古城刺客 | 26 | 12530 | 2483 | 382 | 0 | 否 | 17 |
-| ancient_city | 10 | 毒霧蜘蛛 | 21 | 12280 | 2685 | 362 | 0 | 否 | 11 |
+| ancient_city | 10 | 毒霧蜘蛛 | 21 | 12280 | 2685 | 362 | 0 | 否 | 12 |
 | ancient_city | 13 | 城堡魔像(B) | 30 | 80700 | 16501 | 7200 | 0 | 是 | 31 |
 | ancient_city_deep | 1 | 城牆衛兵 | 42 | 33550 | 12025 | 1458 | 0 | 否 | 14 |
 | ancient_city_deep | 6 | 冰封騎士 | 49 | 26520 | 10760 | 1413 | 0 | 否 | 17 |
@@ -108,11 +113,11 @@
 | ancient_city_deep | 23 | 鏽蝕巨斧兵 | 47 | 21530 | 8264 | 1082 | 0 | 否 | 13 |
 | ancient_city_deep | 24 | 古城咒術師 | 40 | 30440 | 11761 | 1182 | 0 | 否 | 11 |
 | beginner | 1 | 小史(小) | 1 | 240 | 51 | 46 | 0 | 否 | 15 |
-| beginner | 2 | 野兔 | 1 | 320 | 76 | 59 | 0 | 否 | 11 |
-| beginner | 3 | 蘑菇怪 | 2 | 400 | 100 | 97 | 0 | 否 | 11 |
+| beginner | 2 | 野兔 | 1 | 320 | 76 | 59 | 0 | 否 | 12 |
+| beginner | 3 | 蘑菇怪 | 2 | 400 | 100 | 97 | 0 | 否 | 12 |
 | beginner | 4 | 小史(中) | 3 | 480 | 125 | 124 | 0 | 否 | 13 |
-| beginner | 5 | 大野兔(B) | 3 | 520 | 252 | 360 | 0 | 是 | 2 |
-| dragon_king_lair | 1 | 古龍王(B) | 60 | 2655000 | 30000 | 60000 | 10000 | 是 | 99 |
+| beginner | 5 | 大野兔(B) | 3 | 676 | 252 | 360 | 0 | 是 | 2 |
+| dragon_king_lair | 1 | 古龍王(B) | 60 | 2655000 | 30000 | 60000 | 10000 | 是 | 100 |
 | dragon_realm | 1 | 飛龍幼崽 | 40 | 22860 | 9899 | 1122 | 0 | 否 | 18 |
 | dragon_realm | 2 | 龍蜥武士 | 41 | 30130 | 12535 | 1397 | 0 | 否 | 17 |
 | dragon_realm | 3 | 火翼龍人 | 42 | 21930 | 8954 | 1081 | 0 | 否 | 19 |
@@ -123,7 +128,7 @@
 | dragon_realm | 8 | 暗影龍將 | 48 | 15660 | 7186 | 879 | 0 | 否 | 17 |
 | dragon_realm | 9 | 龍翼魔法師 | 49 | 14560 | 7378 | 831 | 0 | 否 | 13 |
 | dragon_realm | 10 | 龍王(B) | 50 | 251750 | 123636 | 15000 | 0 | 是 | 44 |
-| elite | 1 | 大史王 | 60 | 1770000 | 19500 | 40500 | 5000 | 是 | 72 |
+| elite | 1 | 大史王 | 60 | 1770000 | 19500 | 40500 | 5000 | 是 | 73 |
 | event_1 | 1 | 貝貝寄居蟹 | 41 | 23000 | 12520 | 351 | 0 | 否 | 9 |
 | event_1 | 2 | 溜溜沙蟹 | 41 | 19900 | 12520 | 351 | 0 | 否 | 8 |
 | event_1 | 3 | 蝦蝦劍士 | 43 | 24000 | 14460 | 405 | 0 | 否 | 9 |
@@ -131,37 +136,39 @@
 | event_1 | 5 | 椰椰大蟹 | 44 | 26000 | 15430 | 432 | 0 | 否 | 9 |
 | event_1 | 6 | 鼓鼓河豚 | 42 | 21500 | 13490 | 378 | 0 | 否 | 7 |
 | event_1 | 7 | 龜龜大將 | 45 | 27000 | 16400 | 459 | 0 | 否 | 9 |
-| event_boss | 1 | 島島龜王 | 65 | 4000000 | 900 | 2600 | 3000 | 是 | 29 |
-| event_boss_hutao_preview | 1 | 北風雀神・胡桃 | 65 | 4500000 | 3500 | 12000 | 50000 | 是 | 23 |
-| event_boss_rabbit_preview | 1 | 爆走饅頭兔 | 60 | 3900000 | 3500 | 12000 | 5000 | 是 | 20 |
+| event_boss | 1 | 島島龜王 | 65 | 4000000 | 900 | 2600 | 3000 | 是 | 31 |
+| event_boss_christmas_midnight | 1 | 午夜鈴姬・諾艾菈 | 60 | 4500000 | 2200 | 6500 | 1500 | 是 | 22 |
+| event_boss_christmas_ribbon | 1 | 偷禮千金・諾艾菈 | 30 | 1600000 | 2200 | 6500 | 0 | 是 | 2 |
+| event_boss_hutao_preview | 1 | 北風雀神・胡桃 | 65 | 4500000 | 3500 | 12000 | 50000 | 是 | 25 |
+| event_boss_rabbit_preview | 1 | 爆走饅頭兔 | 60 | 4500000 | 3500 | 12000 | 5000 | 是 | 22 |
 | hellfire | 1 | 焰爪幼狼 | 40 | 19910 | 7239 | 990 | 0 | 否 | 12 |
 | hellfire | 2 | 灰燼豺 | 42 | 18340 | 6866 | 913 | 0 | 否 | 13 |
 | hellfire | 3 | 熔岩犬 | 42 | 18200 | 6966 | 909 | 0 | 否 | 13 |
-| hellfire | 4 | 硫火蝙蝠 | 42 | 22180 | 8644 | 1062 | 0 | 否 | 13 |
-| hellfire | 5 | 焦炎蜥 | 44 | 18870 | 7338 | 976 | 0 | 否 | 12 |
+| hellfire | 4 | 硫火蝙蝠 | 42 | 22180 | 8644 | 1062 | 0 | 否 | 14 |
+| hellfire | 5 | 焦炎蜥 | 44 | 18870 | 7338 | 976 | 0 | 否 | 13 |
 | hellfire | 6 | 火髓魔蟲 | 45 | 18480 | 7700 | 988 | 0 | 否 | 11 |
 | hellfire | 7 | 餘燼骷髏 | 45 | 16530 | 7129 | 893 | 0 | 否 | 8 |
-| hellfire | 8 | 炙炎鴉 | 45 | 16490 | 7755 | 891 | 0 | 否 | 8 |
+| hellfire | 8 | 炙炎鴉 | 45 | 16490 | 7755 | 891 | 0 | 否 | 9 |
 | hellfire | 9 | 岩漿巨蟲 | 47 | 20750 | 9175 | 1096 | 0 | 否 | 9 |
 | hellfire | 10 | 烈焰狼 | 49 | 13450 | 7111 | 793 | 0 | 否 | 9 |
 | hellfire | 11 | 煉獄烈焰狼王(B) | 50 | 116180 | 56926 | 2400 | 0 | 是 | 19 |
-| hellfire_depths | 1 | 地獄狼牙王 | 65 | 4000000 | 30000 | 60000 | 15000 | 是 | 75 |
-| metal_mine | 1 | 鐵屑鼠 | 40 | 31020 | 10575 | 1169 | 0 | 否 | 6 |
+| hellfire_depths | 1 | 地獄狼牙王 | 65 | 4000000 | 30000 | 60000 | 15000 | 是 | 76 |
+| metal_mine | 1 | 鐵屑鼠 | 40 | 31020 | 10575 | 1169 | 0 | 否 | 7 |
 | metal_mine | 2 | 磁針浮游砲 | 42 | 26630 | 9079 | 1079 | 0 | 否 | 8 |
-| metal_mine | 3 | 鎧甲穿山獸 | 44 | 20730 | 7068 | 1101 | 0 | 否 | 6 |
+| metal_mine | 3 | 鎧甲穿山獸 | 44 | 20730 | 7068 | 1101 | 0 | 否 | 7 |
 | metal_mine | 4 | 鏽刃斥候 | 46 | 15260 | 5203 | 770 | 0 | 否 | 8 |
 | metal_mine | 5 | 齒輪維修工 | 48 | 25250 | 8608 | 1064 | 0 | 否 | 8 |
 | metal_mine | 6 | 磁甲重兵 | 49 | 19400 | 6614 | 999 | 0 | 否 | 6 |
 | metal_mine | 7 | 礦城監造者(B) | 50 | 120000 | 30000 | 1800 | 0 | 是 | 32 |
-| metal_throne | 1 | 鎧冕王・赫鋼 | 60 | 1500000 | 30000 | 50000 | 10000 | 是 | 32 |
-| mid | 1 | 甲蟹 | 16 | 6610 | 641 | 263 | 0 | 否 | 17 |
+| metal_throne | 1 | 鎧冕王・赫鋼 | 65 | 6000000 | 30000 | 50000 | 100000 | 是 | 64 |
+| mid | 1 | 甲蟹 | 16 | 6610 | 641 | 263 | 0 | 否 | 18 |
 | mid | 2 | 牙牙狼 | 15 | 4030 | 433 | 171 | 0 | 否 | 13 |
 | mid | 3 | 巨巨 | 19 | 5530 | 728 | 259 | 0 | 否 | 14 |
 | mid | 4 | 黑暗弓手 | 19 | 4450 | 474 | 199 | 0 | 否 | 13 |
 | mid | 5 | 米拉桑(B) | 20 | 31750 | 4448 | 3060 | 0 | 是 | 10 |
-| mid | 106 | 林地妖靈(樹樹) | 12 | 5000 | 538 | 176 | 0 | 否 | 12 |
+| mid | 106 | 林地妖靈(樹樹) | 12 | 5000 | 538 | 176 | 0 | 否 | 13 |
 | mid | 107 | 森林古樹 | 13 | 6740 | 684 | 235 | 0 | 否 | 13 |
-| mid | 108 | 暗夜獵豹 | 10 | 5210 | 579 | 179 | 0 | 否 | 12 |
+| mid | 108 | 暗夜獵豹 | 10 | 5210 | 579 | 179 | 0 | 否 | 13 |
 | mid | 109 | 森林巫師 | 15 | 5110 | 616 | 185 | 0 | 否 | 12 |
 | mid | 110 | 森林盜賊 | 13 | 6730 | 694 | 203 | 0 | 否 | 12 |
 | mid | 111 | 森林之獸 | 18 | 3920 | 768 | 177 | 0 | 否 | 11 |
@@ -177,53 +184,63 @@
 | normal | 2 | 哥布 | 6 | 463 | 84 | 63 | 0 | 否 | 13 |
 | normal | 3 | 小狼 | 6 | 395 | 74 | 59 | 0 | 否 | 12 |
 | normal | 4 | 石頭 | 7 | 750 | 136 | 111 | 0 | 否 | 11 |
-| normal | 5 | 大史(B) | 10 | 2100 | 628 | 648 | 0 | 是 | 3 |
+| normal | 5 | 大史(B) | 10 | 2730 | 628 | 648 | 0 | 是 | 3 |
 | normal | 6 | 小金(稀) | 8 | 796 | 650 | 648 | 0 | 是 | 12 |
 | normal | 100 | 青草地精 | 7 | 395 | 156 | 63 | 0 | 否 | 12 |
 | normal | 101 | 綠野狼 | 9 | 520 | 189 | 80 | 0 | 否 | 11 |
+| snow_mountain | 1 | 月角雪兔 | 55 | 60000 | 10500 | 1150 | 0 | 否 | 7 |
+| snow_mountain | 2 | 霜翼月梟 | 56 | 64000 | 11000 | 1200 | 0 | 否 | 7 |
+| snow_mountain | 3 | 冰牙山豬 | 57 | 79000 | 12500 | 1350 | 0 | 否 | 7 |
+| snow_mountain | 4 | 銀尾月狐 | 58 | 67000 | 12000 | 1280 | 0 | 否 | 7 |
+| snow_mountain | 5 | 踏霜雪豹 | 58 | 70000 | 12400 | 1320 | 0 | 否 | 7 |
+| snow_mountain | 6 | 月晶石像 | 59 | 90000 | 14000 | 1470 | 0 | 否 | 7 |
+| snow_mountain | 7 | 望月冠鹿(B) | 60 | 480000 | 56000 | 3600 | 0 | 是 | 7 |
 
 ## Items Summary
 
 | 分類 | 數量 |
 | --- | --- |
-| collectible | 8 |
-| consumable | 37 |
-| equipment | 646 |
+| collectible | 11 |
+| consumable | 50 |
+| equipment | 739 |
 | job_badge | 24 |
-| pet_egg | 3 |
+| material | 20 |
+| pet_egg | 15 |
 
 | 階級 | 數量 |
 | --- | --- |
-| A | 269 |
-| B | 80 |
-| C | 73 |
-| D | 62 |
-| S | 147 |
-| 無階級 | 87 |
+| A | 319 |
+| B | 89 |
+| C | 84 |
+| D | 71 |
+| S | 177 |
+| 無階級 | 119 |
 
 | 槽位 | 數量 |
 | --- | --- |
-| accessory_l | 56 |
-| accessory_r | 56 |
+| accessory_l | 57 |
+| accessory_r | 57 |
 | anchor | 9 |
-| armor | 34 |
-| garment | 34 |
-| head_low | 33 |
-| head_mid | 33 |
-| head_top | 33 |
+| armor | 37 |
+| garment | 35 |
+| head_low | 34 |
+| head_mid | 35 |
+| head_top | 37 |
 | job_eq | 24 |
-| shield | 32 |
-| shoes | 34 |
-| special | 102 |
-| title_eq | 22 |
-| weapon | 168 |
-| 無槽位 | 48 |
+| shield | 34 |
+| shoes | 37 |
+| special | 110 |
+| title_eq | 24 |
+| weapon | 233 |
+| 無槽位 | 96 |
 
 ## Items
 
 | ID | 名稱 | 類型 | 階級 | 槽位 | 武器類型 | 屬性 | 效果 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 385b6181-dd7d-4333-8d1d-0facb0d314b0 | 【圖片】初雪聽鈴-收藏用 | collectible |  |  |  |  | none |
 | 77ca1ef2-7c49-4fec-808d-2d17831d5d81 | 【圖片】夏日時光-收藏用 | collectible |  |  |  |  | none |
+| e028cbad-4316-4961-9eaa-faa7771b444f | 【圖片】楓紅漸漸-收藏用 | collectible |  |  |  |  | none |
 | 1aebca81-70f9-463d-85fa-215f2e62a1d3 | 【圖片】記憶錨點-收藏用 | collectible |  |  |  |  | none |
 | b7f5ef58-79d3-41ef-b9d2-c726da22417b | 【圖片】音無 哭哭 錢錢飛走了 | collectible |  |  |  |  | none |
 | 50110bc1-9403-4ac2-a69f-27d8162d1a9e | 【圖片】音無2025年11月11日 | collectible |  |  |  |  | none |
@@ -231,11 +248,14 @@
 | 9d3c7998-6b65-4d5a-81d5-4c34a8dc744e | 【圖片】音無2025年情人節會限圖 | collectible |  |  |  |  | none |
 | 9b8ef677-eda3-42bc-82d7-63c202b49cd2 | 【圖片】音無樂園限定CB圖 | collectible |  |  |  |  | none |
 | a0b83358-572b-45c0-997b-3fa93dff7a32 | 【圖片】龍族紀元-收藏用 | collectible |  |  |  |  | none |
+| christmas-midnight-postcard | 午夜的聖誕明信片 | collectible |  |  |  |  | none |
 | chest-a-weapon-select | A階武器抽選箱 | consumable |  |  |  |  | open_random_weapon |
 | 4a3b928f-c86a-4f3e-b1be-8ca2828072ae | 【鯉市長】的每月俸祿 | consumable |  |  |  |  | grant_diamond |
 | 9d3f8e8a-3de6-40c4-a2a5-06793e83c7d5 | 【鯉民】的每月俸祿 | consumable |  |  |  |  | grant_diamond |
 | 14ee61e8-e9f0-44e4-9a32-f8dd0060cbe2 | 【鯉長】的每月俸祿 | consumable |  |  |  |  | grant_diamond |
+| chest-christmas-ribbon | 偷禮貢獻寶箱 | consumable |  |  |  |  | open_world_boss_chest |
 | chest-northwind-hutao | 北風雀神寶箱 | consumable |  |  |  |  | open_world_boss_chest |
+| chest-christmas-midnight | 午夜貢獻寶箱 | consumable |  |  |  |  | open_world_boss_chest |
 | chest-dragon-king | 古龍王寶箱 | consumable |  |  |  |  | open_world_boss_chest |
 | 97fbd546-e207-4130-b130-2fadd799703a | 回復藥水（中） | consumable |  |  |  |  | tower_heal_flat |
 | 3eb1d302-3d04-40a5-8335-1f9ed844dc27 | 回復藥水（大） | consumable |  |  |  |  | tower_heal_pct |
@@ -247,19 +267,30 @@
 | chest-island-turtle | 島島寶箱 | consumable |  |  |  |  | open_world_boss_chest |
 | c4794326-ced1-4efe-983d-17c14ee2f2f8 | 復活藥水（大） | consumable |  |  |  |  | tower_revive_pct |
 | 12bfb110-6489-4784-8537-f3f496759f8f | 復活藥水（小） | consumable |  |  |  |  | tower_revive_pct |
+| summon-ticket-gold-starter-ten | 新手卡包十連券 | consumable |  |  |  |  | none |
+| summon-ticket-gold-starter-single | 新手卡包單抽券 | consumable |  |  |  |  | none |
 | element-stone-sun | 日屬性石 | consumable |  |  |  |  | none |
 | element-stone-moon | 月屬性石 | consumable |  |  |  |  | none |
 | element-stone-wood | 木屬性石 | consumable |  |  |  |  | none |
+| summon-ticket-diamond-companions-five | 樂園星願券・五抽 | consumable |  |  |  |  | none |
+| summon-ticket-diamond-companions-ten | 樂園星願券・十抽 | consumable |  |  |  |  | none |
 | element-stone-water | 水屬性石 | consumable |  |  |  |  | none |
 | element-stone-fire | 火屬性石 | consumable |  |  |  |  | none |
+| christmas-holy-night-cocoa | 聖夜熱可可 | consumable |  |  |  |  | christmas_cocoa |
+| christmas-sealed-gift | 聖誕禮物箱 | consumable |  |  |  |  | open_christmas_gift |
 | ticket-bag-expand | 背包擴充券（消耗品·本季+20格） | consumable |  |  |  |  | add_backpack_slots |
 | chest-anchor-pack | 記憶錨定卡包 | consumable |  |  |  |  | open_anchor_pack |
 | element-stone-metal | 金屬性石 | consumable |  |  |  |  | none |
+| summon-ticket-gold-companions-ten | 金幣夥伴十連券 | consumable |  |  |  |  | none |
+| summon-ticket-gold-companions-single | 金幣夥伴單抽券 | consumable |  |  |  |  | none |
+| summon-ticket-gold-pets-ten | 金幣寵物十連券 | consumable |  |  |  |  | none |
+| summon-ticket-gold-pets-single | 金幣寵物單抽券 | consumable |  |  |  |  | none |
 | 71aaa3a2-abb9-4b01-b024-16e553b08840 | 金幣袋子(中) | consumable |  |  |  |  | grant_gold |
 | 1854a2b1-a569-4604-802d-9171f480a9ae | 金幣袋子(大) | consumable |  |  |  |  | grant_gold |
 | 63ca559b-ca12-4835-a48d-2150e366f60e | 金幣袋子(小) | consumable |  |  |  |  | grant_gold |
 | chest-steel-crown | 鎧冕王寶箱 | consumable |  |  |  |  | open_world_boss_chest |
 | enchant_reroll_potion | 附魔重骰藥水 | consumable |  |  |  |  | reroll_enchant |
+| battle-banner | 陣旗 | consumable |  |  |  |  | none |
 | chest-mantou-rabbit | 鬱兔蒸籠寶箱 | consumable |  |  |  |  | open_world_boss_chest |
 | chest-party-tower-a-choice | A級武器自選箱 | consumable | A |  |  |  | open_weapon_choice |
 | a6ae293d-52fc-4af5-8770-891ddf842e35 | A階寶石 | consumable | A |  |  |  | none |
@@ -271,25 +302,28 @@
 | title-2026-pk-throne-first-seat | PK王座・第一席 | equipment |  | title_eq |  | STR+2 VIT+2 LUK+2 | none |
 | title-2026-pk-throne-third-string | PK王座・第三弦 | equipment |  | title_eq |  | VIT+1 DEX+2 LUK+2 | none |
 | title-2026-pk-throne-second-blade | PK王座・第二刃 | equipment |  | title_eq |  | STR+2 VIT+1 LUK+2 | none |
-| title-autumn-202610-companions | 共登秋塔 | equipment |  | title_eq |  |  | none |
 | title-2026-first-gen-climber | 初代攀登者 | equipment |  | title_eq |  | LUK+3 | none |
 | title-autumn-202610-traveler | 初楓旅人 | equipment |  | title_eq |  |  | none |
+| title-first-snow-stargazer | 初雪引星人 | equipment |  | title_eq |  |  | none |
 | title-party-tower-together-v1 | 同心登塔 | equipment |  | title_eq |  |  | none |
 | title-summer-four-kings | 夏季四天王 | equipment |  | title_eq |  |  | none |
 | 0aa0f96b-2ada-482f-87b7-55ffedc0bc36 | 大史王的黏液球 | equipment |  | title_eq |  |  | none |
+| title-autumn-202610-companions | 楓林常客 | equipment |  | title_eq |  |  | none |
 | title-autumn-202610-maple | 楓紅漸漸 | equipment |  | title_eq |  |  | none |
 | title-autumn-202610-veteran | 楓紅百戰 | equipment |  | title_eq |  |  | none |
 | 65833876-d13e-4ca8-ac26-4eeb170726fc | 樂園CCB2勇者 | equipment |  | title_eq |  | LUK+3 | none |
 | e290d286-bd45-4a32-b848-d52184fc88a0 | 樂園CCB勇者 | equipment |  | title_eq |  | LUK+3 | none |
 | dc067571-4f8f-49af-b0c1-50f32c6941ab | 樂園最終CB勇者 | equipment |  | title_eq |  | LUK+3 | none |
 | b4f8c3f3-39f2-4c5e-9c30-61812156a936 | 狼王的磨牙棒 | equipment |  | title_eq |  |  | none |
+| title-autumn-202610-summit | 秋境歷練 | equipment |  | title_eq |  |  | none |
 | title-autumn-202610-attendance | 秋日常在 | equipment |  | title_eq |  |  | none |
 | title-autumn-202610-forge | 紅葉煉成 | equipment |  | title_eq |  |  | none |
+| title-first-snow-holy-bells | 聖夜聽鈴人 | equipment |  | title_eq |  |  | none |
 | title-memory-collector | 記憶收藏家 | equipment |  | title_eq |  | INT+5 LUK+3 | none |
 | title-carddex-master | 記憶錨定・圖鑑大師 | equipment |  | title_eq |  | STR+3 AGI+3 VIT+3 INT+3 DEX+3 LUK+3 | none |
 | title-pet-master | 馴獸大師 | equipment |  | title_eq |  | DEX+5 LUK+5 | none |
-| title-autumn-202610-summit | 高塔摘楓 | equipment |  | title_eq |  |  | none |
 | f5d8903b-5d19-46d7-a1f5-3af1672ee833 | 龍王的零嘴們 | equipment |  | title_eq |  |  | none |
+| christmas-accessory_l | 冬青花戒 | equipment | A | accessory_l |  | AGI+2 INT+2 DEX+2 LUK+1 | none |
 | d03a42d6-a2cb-446b-be0c-135f28375136 | 吸血左之戒 | equipment | A | accessory_l |  | AGI+1 VIT+1 LUK+3 | none |
 | 08f14a4f-c534-4289-8632-0313570f8a9a | 守護左之戒 | equipment | A | accessory_l |  | STR+1 VIT+3 DEX+1 | none |
 | 4d45bc35-4ee0-497b-b030-21c83a4a3a3c | 戰意左之戒 | equipment | A | accessory_l |  | AGI+1 DEX+3 LUK+1 | none |
@@ -326,11 +360,14 @@
 | c46e57fe-2636-436c-9e5b-ffca8ee9f9b3 | 迅紋金戒指(右) | equipment | A | accessory_r |  | STR+2 DEX+5 | none |
 | 85946efa-f325-4fd4-b60f-1df267bc8967 | 重擊右之戒 | equipment | A | accessory_r |  | STR+3 VIT+1 LUK+1 | none |
 | 6041efc9-f493-4e7d-9d78-df8aaa3763a9 | 金戒指(右) | equipment | A | accessory_r |  | AGI+3 VIT+3 LUK+3 | none |
+| christmas-accessory_r | 銀鈴尾戒 | equipment | A | accessory_r |  | STR+2 AGI+2 DEX+1 LUK+2 | none |
 | e843b12f-e9fb-47c4-b5a8-c3e1fc1d84cc | 鏡映右之戒 | equipment | A | accessory_r |  | VIT+1 INT+3 DEX+1 | none |
 | 7be81010-a486-4c77-b912-7e811e94b9d7 | 鬥紋金戒指(右) | equipment | A | accessory_r |  | STR+5 LUK+2 | none |
 | rabbit-set-accessory_r | 鬱兔・饅月右戒 | equipment | A | accessory_r |  | STR+2 AGI+2 DEX+1 LUK+2 | none |
 | dragonscale-arm-accessory_r | 龍紋戒指(右) | equipment | A | accessory_r |  | STR+3 VIT+2 | none |
 | hutao-set-armor | 北風・雀神羽衣 | equipment | A | armor |  | STR+3 AGI+3 VIT+5 INT+2 DEX+2 | none |
+| snow-a-robe | 夜雪法袍 | equipment | A | armor |  | VIT+3 INT+12 | none |
+| snow-a-plate | 層冰重鎧 | equipment | A | armor |  | STR+4 VIT+9 DEX+2 | none |
 | 0d9d737a-15af-4a3f-a62b-2417c44b41b2 | 智紋鋼鐵袍 | equipment | A | armor |  | VIT+5 INT+9 DEX+1 | none |
 | hellfire-mag-armor | 焰紋法袍 | equipment | A | armor |  | INT+11 LUK+4 | none |
 | fire-a-arm-armor | 焰鱗甲 | equipment | A | armor |  | STR+4 VIT+9 DEX+2 | none |
@@ -338,6 +375,7 @@
 | metal-a-p-armor | 磁鋼重甲 | equipment | A | armor |  | STR+4 VIT+9 DEX+2 | none |
 | mithril-mag-armor | 秘銀法袍 | equipment | A | armor |  | VIT+3 INT+12 | none |
 | mithril-arm-armor | 秘銀鎧 | equipment | A | armor |  | STR+4 VIT+9 DEX+2 | none |
+| christmas-armor | 緋紅禮服 | equipment | A | armor |  | STR+3 AGI+3 VIT+5 INT+2 DEX+2 | none |
 | 0cfdadac-6b8c-4f92-9621-cbc5b6e7281d | 迅紋鋼鐵甲 | equipment | A | armor |  | AGI+1 VIT+9 DEX+5 | none |
 | steel-mag-armor | 鋼鐵法袍 | equipment | A | armor |  | VIT+5 INT+10 | none |
 | a192dd6c-8de2-4421-a8b3-04e0d60c5041 | 鋼鐵甲 | equipment | A | armor |  | STR+4 VIT+9 DEX+2 | none |
@@ -346,6 +384,7 @@
 | dragonscale-mag-armor | 龍紋法袍 | equipment | A | armor |  | AGI+3 INT+12 | none |
 | dragonscale-arm-armor | 龍鱗鎧 | equipment | A | armor |  | STR+4 VIT+9 DEX+2 | none |
 | beach-armor | 龜甲重鎧 | equipment | A | armor |  | STR+3 AGI+2 VIT+10 | none |
+| christmas-clock-cape | 午夜鐘紋披風 | equipment | A | garment |  | AGI+4 VIT+3 INT+2 DEX+2 LUK+1 | none |
 | hutao-set-garment | 四喜・巡風披帛 | equipment | A | garment |  | AGI+4 VIT+3 INT+2 DEX+2 LUK+1 | none |
 | 40116efc-f44e-48cd-ab0f-56f63ff838c9 | 智紋鋼鐵披風 | equipment | A | garment |  | VIT+7 INT+5 | none |
 | beach-garment | 海藻披風 | equipment | A | garment |  | AGI+2 VIT+8 DEX+2 | none |
@@ -373,11 +412,13 @@
 | 9c7b7e3f-bd2e-4056-9b38-4c3dd235670b | 迅紋鋼鐵面罩 | equipment | A | head_low |  | VIT+7 DEX+4 LUK+3 | none |
 | 5c72b89a-f20c-4df1-b1ce-f6fb7d011eaf | 鋼鐵口罩 | equipment | A | head_low |  | STR+2 VIT+9 | none |
 | steel-mag-head_low | 鋼鐵法護面 | equipment | A | head_low |  | VIT+4 INT+7 | none |
+| christmas-head_low | 雪絨領結 | equipment | A | head_low |  | AGI+3 VIT+2 DEX+3 LUK+3 | none |
 | 6ef4eed9-d62f-4f3b-af22-9ca7488504e0 | 鬥紋鋼鐵面甲 | equipment | A | head_low |  | STR+4 VIT+7 LUK+3 | none |
 | rabbit-set-head_low | 鬱兔・饅香面紗 | equipment | A | head_low |  | AGI+3 VIT+2 DEX+3 LUK+3 | none |
 | dragonscale-mag-head_low | 龍紋法護面 | equipment | A | head_low |  | AGI+4 INT+7 | none |
 | dragonscale-arm-head_low | 龍頷護面 | equipment | A | head_low |  | STR+2 VIT+9 | none |
 | hutao-set-head-mid | 南風・鳳目翠鏡 | equipment | A | head_mid |  | AGI+4 VIT+2 DEX+5 LUK+1 | none |
+| christmas-head_mid | 報時單片鏡 | equipment | A | head_mid |  | AGI+4 VIT+2 DEX+5 LUK+1 | none |
 | 195d08bf-fd36-431f-88b7-4a3dbdceac0a | 智紋鋼鐵鏡片 | equipment | A | head_mid |  | VIT+5 INT+5 DEX+3 | none |
 | hellfire-mag-head_mid | 焰紋法護目 | equipment | A | head_mid |  | INT+9 LUK+3 | none |
 | fire-a-arm-head_mid | 焰鱗護目 | equipment | A | head_mid |  | STR+3 VIT+9 | none |
@@ -388,6 +429,7 @@
 | 083da513-8b25-4b33-8932-7405ca9489fa | 迅紋鋼鐵護目 | equipment | A | head_mid |  | VIT+5 DEX+8 | none |
 | steel-mag-head_mid | 鋼鐵法護目 | equipment | A | head_mid |  | VIT+4 INT+8 | none |
 | cef73b6e-e86c-4c82-8df7-6831fc03cd11 | 鋼鐵護目鏡 | equipment | A | head_mid |  | STR+3 VIT+10 | none |
+| snow-a-visor | 雪線晶鏡 | equipment | A | head_mid |  | STR+3 VIT+9 | none |
 | 22e3c6e5-fdee-45b7-a9ac-a362d8b2b3ae | 鬥紋鋼鐵護目 | equipment | A | head_mid |  | STR+3 VIT+5 DEX+5 | none |
 | rabbit-set-head_mid | 鬱兔・厚框閱讀鏡 | equipment | A | head_mid |  | AGI+4 VIT+2 DEX+5 LUK+1 | none |
 | dragonscale-arm-head_mid | 龍瞳護目 | equipment | A | head_mid |  | STR+3 VIT+9 | none |
@@ -400,7 +442,10 @@
 | metal-a-m-head_top | 磁鋼法冠 | equipment | A | head_top |  | VIT+5 INT+8 | none |
 | mithril-mag-head_top | 秘銀法冠 | equipment | A | head_top |  | INT+9 DEX+4 | none |
 | mithril-arm-head_top | 秘銀盔 | equipment | A | head_top |  | STR+3 VIT+8 DEX+2 | none |
+| christmas-rose-crown | 薔薇小王冠 | equipment | A | head_top |  | AGI+5 VIT+2 DEX+4 LUK+2 | none |
+| snow-a-hood | 藏雪兜帽 | equipment | A | head_top |  | STR+3 VIT+8 DEX+2 | none |
 | af331293-1ade-4da8-a53b-dc0bcdbcf645 | 迅紋鋼鐵帽 | equipment | A | head_top |  | VIT+5 DEX+8 | none |
+| snow-a-crown | 銀弧月冠 | equipment | A | head_top |  | INT+9 DEX+4 | none |
 | 371b770c-e03a-4eaf-b028-d9a5989bc3e5 | 鋼鐵帽 | equipment | A | head_top |  | STR+3 VIT+8 DEX+2 | none |
 | steel-mag-head_top | 鋼鐵法冠 | equipment | A | head_top |  | VIT+3 INT+10 | none |
 | 9d3a61d5-4e98-4ab1-ac47-42f049b6d54a | 鬥紋鋼鐵盔 | equipment | A | head_top |  | STR+8 VIT+5 | none |
@@ -411,6 +456,7 @@
 | fire-a-offhand-dagger | 焰刃短匕(副手) | equipment | A | shield | offhand_dagger | AGI+9 LUK+3 | none |
 | fire-mag-offhand | 焰紋法典 | equipment | A | shield |  | AGI+4 INT+3 LUK+6 | none |
 | fire-a-arm-shield | 焰鱗盾 | equipment | A | shield |  | STR+4 VIT+8 DEX+2 | none |
+| snow-a-shield | 白鹿紋盾 | equipment | A | shield |  | STR+4 VIT+8 DEX+2 | none |
 | metal-a-offhand_dagger | 磁鋼副刃 | equipment | A | shield | offhand_dagger | AGI+9 LUK+3 | none |
 | metal-a-shield | 磁鋼壁盾 | equipment | A | shield |  | STR+4 VIT+8 DEX+2 | none |
 | metal-a-book | 磁鋼術典 | equipment | A | shield |  | INT+3 DEX+6 LUK+4 | none |
@@ -418,6 +464,7 @@
 | 585ad0b3-2c75-462a-ade6-882e5929831b | 秘銀盾 | equipment | A | shield |  | STR+4 VIT+8 DEX+2 | none |
 | afa8d955-ad56-4d49-9ee8-0b845f489997 | 秘銀短匕(副手) | equipment | A | shield | offhand_dagger | AGI+9 LUK+3 | none |
 | beach-offhand-dagger | 蝦劍・貝刃 | equipment | A | shield | offhand_dagger | AGI+7 DEX+2 LUK+3 | none |
+| snow-a-book | 觀月星典 | equipment | A | shield |  | INT+3 DEX+6 LUK+4 | none |
 | beach-offhand-sword | 貝刃・副手劍 | equipment | A | shield | offhand_sword | STR+6 AGI+3 VIT+3 | none |
 | steel-mag-offhand | 鋼鐵法典 | equipment | A | shield |  | VIT+6 INT+3 DEX+4 | none |
 | steel-arm-shield | 鋼鐵盾 | equipment | A | shield |  | STR+4 VIT+8 DEX+2 | none |
@@ -425,6 +472,7 @@
 | dragonscale-mag-offhand | 龍鱗法典 | equipment | A | shield |  | INT+3 DEX+5 LUK+5 | none |
 | dragonscale-arm-shield | 龍鱗盾牌 | equipment | A | shield |  | STR+4 VIT+8 DEX+2 | none |
 | dragon-a-offhand-dagger | 龍鱗短匕(副手) | equipment | A | shield | offhand_dagger | AGI+9 LUK+3 | none |
+| christmas-shoes | 冬青舞靴 | equipment | A | shoes |  | AGI+6 VIT+3 DEX+3 LUK+1 | none |
 | hutao-set-shoes | 場風・踏雲履 | equipment | A | shoes |  | AGI+6 VIT+3 DEX+3 LUK+1 | none |
 | 38f310e3-1959-4717-b031-bae1e390a8db | 智紋鋼鐵靴 | equipment | A | shoes |  | VIT+7 INT+6 | none |
 | hellfire-mag-shoes | 焰紋法靴 | equipment | A | shoes |  | INT+9 LUK+4 | none |
@@ -434,6 +482,7 @@
 | mithril-arm-shoes | 秘銀戰靴 | equipment | A | shoes |  | AGI+5 VIT+8 | none |
 | mithril-mag-shoes | 秘銀法靴 | equipment | A | shoes |  | AGI+5 INT+5 LUK+3 | none |
 | beach-shoes | 踏浪涼鞋 | equipment | A | shoes |  | AGI+6 VIT+5 LUK+2 | none |
+| snow-a-boots | 踏雪巡峰靴 | equipment | A | shoes |  | AGI+5 VIT+8 | none |
 | dd86252c-57b8-49a2-91a3-158b179f59be | 迅紋鋼鐵靴 | equipment | A | shoes |  | VIT+7 DEX+6 | none |
 | steel-mag-shoes | 鋼鐵法靴 | equipment | A | shoes |  | VIT+4 INT+9 | none |
 | b4b5d9fa-6c55-466d-aa43-64b22837e8b3 | 鋼鐵靴 | equipment | A | shoes |  | AGI+5 VIT+8 | none |
@@ -442,6 +491,7 @@
 | dragonscale-arm-shoes | 龍爪戰靴 | equipment | A | shoes |  | AGI+5 VIT+8 | none |
 | dragonscale-mag-shoes | 龍紋法靴 | equipment | A | shoes |  | AGI+6 INT+7 | none |
 | monster-card-53fdc9ee-b719-4f8c-a93e-3ab5a0a3ce09 | 冰封騎士卡 | equipment | A | special |  |  | none |
+| monster-card-snow-mountain-boar | 冰牙山豬卡 | equipment | A | special |  |  | none |
 | monster-card-6650c823-8f3d-4032-a38b-a5ecc76fb3a9 | 冰鱗龍人卡 | equipment | A | special |  |  | none |
 | monster-card-4a46dd14-b74c-4a5d-9cde-b7d0f270ce0f | 古城刺客卡 | equipment | A | special |  |  | none |
 | monster-card-09f24f06-4d42-4536-b93c-4539d41bc0c8 | 古城咒術師卡 | equipment | A | special |  |  | none |
@@ -459,6 +509,9 @@
 | monster-card-388a118f-b839-4287-ba02-0c7a12cd0c06 | 廢墟蠍兵卡 | equipment | A | special |  |  | none |
 | monster-card-0496ea5d-786e-4b07-ba65-30949c1afe31 | 廢都魔王(B)卡 | equipment | A | special |  |  | none |
 | monster-card-e1c17a26-dd0e-4869-9ce8-7c4b12b8e2c2 | 暗影龍將卡 | equipment | A | special |  |  | none |
+| monster-card-snow-mountain-golem | 月晶石像卡 | equipment | A | special |  |  | none |
+| monster-card-snow-mountain-hare | 月角雪兔卡 | equipment | A | special |  |  | none |
+| monster-card-snow-mountain-stag | 望月冠鹿王卡 | equipment | A | special |  |  | none |
 | monster-card-c2d4c2c8-824d-4880-b81a-7a3c6b97149b | 枯骨劍士卡 | equipment | A | special |  |  | none |
 | monster-card-c95ef463-5c6e-41f5-ab1d-158827106037 | 椰椰大蟹卡 | equipment | A | special |  |  | none |
 | monster-card-139df36b-f838-4875-b3f0-2d9003fc6f8f | 毒霧蜘蛛卡 | equipment | A | special |  |  | none |
@@ -482,6 +535,8 @@
 | monster-card-792eef9d-1bfb-4008-bac4-66c85c762d21 | 蝦蝦劍士卡 | equipment | A | special |  |  | none |
 | monster-card-9a0ac6a5-4f2e-4186-a66a-73a6de9cb5e2 | 詛咒祭司卡 | equipment | A | special |  |  | none |
 | monster-card-1667de96-3f09-46bc-902b-45d134da2737 | 貝貝寄居蟹卡 | equipment | A | special |  |  | none |
+| monster-card-snow-mountain-leopard | 踏霜雪豹卡 | equipment | A | special |  |  | none |
+| monster-card-snow-mountain-fox | 銀尾月狐卡 | equipment | A | special |  |  | none |
 | monster-card-metal-steel-crown | 鎧冕王・赫鋼卡 | equipment | A | special |  |  | none |
 | monster-card-metal-monster-3 | 鎧甲穿山獸卡 | equipment | A | special |  |  | none |
 | monster-card-metal-monster-4 | 鏽刃斥候卡 | equipment | A | special |  |  | none |
@@ -489,6 +544,7 @@
 | monster-card-metal-monster-1 | 鐵屑鼠卡 | equipment | A | special |  |  | none |
 | monster-card-8eea80b7-c836-413b-8912-7c3ce6a899a7 | 鐵甲衛將卡 | equipment | A | special |  |  | none |
 | monster-card-895e616e-a218-4445-86d6-e52c74b68018 | 雷霆飛龍卡 | equipment | A | special |  |  | none |
+| monster-card-snow-mountain-owl | 霜翼月梟卡 | equipment | A | special |  |  | none |
 | monster-card-249a4c73-01fd-44a4-9a81-abfc26a2b93e | 飛龍幼崽卡 | equipment | A | special |  |  | none |
 | monster-card-34743b1d-b2c5-4610-b068-7d8191e3b181 | 餘燼骷髏卡 | equipment | A | special |  |  | none |
 | monster-card-31547b6b-641d-4b0c-b1ef-a8b729457dec | 魅影潛襲者卡 | equipment | A | special |  |  | none |
@@ -502,6 +558,7 @@
 | monster-card-739cdb0a-5d59-4e52-bf77-cce0e33c2666 | 龍蜥武士卡 | equipment | A | special |  |  | none |
 | monster-card-a9d4ae95-d9fb-49e0-a720-adf8296296b3 | 龜龜大將卡 | equipment | A | special |  |  | none |
 | sanyuanpai-a-dagger | 三元牌 | equipment | A | weapon | dagger | STR+12 AGI+7 VIT+2 LUK+-2 | none |
+| companion-weapon-rabbit-a | 五戳蒸籠 | equipment | A | weapon | boss_rabbit | AGI+17 |  |
 | dragon-a-wpn-sword_2h | 亞龍巨劍 | equipment | A | weapon | sword_2h | STR+25 | none |
 | dragon-a-wpn-axe_2h | 亞龍巨斧 | equipment | A | weapon | axe_2h | STR+20 LUK+5 | none |
 | dragon-a-wpn-mace_1h | 亞龍戰錘 | equipment | A | weapon | mace_1h | STR+14 VIT+5 | none |
@@ -513,12 +570,22 @@
 | dragon-a-wpn-mace_2h | 亞龍碎槌 | equipment | A | weapon | mace_2h | STR+20 VIT+5 | none |
 | dragon-a-wpn-staff_2h | 亞龍長杖 | equipment | A | weapon | staff_2h | INT+19 DEX+4 | none |
 | dragon-a-wpn-dice | 亞龍骨骰 | equipment | A | weapon | dice | AGI+4 LUK+19 | none |
+| companion-weapon-ribbon-a | 偷禮緞帶 | equipment | A | weapon | boss_ribbon | INT+17 |  |
+| snow-a-dice | 冰紋雙骰 | equipment | A | weapon | dice | AGI+4 LUK+19 | none |
+| snow-a-mace | 凝霜手槌 | equipment | A | weapon | mace_1h | STR+14 VIT+5 | none |
+| companion-weapon-midnight-a | 午夜銀鈴 | equipment | A | weapon | boss_midnight | INT+17 |  |
+| companion-weapon-hutao-a | 四風雀牌 | equipment | A | weapon | boss_hutao | LUK+17 |  |
+| companion-weapon-turtle-a | 島背潮甲 | equipment | A | weapon | boss_turtle | VIT+17 |  |
+| snow-a-maul | 崩雪重槌 | equipment | A | weapon | mace_2h | STR+20 VIT+5 | none |
+| snow-a-saber | 弦月短劍 | equipment | A | weapon | sword_1h | STR+19 | none |
 | beach-sword-1h | 斬浪貝刃劍 | equipment | A | weapon | sword_1h | STR+14 AGI+3 LUK+2 | none |
+| snow-a-greatsword | 斷峰大劍 | equipment | A | weapon | sword_2h | STR+25 | none |
 | beach-bow | 浪紋長弓 | equipment | A | weapon | bow | AGI+5 DEX+15 LUK+3 | none |
 | beach-staff-2h | 深海燈籠杖 | equipment | A | weapon | staff_2h | VIT+4 INT+15 DEX+4 | none |
 | beach-staff-1h | 潮鳴單手杖 | equipment | A | weapon | staff_1h | VIT+4 INT+11 DEX+4 | none |
 | fire-a-wpn-axe_1h | 烈焰單手斧 | equipment | A | weapon | axe_1h | STR+14 LUK+5 | none |
 | fire-a-wpn-axe_2h | 烈焰雙手斧 | equipment | A | weapon | axe_2h | STR+20 LUK+5 | none |
+| companion-weapon-elder-a | 焚天逆鱗 | equipment | A | weapon | boss_elder | STR+17 |  |
 | fire-a-wpn-dagger | 焰刃匕首 | equipment | A | weapon | dagger | STR+4 AGI+15 | none |
 | fire-a-wpn-staff_1h | 焰心單手法杖 | equipment | A | weapon | staff_1h | INT+14 DEX+5 | none |
 | fire-a-wpn-staff_2h | 焰心雙手法杖 | equipment | A | weapon | staff_2h | INT+19 DEX+4 | none |
@@ -528,7 +595,10 @@
 | fire-a-wpn-bow | 焰羽獵弓 | equipment | A | weapon | bow | AGI+4 DEX+19 | none |
 | fire-a-wpn-mace_1h | 熔火單手槌 | equipment | A | weapon | mace_1h | STR+14 VIT+5 | none |
 | fire-a-wpn-mace_2h | 熔火雙手槌 | equipment | A | weapon | mace_2h | STR+20 VIT+5 | none |
+| companion-weapon-steel-a | 爐心鋼槌 | equipment | A | weapon | boss_steel | STR+17 |  |
+| companion-weapon-fang-a | 獄焰牙套 | equipment | A | weapon | boss_fang | AGI+17 |  |
 | beach-dice | 珊瑚骰 | equipment | A | weapon | dice | AGI+4 DEX+4 LUK+15 | none |
+| snow-a-hatchet | 碎冰手斧 | equipment | A | weapon | axe_1h | STR+14 LUK+5 | none |
 | beach-mace-2h | 碎島貝槌 | equipment | A | weapon | mace_2h | STR+17 AGI+3 VIT+5 | none |
 | beach-sword-2h | 碎浪巨劍 | equipment | A | weapon | sword_2h | STR+18 AGI+3 VIT+4 | none |
 | metal-a-weapon-sword_2h | 磁鋼巨劍 | equipment | A | weapon | sword_2h | STR+25 | none |
@@ -553,10 +623,14 @@
 | 0635861a-8bb0-4516-b16d-0351539ba5e7 | 秘銀雙手槌 | equipment | A | weapon | mace_2h | STR+20 VIT+5 | none |
 | 5947532d-7960-420c-99e7-5bdd02635a0a | 秘銀雙手法杖 | equipment | A | weapon | staff_2h | INT+19 DEX+4 | none |
 | c015029e-543f-43fc-9fa0-54d69a356ae3 | 秘銀骰子 | equipment | A | weapon | dice | AGI+4 LUK+19 | none |
+| companion-weapon-slime-king-a | 蓄雷王冠 | equipment | A | weapon | boss_slime_king | INT+17 |  |
 | beach-axe-1h | 蟹螯手斧 | equipment | A | weapon | axe_1h | STR+13 VIT+2 LUK+4 | none |
 | beach-mace-1h | 蟹螯鉗錘 | equipment | A | weapon | mace_1h | STR+12 VIT+5 DEX+2 | none |
+| snow-a-axe | 裂嶺巨斧 | equipment | A | weapon | axe_2h | STR+20 LUK+5 | none |
 | beach-axe-2h | 裂殼巨斧 | equipment | A | weapon | axe_2h | STR+18 VIT+3 LUK+4 | none |
+| snow-a-wand | 霜羽短杖 | equipment | A | weapon | staff_1h | INT+14 DEX+5 | none |
 | beach-dagger | 魚骨匕首 | equipment | A | weapon | dagger | STR+4 AGI+11 LUK+4 | none |
+| snow-a-staff | 鹿角望月杖 | equipment | A | weapon | staff_2h | INT+19 DEX+4 | none |
 | eac8dea3-396b-4e9c-8ce3-8bfbd0989583 | 吸血左之戒 | equipment | B | accessory_l |  | AGI+1 LUK+2 | none |
 | 05c2a16c-e504-44f3-839f-e72969a81a82 | 守護左之戒 | equipment | B | accessory_l |  | STR+1 VIT+2 | none |
 | 27f2deaf-d1cc-45b6-bec7-66659ab10de6 | 戰意左之戒 | equipment | B | accessory_l |  | AGI+1 DEX+2 | none |
@@ -624,7 +698,16 @@
 | monster-card-mistwood-monster-6 | 霧林巨獸卡 | equipment | B | special |  |  | none |
 | monster-card-mistwood-monster-4 | 霧林巫師卡 | equipment | B | special |  |  | none |
 | monster-card-mistwood-monster-7 | 霧隱守護者卡 | equipment | B | special |  |  | none |
+| companion-weapon-rabbit-b | 五戳蒸籠 | equipment | B | weapon | boss_rabbit | AGI+12 |  |
+| companion-weapon-ribbon-b | 偷禮緞帶 | equipment | B | weapon | boss_ribbon | INT+12 |  |
+| companion-weapon-midnight-b | 午夜銀鈴 | equipment | B | weapon | boss_midnight | INT+12 |  |
+| companion-weapon-hutao-b | 四風雀牌 | equipment | B | weapon | boss_hutao | LUK+12 |  |
+| companion-weapon-turtle-b | 島背潮甲 | equipment | B | weapon | boss_turtle | VIT+12 |  |
+| companion-weapon-elder-b | 焚天逆鱗 | equipment | B | weapon | boss_elder | STR+12 |  |
+| companion-weapon-steel-b | 爐心鋼槌 | equipment | B | weapon | boss_steel | STR+12 |  |
+| companion-weapon-fang-b | 獄焰牙套 | equipment | B | weapon | boss_fang | AGI+12 |  |
 | cfcbde64-96cb-4f8d-9aed-7011b9fe7e20 | 立直棒-跳滿手 | equipment | B | weapon | staff_1h | AGI+1 VIT+2 INT+15 DEX+3 LUK+-6 | none |
+| companion-weapon-slime-king-b | 蓄雷王冠 | equipment | B | weapon | boss_slime_king | INT+12 |  |
 | 46df8bac-c8c1-4e31-8689-7a602bafd7b5 | 鋼製匕首 | equipment | B | weapon | dagger | STR+4 AGI+7 | none |
 | 9807c319-abbd-43ad-808c-dcfb9313d7ba | 鋼製單手劍 | equipment | B | weapon | sword_1h | STR+11 | none |
 | d374cdb4-702d-4a3f-b5ba-34a3d3e5c8c3 | 鋼製單手斧 | equipment | B | weapon | axe_1h | STR+8 LUK+3 | none |
@@ -680,12 +763,14 @@
 | 0dc3cae8-d18a-4b0f-a0ea-6f6c81eb6535 | 鬥紋皮護目 | equipment | C | head_mid |  | STR+3 VIT+1 | none |
 | 72d9fd72-01e0-4162-b0f3-aa7c9b2b4e38 | 智紋皮帽 | equipment | C | head_top |  | VIT+2 INT+2 | none |
 | 12cddc4e-58ef-433e-a50d-e8ca04b1041e | 皮帽 | equipment | C | head_top |  | AGI+2 VIT+2 | none |
+| christmas-velvet-hat | 聖夜絨帽 | equipment | C | head_top |  | INT+3 LUK+2 | none |
 | 23e96235-d1b0-42ab-92c9-5d0044acabcd | 迅紋皮帽 | equipment | C | head_top |  | VIT+2 DEX+2 | none |
 | 121b7336-eac0-44ed-a5f6-783d0dd6b538 | 鬥紋皮盔 | equipment | C | head_top |  | STR+2 VIT+2 | none |
 | dcb0ab95-aff6-4961-ae44-79bd49a2f0e8 | 鐵盾 | equipment | C | shield |  | STR+1 VIT+3 DEX+1 | none |
 | 43615e5a-176a-4286-bedc-ed17d98a661b | 鐵製短匕(副手) | equipment | C | shield | offhand_sword | AGI+3 LUK+1 | none |
 | 8ba1dc5c-41df-4a9b-abd4-fa2c949b2d90 | 智紋皮靴 | equipment | C | shoes |  | INT+2 DEX+2 | none |
 | 34e4afa6-d9a9-44f1-8af6-8b3c1bd929a9 | 皮靴 | equipment | C | shoes |  | AGI+2 VIT+2 | none |
+| christmas-snow-boots | 踏雪短靴 | equipment | C | shoes |  | AGI+3 DEX+2 | none |
 | bf1dc51e-84f1-4314-b95e-3446aa3d0df0 | 迅紋皮靴 | equipment | C | shoes |  | VIT+2 DEX+2 | none |
 | c8252c6f-0d78-447b-b082-ca0960dfb45d | 鬥紋皮靴 | equipment | C | shoes |  | STR+2 VIT+2 | none |
 | monster-card-3065b7ca-8839-4be4-9d02-0821932cd408 | 中金(稀)卡 | equipment | C | special |  |  | none |
@@ -696,7 +781,16 @@
 | crab-card | 甲蟹卡 | equipment | C | special |  |  | none |
 | mira-b-card | 米拉桑(B)卡 | equipment | C | special |  |  | none |
 | dark-archer-card | 黑暗弓手卡 | equipment | C | special |  |  | none |
+| companion-weapon-rabbit-c | 五戳蒸籠 | equipment | C | weapon | boss_rabbit | AGI+8 |  |
+| companion-weapon-ribbon-c | 偷禮緞帶 | equipment | C | weapon | boss_ribbon | INT+8 |  |
+| companion-weapon-midnight-c | 午夜銀鈴 | equipment | C | weapon | boss_midnight | INT+8 |  |
+| companion-weapon-hutao-c | 四風雀牌 | equipment | C | weapon | boss_hutao | LUK+8 |  |
+| companion-weapon-turtle-c | 島背潮甲 | equipment | C | weapon | boss_turtle | VIT+8 |  |
+| companion-weapon-elder-c | 焚天逆鱗 | equipment | C | weapon | boss_elder | STR+8 |  |
+| companion-weapon-steel-c | 爐心鋼槌 | equipment | C | weapon | boss_steel | STR+8 |  |
+| companion-weapon-fang-c | 獄焰牙套 | equipment | C | weapon | boss_fang | AGI+8 |  |
 | bb4a624b-c5df-4ace-ae50-d5ec16248e6d | 立直棒 | equipment | C | weapon | bow | AGI+1 VIT+2 INT+1 DEX+8 LUK+-3 | none |
+| companion-weapon-slime-king-c | 蓄雷王冠 | equipment | C | weapon | boss_slime_king | INT+8 |  |
 | a5bf4a8c-2f89-4b35-9f23-8cb519bb0292 | 鐵製匕首 | equipment | C | weapon | dagger | STR+2 AGI+4 | none |
 | 9c809436-d8d5-4b21-bf15-e26e881cac9b | 鐵製單手劍 | equipment | C | weapon | sword_1h | STR+6 | none |
 | fcdbb6c1-bb21-45e1-9637-3aa58a76c79e | 鐵製單手斧 | equipment | C | weapon | axe_1h | STR+5 LUK+1 | none |
@@ -758,6 +852,11 @@
 | npc-card-npc-ch1-student | 路人學員卡 | equipment | D | special |  | INT+1 LUK+1 | none |
 | monster-card-ac87e4b7-2c1c-4d6c-8fa8-c873fc26039f | 野兔卡 | equipment | D | special |  |  | none |
 | grass-goblin-card | 青草地精卡 | equipment | D | special |  |  | none |
+| companion-weapon-rabbit-d | 五戳蒸籠 | equipment | D | weapon | boss_rabbit | AGI+5 |  |
+| companion-weapon-ribbon-d | 偷禮緞帶 | equipment | D | weapon | boss_ribbon | INT+5 |  |
+| companion-weapon-midnight-d | 午夜銀鈴 | equipment | D | weapon | boss_midnight | INT+5 |  |
+| companion-weapon-hutao-d | 四風雀牌 | equipment | D | weapon | boss_hutao | LUK+5 |  |
+| companion-weapon-turtle-d | 島背潮甲 | equipment | D | weapon | boss_turtle | VIT+5 |  |
 | 421196aa-83e4-4f2e-82f6-dc05077b115a | 木製匕首 | equipment | D | weapon | dagger | STR+1 AGI+3 | none |
 | a56bd609-cf0b-4924-b724-891f221fc0b9 | 木製單手劍 | equipment | D | weapon | sword_1h | STR+3 | none |
 | 4885e098-3624-4c6c-9eb9-e4b27c2fb5ab | 木製單手斧 | equipment | D | weapon | axe_1h | STR+2 LUK+1 | none |
@@ -769,6 +868,10 @@
 | 2fcf7576-4e74-4280-b1e6-0d7da7b58dda | 木製雙手槌 | equipment | D | weapon | mace_2h | STR+5 VIT+1 | none |
 | e3794447-e19d-41a2-9b0a-c5050dcdd9ea | 木製雙手法杖 | equipment | D | weapon | staff_2h | INT+5 LUK+1 | none |
 | 7cce6865-9993-4d74-a255-e108d2f38e08 | 木製骰子 | equipment | D | weapon | dice | AGI+1 LUK+2 | none |
+| companion-weapon-elder-d | 焚天逆鱗 | equipment | D | weapon | boss_elder | STR+5 |  |
+| companion-weapon-steel-d | 爐心鋼槌 | equipment | D | weapon | boss_steel | STR+5 |  |
+| companion-weapon-fang-d | 獄焰牙套 | equipment | D | weapon | boss_fang | AGI+5 |  |
+| companion-weapon-slime-king-d | 蓄雷王冠 | equipment | D | weapon | boss_slime_king | INT+5 |  |
 | s-final-steel_p-accessory_l | 古龍真銀・金戒指(左) | equipment | S | accessory_l |  | AGI+4 VIT+4 LUK+4 | none |
 | s-final-sage-accessory_l | 智紋古龍真銀・金戒指(左) | equipment | S | accessory_l |  | INT+7 LUK+3 | none |
 | s-final-swift-accessory_l | 迅紋古龍真銀・金戒指(左) | equipment | S | accessory_l |  | DEX+7 LUK+3 | none |
@@ -835,24 +938,39 @@
 | metal-s-m-shoes | 鋼冕法靴 | equipment | S | shoes |  | VIT+10 INT+8 | none |
 | s-final-might-shoes | 鬥紋古龍真銀・鋼鐵靴 | equipment | S | shoes |  | STR+8 VIT+10 | none |
 | monster-card-northwind-hutao | 北風雀神・胡桃卡 | equipment | S | special |  |  | none |
+| monster-card-christmas-midnight | 午夜鈴姬卡 | equipment | S | special |  |  | none |
 | monster-card-island-turtle | 島島龜王卡 | equipment | S | special |  | VIT+3 | none |
 | monster-card-mantou-rabbit | 爆走饅頭兔卡 | equipment | S | special |  |  | none |
 | hutao-wind-mace-1h | 一發・雀音戰錘 | equipment | S | weapon | mace_1h | STR+12 VIT+5 DEX+2 | none |
+| companion-weapon-rabbit-s | 五戳蒸籠 | equipment | S | weapon | boss_rabbit | AGI+24 |  |
+| companion-weapon-ribbon-s | 偷禮緞帶 | equipment | S | weapon | boss_ribbon | INT+24 |  |
+| christmas-sword_1h | 冬青禮劍 | equipment | S | weapon | sword_1h | STR+14 AGI+3 LUK+2 | none |
+| christmas-bow | 冬青結弓 | equipment | S | weapon | bow | AGI+5 DEX+15 LUK+3 | none |
 | hutao-wind-staff-2h | 北場・雀神長杖 | equipment | S | weapon | staff_2h | VIT+4 INT+15 DEX+4 | none |
+| christmas-staff_2h | 午夜星杖 | equipment | S | weapon | staff_2h | VIT+4 INT+15 DEX+4 | none |
+| companion-weapon-midnight-s | 午夜銀鈴 | equipment | S | weapon | boss_midnight | INT+24 |  |
 | hutao-wind-sword-2h | 四喜・北天巨劍 | equipment | S | weapon | sword_2h | STR+18 AGI+3 VIT+4 | none |
+| companion-weapon-hutao-s | 四風雀牌 | equipment | S | weapon | boss_hutao | LUK+24 |  |
+| christmas-mace_1h | 報時鈴槌 | equipment | S | weapon | mace_1h | STR+12 VIT+5 DEX+2 | none |
 | s-dragon-axe_2h | 屠龍巨斧 | equipment | S | weapon | axe_2h | STR+20 LUK+5 | none |
+| companion-weapon-turtle-s | 島背潮甲 | equipment | S | weapon | boss_turtle | VIT+24 |  |
 | hutao-wind-axe-2h | 嶺上・裂空巨斧 | equipment | S | weapon | axe_2h | STR+18 VIT+3 LUK+4 | none |
+| christmas-sword_2h | 平安夜巨劍 | equipment | S | weapon | sword_2h | STR+18 AGI+3 VIT+4 | none |
 | s-dragon-sword_1h | 幼龍牙劍 | equipment | S | weapon | sword_1h | STR+19 | none |
 | s-dragon-dice | 幼龍骨骰 | equipment | S | weapon | dice | AGI+4 LUK+19 | none |
 | beach-s-sword | 怒濤斬浪劍 | equipment | S | weapon | sword_1h | STR+14 AGI+3 LUK+2 | none |
+| christmas-axe_1h | 拆禮手斧 | equipment | S | weapon | axe_1h | STR+13 VIT+2 LUK+4 | none |
 | hutao-wind-dagger | 搶槓・燕返匕首 | equipment | S | weapon | dagger | STR+4 AGI+11 LUK+4 | none |
 | hutao-wind-axe-1h | 斷么・翠嵐手斧 | equipment | S | weapon | axe_1h | STR+13 VIT+2 LUK+4 | none |
+| christmas-axe_2h | 星夜斷鐘斧 | equipment | S | weapon | axe_2h | STR+18 VIT+3 LUK+4 | none |
 | hutao-wind-staff-1h | 東場・青龍法杖 | equipment | S | weapon | staff_1h | VIT+4 INT+11 DEX+4 | none |
 | hutao-wind-sword-1h | 東風・青龍雀劍 | equipment | S | weapon | sword_1h | STR+14 AGI+3 LUK+2 | none |
 | hutao-wind-mace-2h | 海底・北冥巨槌 | equipment | S | weapon | mace_2h | STR+17 AGI+3 VIT+5 | none |
 | beach-s-dagger | 深潮魚骨匕首 | equipment | S | weapon | dagger | STR+4 AGI+11 LUK+4 | none |
 | beach-s-staff-1h | 潮心珊瑚杖 | equipment | S | weapon | staff_1h | VIT+4 INT+11 DEX+4 | none |
 | beach-s-mace-1h | 潮核碎甲錘 | equipment | S | weapon | mace_1h | STR+12 VIT+5 DEX+2 | none |
+| companion-weapon-elder-s | 焚天逆鱗 | equipment | S | weapon | boss_elder | STR+24 |  |
+| companion-weapon-steel-s | 爐心鋼槌 | equipment | S | weapon | boss_steel | STR+24 |  |
 | fire-s-wpn-mace_2h | 獄焰・崩地槌 | equipment | S | weapon | mace_2h | STR+20 VIT+5 | none |
 | fire-s-wpn-axe_1h | 獄焰・撕裂手斧 | equipment | S | weapon | axe_1h | STR+14 LUK+5 | none |
 | fire-s-wpn-bow | 獄焰・炎狼獵弓 | equipment | S | weapon | bow | AGI+4 DEX+19 | none |
@@ -864,6 +982,7 @@
 | fire-s-wpn-mace_1h | 獄焰・碎顱槌 | equipment | S | weapon | mace_1h | STR+14 VIT+5 | none |
 | fire-s-wpn-sword_2h | 獄焰・裂天巨劍 | equipment | S | weapon | sword_2h | STR+25 | none |
 | fire-s-wpn-staff_1h | 獄焰・魂焚法杖 | equipment | S | weapon | staff_1h | INT+14 DEX+5 | none |
+| companion-weapon-fang-s | 獄焰牙套 | equipment | S | weapon | boss_fang | AGI+24 |  |
 | mithril-s-wpn-dagger | 真銀匕首 | equipment | S | weapon | dagger | STR+4 AGI+15 | none |
 | mithril-s-wpn-sword_1h | 真銀單手劍 | equipment | S | weapon | sword_1h | STR+19 | none |
 | mithril-s-wpn-axe_1h | 真銀單手斧 | equipment | S | weapon | axe_1h | STR+14 LUK+5 | none |
@@ -879,7 +998,11 @@
 | beach-s-axe-1h | 礁甲破浪斧 | equipment | S | weapon | axe_1h | STR+13 VIT+2 LUK+4 | none |
 | beach-s-bow | 穿潮海天弓 | equipment | S | weapon | bow | AGI+5 DEX+15 LUK+3 | none |
 | hutao-wind-bow | 立直・破風長弓 | equipment | S | weapon | bow | AGI+5 DEX+15 LUK+3 | none |
+| christmas-staff_1h | 糖杖指揮棒 | equipment | S | weapon | staff_1h | VIT+4 INT+11 DEX+4 | none |
+| christmas-dagger | 緞尾短刃 | equipment | S | weapon | dagger | STR+4 AGI+11 LUK+4 | none |
+| christmas-dice | 聖夜驚喜骰 | equipment | S | weapon | dice | AGI+4 DEX+4 LUK+15 | none |
 | hutao-wind-dice | 自摸・四風骰 | equipment | S | weapon | dice | AGI+4 DEX+4 LUK+15 | none |
+| companion-weapon-slime-king-s | 蓄雷王冠 | equipment | S | weapon | boss_slime_king | INT+24 |  |
 | s-dragon-axe_1h | 裂龍手斧 | equipment | S | weapon | axe_1h | STR+14 LUK+5 | none |
 | metal-s-weapon-sword_2h | 鋼冕巨劍 | equipment | S | weapon | sword_2h | STR+25 | none |
 | metal-s-weapon-axe_2h | 鋼冕巨斧 | equipment | S | weapon | axe_2h | STR+20 LUK+5 | none |
@@ -893,6 +1016,7 @@
 | metal-s-weapon-staff_2h | 鋼冕長杖 | equipment | S | weapon | staff_2h | INT+19 DEX+4 | none |
 | metal-s-weapon-dice | 鋼冕骰子 | equipment | S | weapon | dice | AGI+4 LUK+19 | none |
 | beach-s-sword-2h | 鎮潮斷海巨劍 | equipment | S | weapon | sword_2h | STR+18 AGI+3 VIT+4 | none |
+| christmas-mace_2h | 鐘樓大槌 | equipment | S | weapon | mace_2h | STR+17 AGI+3 VIT+5 | none |
 | beach-s-axe-2h | 開島裂海巨斧 | equipment | S | weapon | axe_2h | STR+18 VIT+3 LUK+4 | none |
 | rabbit-dagger | 鬱兔・兔牙匕首 | equipment | S | weapon | dagger | STR+4 AGI+11 LUK+4 | none |
 | rabbit-dice | 鬱兔・月兔骰 | equipment | S | weapon | dice | AGI+4 DEX+4 LUK+15 | none |
@@ -938,24 +1062,66 @@
 | job_gambler_v1 | 賭徒徽章 | job_badge |  | job_eq |  | AGI+2 DEX+1 LUK+5 | none |
 | job_dicegod_t2_v1 | 賭神徽章 | job_badge |  | job_eq |  | AGI+4 DEX+3 LUK+5 | none |
 | job_tactician_v1 | 軍師徽章 | job_badge |  | job_eq |  | AGI+4 INT+2 DEX+2 | none |
+| christmas-ribbon-spool | 冬青緞帶 | material |  |  |  |  | none |
+| christmas-bell-shard | 銀鈴碎片 | material |  |  |  |  | none |
+| boss-shard-general | 古城將軍碎片 | material | A |  |  |  |  |
+| boss-shard-golem | 城堡魔像碎片 | material | A |  |  |  |  |
+| boss-shard-slime | 大史碎片 | material | A |  |  |  |  |
+| boss-shard-ruin | 廢都魔王碎片 | material | A |  |  |  |  |
+| boss-shard-flame | 煉獄烈焰狼王碎片 | material | A |  |  |  |  |
+| boss-shard-foreman | 礦城監造者碎片 | material | A |  |  |  |  |
+| boss-shard-mira | 米拉桑碎片 | material | A |  |  |  |  |
+| boss-shard-mist | 霧隱守護者碎片 | material | A |  |  |  |  |
+| boss-shard-dragon | 龍王碎片 | material | A |  |  |  |  |
+| boss-shard-hutao | 北風雀神・胡桃碎片 | material | S |  |  |  |  |
+| boss-shard-midnight | 午夜鈴姬碎片 | material | S |  |  |  |  |
+| boss-shard-elder | 古龍王碎片 | material | S |  |  |  |  |
+| boss-shard-fang | 地獄狼牙王碎片 | material | S |  |  |  |  |
+| boss-shard-slime-king | 大史王碎片 | material | S |  |  |  |  |
+| boss-shard-turtle | 島島龜王碎片 | material | S |  |  |  |  |
+| boss-shard-rabbit | 爆走饅頭兔碎片 | material | S |  |  |  |  |
+| boss-shard-ribbon | 諾艾菈碎片 | material | S |  |  |  |  |
+| boss-shard-steel | 鎧冕王・赫鋼碎片 | material | S |  |  |  |  |
+| pet-egg-tree-spirit | 樹靈蛋 | pet_egg |  |  |  |  | none |
+| pet-egg-ember-crow | 炙炎鴉蛋 | pet_egg |  |  |  |  | none |
+| pet-egg-cinder-lizard | 焦炎蜥蛋 | pet_egg |  |  |  |  | none |
+| pet-egg-panther | 獵豹蛋 | pet_egg |  |  |  |  | none |
+| pet-egg-crab | 甲蟹蛋 | pet_egg |  |  |  |  | none |
+| pet-egg-gargoyle | 石像鬼蛋 | pet_egg |  |  |  |  | none |
+| pet-egg-sulfur-bat | 硫火蝠蛋 | pet_egg |  |  |  |  | none |
 | 1fb1f325-7d73-43c7-a55f-3f51752870b0 | 神秘史萊姆蛋 | pet_egg |  |  |  |  | none |
 | 27c8b251-42c7-42cf-98a3-ee40408503db | 神秘狼牙蛋 | pet_egg |  |  |  |  | none |
 | 14205225-0e0f-4d83-8908-5d24f781bd69 | 神秘龍蛋 | pet_egg |  |  |  |  | none |
+| pet-egg-pangolin | 穿山獸蛋 | pet_egg |  |  |  |  | none |
+| pet-egg-mushroom | 蘑菇蛋 | pet_egg |  |  |  |  | none |
+| pet-egg-hare | 野兔蛋 | pet_egg |  |  |  |  | none |
+| pet-egg-scrap-mouse | 鐵屑鼠蛋 | pet_egg |  |  |  |  | none |
+| pet-egg-mist-spider | 霧蛛蛋 | pet_egg |  |  |  |  | none |
 
 ## Quests
 
 | 分類 | 排序 | 任務 | Metric | 目標 | 狀態 | 獎勵 | 說明 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| daily | 10 | 每日冒險 | battle_count | 30 | 啟用 | 1000 金幣 | 本日累積30次出戰。 |
+| daily | 10 | 每日冒險 | battle_count | 30 | 停用 | 1000 金幣 | 本日累積30次出戰。 |
 | daily | 10 | 每日出戰 5 次 | battle_count | 5 | 停用 | 250 金幣 + 120 EXP |  |
-| daily | 20 | 每日討伐 | battle_win | 20 | 啟用 | 1000 金幣 | 本日累積20場勝利。 |
+| daily | 10 | 雪徑巡行 | battle_count | 30 | 啟用 |  | 出戰 30 次。 |
+| daily | 20 | 每日討伐 | battle_win | 20 | 停用 | 1000 金幣 | 本日累積20場勝利。 |
 | daily | 20 | 每日贏得 3 場 | battle_win | 3 | 停用 | 300 金幣 + 140 EXP |  |
-| daily | 30 | 每日報到 | checkin_count | 1 | 啟用 | 1000 金幣 | 本日累積1次報到。 |
+| daily | 20 | 雪線討伐 | battle_win | 20 | 啟用 |  | 擊敗 20 隻怪物。 |
+| daily | 30 | 每日報到 | checkin_count | 1 | 停用 | 1000 金幣 | 本日累積1次報到。 |
 | daily | 30 | 每日累計 3000 傷害 | damage_total | 3000 | 停用 | 320 金幣 + 160 EXP |  |
-| daily | 40 | 每日全清獎勵 | daily_complete_count | 3 | 啟用 |  | 完成全部每日任務，領取記憶錨定卡包 ×1。 |
+| daily | 30 | 破霜一擊 | damage_total | 3000 | 啟用 |  | 累積造成 3,000 點傷害。 |
+| daily | 40 | 整裝出發 | equip_count | 1 | 啟用 |  | 穿戴裝備 1 次。 |
+| daily | 40 | 每日全清獎勵 | daily_complete_count | 3 | 停用 |  | 完成全部每日任務，領取記憶錨定卡包 ×1。 |
 | daily | 40 | 每日完成打卡 | checkin_count | 1 | 停用 | 180 金幣 + 100 EXP |  |
 | daily | 50 | 每日出戰 15 場 | battle_count | 15 | 停用 | 500 金幣 + 200 EXP | 每日出戰 15 場戰鬥。 |
+| daily | 50 | 連擊熱身 | combo_count | 3 | 啟用 |  | 觸發連擊 3 次。 |
+| daily | 60 | 冬日鍛造 | enhance_count | 1 | 啟用 |  | 成功強化裝備 1 次。 |
 | daily | 60 | 每日全清獎勵 | daily_complete_count | 1 | 停用 | 記憶錨定卡包 | 完成上面全部每日任務後，領取 1 包記憶錨定卡包。 |
+| daily | 70 | 30 分補給 | daily_score | 30 | 啟用 | 1000 金幣 | 累積 30 分。 |
+| daily | 80 | 50 分補給 | daily_score | 50 | 啟用 |  | 累積 50 分。 |
+| daily | 90 | 80 分補給 | daily_score | 80 | 啟用 | 2000 金幣 | 累積 80 分。 |
+| daily | 100 | 初雪補給 | daily_score | 100 | 啟用 |  | 累積 100 分。 |
 | job | 10 | 劍士試煉 | battle_with_sword | 10 | 啟用 | 500 金幣 + 劍士徽章 | 出現條件：Lv.10，基礎 STR + DEX > 10。進度武器：單手劍或雙手劍；使用指定武器出戰 10 次才會累積。獎勵：500 金幣與劍士徽章。 |
 | job | 20 | 戰士試煉 | battle_with_axe | 10 | 啟用 | 500 金幣 + 戰士徽章 | 出現條件：Lv.10，基礎 STR + VIT > 10。進度武器：單手斧或雙手斧；使用指定武器出戰 10 次才會累積。獎勵：500 金幣與戰士徽章。 |
 | job | 30 | 矮人戰士試煉 | battle_with_mace | 10 | 啟用 | 500 金幣 + 矮人戰士徽章 | 出現條件：Lv.10，基礎 VIT + STR > 10。進度武器：單手槌或雙手槌；使用指定武器出戰 10 次才會累積。獎勵：500 金幣與矮人戰士徽章。 |
@@ -963,8 +1129,8 @@
 | job | 50 | 法師試煉 | battle_with_staff | 10 | 啟用 | 500 金幣 + 法師徽章 | 出現條件：Lv.10，基礎 INT + AGI > 10。進度武器：雙手法杖；使用指定武器出戰 10 次才會累積。獎勵：500 金幣與法師徽章。 |
 | job | 60 | 治療師試煉 | battle_with_staff | 10 | 啟用 | 500 金幣 + 治療師徽章 | 出現條件：Lv.10，基礎 INT + VIT > 10。進度武器：單手法杖；使用指定武器出戰 10 次才會累積。獎勵：500 金幣與治療師徽章。 |
 | job | 70 | 弓箭手試煉 | battle_with_bow | 10 | 啟用 | 500 金幣 + 弓箭手徽章 | 出現條件：Lv.10，基礎 DEX + AGI > 10。進度武器：弓；使用指定武器出戰 10 次才會累積。獎勵：500 金幣與弓箭手徽章。 |
-| job | 80 | 軍師試煉 | battle_with_sword | 10 | 停用 | 500 金幣 + 軍師徽章 | （已由不綁武器版本取代） |
 | job | 80 | 軍師試煉 | battle_count | 10 | 啟用 | 500 金幣 + 軍師徽章 | 軍師不挑武器，也不挑屬性——他只需要看得夠多。出戰累積場次即可完成。獎勵：軍師徽章。 |
+| job | 80 | 軍師試煉 | battle_with_sword | 10 | 停用 | 500 金幣 + 軍師徽章 | （已由不綁武器版本取代） |
 | job | 90 | 詩人試煉 | battle_with_bow | 10 | 啟用 | 500 金幣 + 詩人徽章 | 出現條件：Lv.10，基礎 DEX + AGI + LUK > 10。進度武器：弓；使用指定武器出戰 10 次才會累積。獎勵：500 金幣與詩人徽章。 |
 | job | 100 | 結界師試煉 | battle_with_staff | 10 | 啟用 | 500 金幣 + 結界師徽章 | 出現條件：Lv.10，基礎 INT + VIT + DEX > 10。進度武器：單手法杖或雙手法杖；使用指定武器出戰 10 次才會累積。獎勵：500 金幣與結界師徽章。 |
 | job | 110 | 賭徒試煉 | battle_with_dice | 10 | 啟用 | 500 金幣 + 賭徒徽章 | 出現條件：Lv.10，基礎 LUK + AGI > 10。進度武器：骰子；使用指定武器出戰 10 次才會累積。獎勵：500 金幣與賭徒徽章。 |
@@ -998,23 +1164,32 @@
 | onboarding | 150 | 成功連擊20次 | combo_count | 20 | 啟用 | 500 金幣 + 220 EXP | 同樣建議用匕首，配合高 AGI 與持續輸出，較容易把連擊堆高。 |
 | onboarding | 160 | 完成全部新手任務 | onboarding_complete_count | 1 | 啟用 | 屬性重製藥水 | 完成前面所有新手任務後，再回來領取最終獎勵。 |
 | season | 10 | 夏季四天王 | kill_slime_king | 20 | 停用 | 夏季四天王 | 擊敗四方之王：大史王、古龍王、地獄狼牙王、島島龜王，各 5 隻。 |
-| season | 100 | 初楓旅人 | battle_win | 100 | 啟用 | 1000 金幣 + 初楓旅人 | 本季累積擊敗怪物 100 次。 |
-| season | 110 | 楓紅百戰 | battle_win | 3000 | 啟用 | 10000 金幣 + 楓紅百戰 | 本季累積擊敗怪物 3,000 次。 |
-| season | 120 | 秋日常在 | autumn_checkin_days | 15 | 啟用 | 3000 金幣 + 秋日常在 | 本季於 15 個不同日期完成報到；不需連續，同日跨平台只計一次。 |
-| season | 130 | 紅葉煉成 | autumn_unique_a5 | 3 | 啟用 | 5000 金幣 + 紅葉煉成 | 本季親自成功將 3 件不同的 A 級裝備強化至 +5；交易取得或同件重複強化不計。 |
-| season | 140 | 共登秋塔 | party_floor_clear | 100 | 啟用 | 10000 金幣 + 共登秋塔 | 本季累積通關組隊副本 100 樓；一般與挑戰皆可，已通關樓層即計入。 |
-| season | 150 | 高塔摘楓 | autumn_challenge_clear | 1 | 啟用 | 10000 金幣 + 高塔摘楓 | 完整通關一次挑戰難度 50 樓；中途離隊或分次累積不計。 |
-| season | 160 | 楓紅漸漸 | autumn_title_count | 4 | 啟用 | 5000 金幣 + 楓紅漸漸 | 領取本季前六個稱號中的任意四個。裝備後經驗值 +3%、金幣 +2%。 |
-| season | 230 | 本季首登・一般30樓 | party_tower_normal_clear | 1 | 啟用 |  | 本季首次完整通關一般組隊爬塔30樓，在此領取A級武器自選箱×1。帳號本季限領一次，換人物與再次通關不重複領取。 |
-| season | 240 | 本季首登・挑戰50樓 | party_tower_challenge_clear | 1 | 啟用 |  | 本季首次完整通關挑戰組隊爬塔50樓，在此領取S級武器自選箱×1。帳號本季限領一次，換人物與再次通關不重複領取。 |
+| season | 10 | 踏雪尋星 | battle_win | 100 | 啟用 | 1000 金幣 | 擊敗 100 隻怪物。 |
+| season | 20 | 雪原足跡 | battle_count | 500 | 啟用 | 3000 金幣 | 出戰 500 次。 |
+| season | 30 | 雪行整備 | equip_count | 20 | 啟用 | 5000 金幣 | 穿戴裝備 20 次。 |
+| season | 40 | 星火鍛造 | enhance_count | 25 | 啟用 | 5000 金幣 | 成功強化裝備 25 次。 |
+| season | 50 | 破霜之光 | damage_total | 500000 | 啟用 | 10000 金幣 | 累積造成 500,000 點傷害。 |
+| season | 60 | 聖夜討伐 | christmas_boss_clear | 10 | 啟用 |  | 參與擊敗午夜鈴姬 10 場。領取永久稱號與樂園星願券・五抽。 |
+| season | 70 | 初雪引星人 | battle_win | 3000 | 啟用 | 10000 金幣 | 擊敗 3,000 隻怪物，取得本季永久紀念稱號「初雪引星人」。 |
+| season | 80 | 冬日製藥 | winter_potion_craft | 20 | 啟用 |  | 親手製作復活藥水 10 瓶（大小合計），以及回復藥水（大）10 瓶。 |
+| season | 90 | 千場征途 | battle_count | 1001 | 啟用 |  | 本季出戰超過 1,000 場（達到 1,001 場）。 |
+| season | 100 | 初楓旅人 | battle_win | 100 | 停用 | 1000 金幣 + 初楓旅人 | 本季累積擊敗怪物 100 次。 |
+| season | 110 | 楓紅百戰 | battle_win | 3000 | 停用 | 10000 金幣 + 楓紅百戰 | 本季累積擊敗怪物 3,000 次。 |
+| season | 120 | 秋日常在 | autumn_checkin_days | 15 | 停用 | 3000 金幣 + 秋日常在 | 本季於 15 個不同日期完成報到；不需連續，同日跨平台只計一次。 |
+| season | 130 | 紅葉煉成 | autumn_unique_a5 | 3 | 停用 | 5000 金幣 + 紅葉煉成 | 本季親自成功將 3 件不同的 A 級裝備強化至 +5；交易取得或同件重複強化不計。 |
+| season | 140 | 楓林常客 | autumn_checkin_days | 7 | 停用 | 10000 金幣 + 楓林常客 | 本季於 7 個不同日期完成報到；不需連續，同日跨平台只計一次。 |
+| season | 150 | 秋境歷練 | battle_win | 1500 | 停用 | 10000 金幣 + 秋境歷練 | 本季累積擊敗怪物 1,500 次。 |
+| season | 160 | 楓紅漸漸 | autumn_title_count | 4 | 停用 | 5000 金幣 + 楓紅漸漸 | 領取本季前六個稱號中的任意四個。裝備後經驗值 +3%、金幣 +2%。 |
+| season | 230 | 本季首登・一般30樓 | party_tower_normal_clear | 1 | 停用 |  | 本季首次完整通關一般組隊爬塔30樓，在此領取A級武器自選箱×1。帳號本季限領一次，換人物與再次通關不重複領取。 |
+| season | 240 | 本季首登・挑戰50樓 | party_tower_challenge_clear | 1 | 停用 |  | 本季首次完整通關挑戰組隊爬塔50樓，在此領取S級武器自選箱×1。帳號本季限領一次，換人物與再次通關不重複領取。 |
 | season | 900 | 🔗 共鳴・輔助者的試煉 | battle_with_support_job | 1500 | 停用 | 繫絆・共鳴之鏈 | 【隱藏賽季任務】集齊全部輔助職業徽章（治療師／軍師／詩人／結界師）後現身。裝著任一輔助職徽章出戰累積 1,500 場，證明你與夥伴的羈絆。獎勵：傳說錨點【繫絆・共鳴之鏈】。 |
 | season | 910 | 十五回合生還者 | wb_survive_full | 1 | 停用 | 3000 金幣 | 在世界王戰鬥中撐滿 15 回合而不倒下（任一世界王／單人王皆可）。獎勵：3,000 金幣。 |
 | season | 910 | 🛡️ 沒苦硬吃・硬撐者的試煉 | damage_taken | 100000 | 停用 | 沒苦硬吃 | 【隱藏賽季任務】累積承受傷害達 5 萬後現身；解鎖後再硬吃 5 萬點傷害，證明你扛得住。獎勵：傳說錨點【沒苦硬吃】。 |
 | season | 911 | 百戰不殆 | wb_survive_full | 30 | 停用 | 15000 金幣 | 累計 30 場世界王戰鬥撐滿 15 回合。獎勵：15,000 金幣＋背包擴充券。 |
 | season | 911 | 🩸 對鮮血的渴望・嗜血者的試煉 | lifesteal_done | 100000 | 停用 | 對鮮血的渴望 | 【隱藏賽季任務】累積實際吸血 5 萬點後現身；解鎖後再實際吸血 5 萬點。滿血時的溢出吸血不列入。獎勵：傳說錨點【對鮮血的渴望】。 |
 | season | 911 | 🩸 對鮮血的渴望・嗜血者的試煉 | damage_total | 1000000 | 停用 | 對鮮血的渴望 | 【隱藏賽季任務】累積造成傷害達 50 萬後現身；解鎖後再造成 50 萬傷害，浸透鮮血。獎勵：傳說錨點【對鮮血的渴望】。 |
-| season | 912 | ✝️ 聖人的試煉 | heal_done | 50000 | 停用 | 聖人就是比拳頭大小 | 【隱藏賽季任務】本季斗內贊助過的人才會看見此試煉；累積回血量 5 萬點，以給予之心成聖。獎勵：傳說錨點【聖人就是比拳頭大小】。 |
 | season | 912 | ✝️ 聖人的試煉 | heal_done | 50000 | 停用 | 聖人就是比拳頭大小 | 【賽季任務】累積實際非吸血治療 5 萬點。滿血溢補、治療轉傷害與吸血不列入。獎勵：傳說錨點【聖人就是比拳頭大小】。 |
+| season | 912 | ✝️ 聖人的試煉 | heal_done | 50000 | 停用 | 聖人就是比拳頭大小 | 【隱藏賽季任務】本季斗內贊助過的人才會看見此試煉；累積回血量 5 萬點，以給予之心成聖。獎勵：傳說錨點【聖人就是比拳頭大小】。 |
 | season | 913 | ⏳ 時間管理大師的試煉 | checkin_streak | 7 | 停用 | 時間管理大師 | 【隱藏賽季任務】連續簽到 3 天後現身；連續簽到滿 7 天，掌握時間者得之。獎勵：傳說錨點【時間管理大師】。 |
 | season | 920 | 屬性入門 | wb_resist_ready | 1 | 停用 | 3000 金幣 | 防具鑲上對應屬性石、帶著 30% 以上抗性出戰世界王（抵銷無抗性懲罰）。獎勵：3,000 金幣。 |
 | season | 921 | 滿抗證明 | wb_fullresist | 1 | 停用 | 8000 金幣 | 帶著 100% 滿抗（10 顆同屬性石）出戰世界王。獎勵：8,000 金幣＋附魔重骰藥水。 |
@@ -1025,18 +1200,24 @@
 | season | 933 | 輔助大師 | wb_assist_total | 5000000 | 停用 | 30000 金幣 | 助攻傷害當量累計 500 萬。獎勵：30,000 金幣＋背包擴充券＋附魔重骰藥水。 |
 | season | 940 | 第二個身分 | t2_transfer_done | 1 | 停用 | 15000 金幣 | 完成職業二轉（徽章 Lv.20＋轉職劇情＋遞交）。獎勵：15,000 金幣＋附魔重骰藥水。 |
 | weekly | 10 | 每週出戰 30 次 | battle_count | 30 | 停用 | 1200 金幣 + 500 EXP |  |
+| weekly | 10 | 雪原長巡 | battle_count | 500 | 啟用 | 6000 金幣 | 出戰 500 次。 |
 | weekly | 20 | 每週贏得 20 場 | battle_win | 20 | 停用 | 1500 金幣 + 700 EXP |  |
+| weekly | 20 | 雪夜討伐 | battle_win | 300 | 啟用 | 6000 金幣 | 擊敗 300 隻怪物。 |
+| weekly | 30 | 整裝待雪 | equip_count | 5 | 啟用 | 4000 金幣 | 穿戴裝備 5 次。 |
 | weekly | 30 | 每週累計 50000 傷害 | damage_total | 50000 | 停用 | 1800 金幣 + 900 EXP |  |
-| weekly | 40 | 每週冒險 | battle_count | 500 | 啟用 | 6000 金幣 | 本週累積500次出戰。 |
+| weekly | 40 | 冬夜爐火 | enhance_count | 3 | 啟用 | 4000 金幣 | 成功強化裝備 3 次。 |
+| weekly | 40 | 每週冒險 | battle_count | 500 | 停用 | 6000 金幣 | 本週累積500次出戰。 |
 | weekly | 40 | 每週完成 5 次打卡 | checkin_count | 5 | 停用 | 1000 金幣 + 420 EXP |  |
 | weekly | 50 | 每週裝備 10 次 | equip_count | 10 | 停用 | 1200 金幣 + 600 EXP |  |
-| weekly | 50 | 每週討伐 | battle_win | 300 | 啟用 | 6000 金幣 | 本週累積300場勝利。 |
-| weekly | 60 | 整理裝備 | equip_count | 5 | 啟用 | 4000 金幣 | 本週累積5次穿戴裝備。 |
+| weekly | 50 | 每週討伐 | battle_win | 300 | 停用 | 6000 金幣 | 本週累積300場勝利。 |
+| weekly | 50 | 穿越風雪 | damage_total | 50000 | 啟用 | 4000 金幣 | 累積造成 50,000 點傷害。 |
+| weekly | 60 | 整理裝備 | equip_count | 5 | 停用 | 4000 金幣 | 本週累積5次穿戴裝備。 |
 | weekly | 60 | 每週完成 3 次強化 | enhance_count | 3 | 停用 | 1400 金幣 + 700 EXP |  |
+| weekly | 60 | 雪原週補給 | weekly_complete_count | 5 | 啟用 |  | 完成全部每週任務，領取樂園星願券・十抽 1 張。 |
 | weekly | 70 | 完成全部每週任務 | weekly_complete_count | 1 | 停用 | 屬性重製藥水 | 完成當週其餘每週任務後可領取 |
-| weekly | 70 | 強化養成 | enhance_count | 3 | 啟用 | 4000 金幣 | 本週累積3次強化。 |
-| weekly | 80 | 每週報到 | checkin_count | 5 | 啟用 | 4000 金幣 | 本週累積5次報到。 |
-| weekly | 90 | 組隊探索 | party_floor_clear | 20 | 啟用 | 12000 金幣 | 每週累積通關組隊副本 20 樓（一般、挑戰皆可，不需整塔通關）。獎勵：12,000 金幣、B 階寶石 ×5、A 階寶石 ×2；帳號首次領取另獲永久稱號「同心登塔」。 |
+| weekly | 70 | 強化養成 | enhance_count | 3 | 停用 | 4000 金幣 | 本週累積3次強化。 |
+| weekly | 80 | 每週報到 | checkin_count | 5 | 停用 | 4000 金幣 | 本週累積5次報到。 |
+| weekly | 90 | 組隊探索 | party_floor_clear | 20 | 停用 | 12000 金幣 | 本任務已隨爬塔封印停用。原條件為每週累積通關組隊副本 20 樓；原獎勵：12,000 金幣、B 階寶石 ×5、A 階寶石 ×2；帳號首次領取另獲永久稱號「同心登塔」。 |
 
 ## Jobs
 
@@ -1065,7 +1246,7 @@
 | job_bard_v1 | 詩人徽章 |  | 詩人試煉 | 啟用 | 10 | bow | DEX + AGI + LUK > 10 | AGI+2 DEX+4 LUK+2 |
 | job_gambler_v1 | 賭徒徽章 |  | 賭徒試煉 | 啟用 | 10 | dice | LUK + AGI > 10 | AGI+2 DEX+1 LUK+5 |
 | job_dicegod_t2_v1 | 賭神徽章 |  | 賭神試煉 | 啟用 | 35 |  |  | AGI+4 DEX+3 LUK+5 |
-| job_tactician_v1 | 軍師徽章 |  | 軍師試煉 | 停用 | 10 | sword_1h | AGI + INT + DEX > 10 | AGI+4 INT+2 DEX+2 |
+| job_tactician_v1 | 軍師徽章 |  | 軍師試煉 | 啟用 | 10 |  |  | AGI+4 INT+2 DEX+2 |
 
 ## Tier 2 Branches
 
@@ -1090,6 +1271,7 @@
 | 0 | chapter-prologue | 序章 |  | 啟用 | 75 |
 | 1 | chapter-1 | 第一章 | beginner | 啟用 | 243 |
 | 90 | 4443f787-a50a-41f5-8bb3-8fbf4f31456d | 夏日特別篇・海會記得 | event_1 | 停用 | 105 |
+| 91 | event-village-egret | 村口的守夜人 | beginner | 啟用 | 7 |
 
 ## Live Event Configuration
 

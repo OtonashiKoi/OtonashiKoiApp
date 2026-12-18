@@ -1,6 +1,16 @@
 # 新手共鬥陪練
 
-現行來源：`src/services/realtime/starterCompanions.js`、`starterCompanionCombat.js`、`starterCompanionRooms.js` 與 `normalLiveCombat.js`。版本 `starter-companions-20261006-v3`；Web 與 Discord 使用同一區域即時戰鬥時鐘。
+## 一般區目前的參戰方式
+
+自 2026 年 12 月 2 日起，一般區已停用自動陪練。單人進場時由該玩家迎戰，其他玩家進場後可以一起討伐。草叢、起始草原、陽光草原與古城都採用這項規則。場上沒有人時，陪練 NPC 也不會自行開戰或擊殺怪物。玩家持有並編入隊伍的夥伴依[夥伴規則](COMPANIONS.md)出戰。
+
+`NormalLiveCombat` 的 `starterNpcs` 預設為 `false`。具區域權限的登入玩家查詢 `GET /api/combat/starter-companions?zone=beginner` 時，候選名單為空陣列。
+
+## 停用前的設定與驗證紀錄
+
+下列內容記錄 2026 年 10 月版本的角色、補位、結算及性能測試，供查閱舊戰報與過往模擬時使用。
+
+程式來源：`src/services/realtime/starterCompanions.js`、`starterCompanionCombat.js`、`starterCompanionRooms.js` 與 `normalLiveCombat.js`。版本 `starter-companions-20261006-v3`；Web 與 Discord 使用同一區域即時戰鬥時鐘。
 
 | 區域 | 助戰等級／裝備 | 輸出陪練 | 支援陪練 |
 | --- | --- | --- | --- |
@@ -25,7 +35,7 @@ NPC 不必等待真人貢獻即可出手。獎勵資格只讀真人 `damageMap`�
 
 2026/10/6 v3 配裝修正：移除排除職業紋路的篩選，草叢亦補完整裝備、副手與適用的一轉徽章，所有非徽章部位均核對當區實際掉落。換装前後各 2,430 場、種子 62603117 的同條件比較（劍士真人 1 人、各普通怪及 1／2／3 隻群怪、按出生權重），遠山／斷弦遭遇內曾死亡比例從 47.33%／51% 降至 37%／34%，影七／壁從 72.92%／98.13% 降至 63.65%／67.71%；陽光草原法師仍達 92.5%，不能宣稱完整配裝已保證安全。獨立種子 937451 再跑 9,720 場，涵蓋三種真人配裝、0／1／2／3 位真人、全四區普通怪及群怪；源碼無漂移，結果保留所有死亡與收益資料。舊「增加真人必定提高每人 EXP／分鐘」比較在草叢及古城共 6 項不成立，未作為本次正常攻速與配裝修正的通過判定。行為、死亡頭像、換裝殘血比例、換怪／重啟與獎勵隔離由專項測試驗證。這是指定配裝與持續戰鬥驗收，不是完整自然養成報告。
 
-## 排程與圖片負載
+### 停用前的排程與圖片負載
 
 戰場維持每 40ms 檢查出手時鐘，同一戰場最多保留一個尚未完成的時鐘工作；較慢的讀取或結算不累積每秒 25 個待處理工作，真人加入／離場仍可進入同一序列佇列。未到怪物出手、NPC 出手／復原或真人出手前 120ms 的準備時間時，直接略過資料庫讀取；不更改 AGI、傷害、補血與 NPC 30 秒恢復。入口為 `starterCompanionRooms.startRoomClock` 與 `NormalLiveCombat.advance`，防累積與準備時間驗證用 `node scripts/test-live-clock-performance.js`。
 

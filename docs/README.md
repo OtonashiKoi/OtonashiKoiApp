@@ -17,6 +17,12 @@
 
 如果上述文件彼此衝突，先執行 `npm run status:update` 與 `npm run check:docs`，再以對應的 `src/**` 程式和 MongoDB 設定為準。
 
+## 星願初雪開季準備
+
+[任務、通行證與啟用步驟](FIRST_SNOW_QUESTS_PASS.md) 收錄 25 筆任務與里程碑的門檻、強化寶石與永久稱號獎勵，及開季查核方式。2026-12-05 已完成 454 份玩家進度換季。公開入口目前顯示「星願初雪準備中」，開放時間待定。
+
+[開季操作與還原演練](FIRST_SNOW_CUTOVER.md) 收錄正式備份、未結算交易及通行證領獎檢查、換季續跑與開門後的首登驗收。
+
 ## 10/1 開季準備
 
 [2026/10/1 新季度開季清單](SEASON_2026_10_LAUNCH_CHECKLIST.md)：9/21 盤點、阻擋項目、待決策事項、逐項驗收與建議時程；屬提案／執行清單，不是已開服證明。
@@ -36,14 +42,18 @@
 
 ## 目前重要開關
 
+[玩家持有夥伴](COMPANIONS.md) 說明星願召喚取得角色、編隊、六階突破及一般區戰鬥。
+
+[寵物系統與資料紀錄](PETS.md) 收錄原有三個家族與十二條新增寵物線、各族專屬蛋的五款型態、採集與圖鑑，以及擴充前的正式資料盤點。
+
 [一般區等級與收益](NORMAL_PROGRESSION.md)：現行 1–50 養成銜接、怪物 HP／EXP、入場門檻與戰鬥驗證基準。
 
-[新手共鬥陪練](STARTER_COMPANIONS.md)：草叢至古城的八位 NPC、按等級計算的能力、缺人補位與真人獎勵隔離。
+一般區已停用自動補位的陪練 NPC。舊版八位陪練的設定與模擬紀錄收錄於[新手共鬥陪練](STARTER_COMPANIONS.md)。
 
 | 項目 | 現況 | 單一來源 |
 | --- | --- | --- |
 | 儲存層 | MongoDB only | `src/repositories/createRepositories.js` |
-| 爬塔 | 程式保留、暫停開放 | `src/bot/handlers/towerHandlers.js` 的 `TOWER_ENABLED` |
+| 爬塔 | 程式與紀錄保留、長期暫停；含組隊 API 與測試白名單 | `src/shared/towerFeature.js` 的 `TOWER_SEALED`，另保留舊塔 `TOWER_ENABLED = false` |
 | 一轉／二轉 | 11 個一轉；13 條二轉資料；每個一轉至少 1 條可用；2 條分支鎖定（劍鬼、盜靈） | `src/shared/jobAdvancement.js` |
 | 待機室預告 | YouTube 新 broadcastId 預告一次，正式開播可再公告一次 | `src/services/stream/youtubeUpcomingService.js`、`viewerEventsService.js` |
 | 觀看人數提示 | 由 MongoDB `serverEventConfig.viewerTiers` 控制；同場同階一次、升階可再發、另受最短間隔限制 | `src/services/stream/streamEventConfig.js`、`streamNotificationState.js` |
@@ -57,7 +67,11 @@
 
 胡桃共鬥期間玩家倒地時，網頁戰場顯示倒地說明。玩家可關閉中央提示繼續查看戰況，場景維持較淡的灰階並留有重新開啟說明的按鈕；也可收起戰鬥畫面做其他事。關閉提示不會解除倒地狀態，仍須隊友復活或等待全滅重置才能再次出手。
 
+網頁即時開戰請求的確認等待上限為 15 秒。逾時、網路錯誤或入口 502／503／504 時，前端另用最多 5 秒查詢 `/api/combat/live-session`；只恢復相同區域及指定部位的進行中場次，不重送開戰 POST。查不到時解除「開始中」並提示重新整理確認戰況；舊結算收據及其他區域的場次不會覆蓋目前畫面。
+
 ## 維護流程
+
+[遊戲網頁流量與 AI 導流](WEB_ANALYTICS.md)：GA4 串流、來源辨識、隱私排除與報表閱讀方式。
 
 玩家 React／TypeScript 原始碼在獨立 repository `OtonashiKoi/equipmentGAME-app`；本 repository 的 `src/web/public/app/` 只是部署成品。介面修改與測試必須在 SPA repository 完成，再部署並提交成品。
 
@@ -81,6 +95,7 @@
 依使用者要求，企劃及 TODO 以指定 Drive 資料夾供確認與後續修改；修改前先讀雲端內容，保留使用者的調整，每次實際執行後更新狀態、下一步、日期與驗收證據。雲端不是背景自動同步，功能事實仍以程式與 DB 為準。
 
 - [音無樂園資料](https://drive.google.com/drive/folders/1REF5erRZzSf7V4H2CW5M9lYFSTh4I4-W)
+- [開放職業技能演出追蹤](https://docs.google.com/document/d/16L12RReuOHUz6tcNXd0ZMB72rYUidaG_KTaodp0hQH0/edit)：依一轉、二轉逐招記錄既有演出、待製作項目、驗收與發布證據。
 - [組隊企劃 V2](https://docs.google.com/document/d/1fVdLjT0x92gXCIk7i8k4XSOxsG5KcdwPTq5da3CZP7g/edit)
 - [10/1 開季 TODO](https://docs.google.com/spreadsheets/d/1kKGgzw8sRTvcLbfw5GIBIK9ySGtUkrGvcUKPED16WOg/edit)
 
@@ -88,10 +103,14 @@
 
 [合成工房](CRAFTING.md)：公開配方、Web 入口、消耗確認、請求防重與中斷恢復；全服登入維護鎖仍適用。
 
-[赫鋼世界王三階段](STEEL_CROWN_BOSS.md)：單一本體、HP 階段、浮游兵裝與爐心過載疊招，以及正式驗證範圍。
+[赫鋼世界王三階段](STEEL_CROWN_BOSS.md)：600 萬生命值、單一本體持續共鬥與狙鎖已正式開放；磁鋼套裝效果已生效。
 
 [圖片引導介面](SCENIC_UI.md)：背包玩家頭像、商店／任務場景入口、合成素材引導、圖鑑圖片卡、寵物與世界王視覺。
 
-[活動世界王](EVENT_WORLD_BOSSES.md)：胡桃10/8–10/15限時開放、龜王與兔王關閉、持續共鬥／立直王卡／藥水快捷格、寶箱及實際養成角色討伐驗收。
+[活動世界王](EVENT_WORLD_BOSSES.md)：胡桃10/8–10/15及兔王10/13–10/25限時開放、龜王關閉；持續共鬥／大招／藥水快捷格、寶箱及實際養成角色討伐驗收。
+
+地獄狼牙王的魔法／物理抗性標示位於戰鬥上方玩家資訊列之後，以獨立列保留空間；資訊列因名稱、稱號或手機尺寸增高時，標示會跟隨往下排列，不與資訊列重疊。抗性百分比與第三階段傷害適應仍取自伺服器戰況。
 
 [秋季稱號與任務](AUTUMN_TITLES.md)：七個角色獨立賽季任務、領獎防重與「楓紅漸漸」裝備收益加成。
+
+[會員問卦區與解卦工作台](DIVINATION.md)：2026-12-02 起由獨立的「音無醬DC小幫手」提供提問、人工解卦、公開／私人結果與案件討論；提問月份獨立記錄，每帳號所有類別每個台灣曆月合計一次，2026-10-16 已正式上線。
